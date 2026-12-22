@@ -1736,6 +1736,7 @@ function createSeaGlassBacksplashPBR(aniso: number): PBRMaps {
 export interface MaterialLibrary {
   teakDeck: THREE.MeshStandardMaterial;
   teakDeckDiag: THREE.MeshStandardMaterial;
+  teakDeckWorld: THREE.MeshStandardMaterial;
   interiorWood: THREE.MeshStandardMaterial;
   stairWood: THREE.MeshStandardMaterial;
   curlyKoa: THREE.MeshPhysicalMaterial;
@@ -1789,6 +1790,17 @@ export function createMaterialLibrary(renderer: THREE.WebGLRenderer): MaterialLi
   teakDiagRough.needsUpdate = true;
   teakDiagRough.rotation = Math.PI / 4;
   teakDiagRough.repeat.set(3.5, 3.5);
+
+  // World-space 1:1 repeat honey-teak maps for uniform physical plank width across all lanai bays
+  const teakWorldMap = teak.map.clone();
+  teakWorldMap.needsUpdate = true;
+  teakWorldMap.repeat.set(1, 1);
+  const teakWorldNorm = teak.normalMap.clone();
+  teakWorldNorm.needsUpdate = true;
+  teakWorldNorm.repeat.set(1, 1);
+  const teakWorldRough = teak.roughnessMap.clone();
+  teakWorldRough.needsUpdate = true;
+  teakWorldRough.repeat.set(1, 1);
 
   const intWood = createInteriorWoodPBR(aniso, 4, 4);
   const stWood = createStairWoodPBR(aniso, 1.8, 1.2);
@@ -1844,6 +1856,16 @@ export function createMaterialLibrary(renderer: THREE.WebGLRenderer): MaterialLi
       roughness: 0.66,
       metalness: 0.04,
       envMapIntensity: 0.46,
+    }),
+    teakDeckWorld: new THREE.MeshStandardMaterial({
+      map: teakWorldMap,
+      color: new THREE.Color('#f7efe3'),
+      normalMap: teakWorldNorm,
+      normalScale: new THREE.Vector2(1.20, 1.20),
+      roughnessMap: teakWorldRough,
+      roughness: 0.67,
+      metalness: 0.04,
+      envMapIntensity: 0.45,
     }),
     interiorWood: new THREE.MeshStandardMaterial({
       map: intWood.map,

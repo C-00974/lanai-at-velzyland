@@ -1391,11 +1391,62 @@ export function buildHouse(scene: THREE.Scene, mats: MaterialLibrary): HouseSyst
   // Study 26 (x = 0..4.55) & Library 20 (x = 4.55..8.30) inland extension floor (z = 6.1..9.35)
   addBox(root, 8.6, 0.22, 3.3, 4.2, F - 0.11, 7.75, mats.interiorWood);
 
-  // Oceanfront Diagonal-Mitered Honey-Teak Lanai Deck (unified honey-teak planking & seamless transition!)
-  addBox(root, 22.0, 0.22, 5.2, 8.9, F - 0.11, -8.7, mats.teakDeck);
-  addBox(root, 6.2, 0.224, 5.2, -0.5, F - 0.108, -8.7, mats.teakDeckDiag);
-  addBox(root, 14.8, 0.22, 4.2, 11.2, F - 0.11, -13.2, mats.teakDeck);
+  // Helper: world-space UV-scaled teak deck slab so every plank is an exact physical 14 cm width across all bays
+  const addWorldScaledDeckSlab = (
+    w: number,
+    h: number,
+    d: number,
+    cx: number,
+    cy: number,
+    cz: number,
+    tileMeters = 1.68,
+    angleRad = 0
+  ) => {
+    const geo = new THREE.BoxGeometry(w, h, d);
+    const pos = geo.attributes.position;
+    const norm = geo.attributes.normal;
+    const uv = geo.attributes.uv;
+    const cosA = Math.cos(angleRad);
+    const sinA = Math.sin(angleRad);
+    for (let i = 0; i < pos.count; i++) {
+      const wx = pos.getX(i) + cx;
+      const wy = pos.getY(i) + cy;
+      const wz = pos.getZ(i) + cz;
+      const ny = Math.abs(norm.getY(i));
+      if (ny > 0.5) {
+        const rx = wx * cosA - wz * sinA;
+        const rz = wx * sinA + wz * cosA;
+        uv.setXY(i, rx / tileMeters, rz / tileMeters);
+      } else if (Math.abs(norm.getX(i)) > 0.5) {
+        uv.setXY(i, wz / tileMeters, wy / tileMeters);
+      } else {
+        uv.setXY(i, wx / tileMeters, wy / tileMeters);
+      }
+    }
+    uv.needsUpdate = true;
+    const m = new THREE.Mesh(geo, mats.teakDeckWorld);
+    m.position.set(cx, cy, cz);
+    m.castShadow = true;
+    m.receiveShadow = true;
+    root.add(m);
+    return m;
+  };
+
+  // Oceanfront Diagonal-Mitered Honey-Teak Lanai Deck (unified 14 cm world-scaled planking, zero UV clash!)
+  // Covered main lanai (x = -2.1..19.9, z = -11.3..-6.1): continuous 45° diagonal honey-teak planking
+  addWorldScaledDeckSlab(22.0, 0.22, 5.2, 8.9, F - 0.11, -8.7, 1.68, Math.PI / 4);
+  // Seaward pool-flank & sun-deck extension (x = 3.8..18.6, z = -15.3..-11.3): exact same 14 cm plank scale running parallel to ocean
+  addWorldScaledDeckSlab(14.8, 0.22, 4.0, 11.2, F - 0.11, -13.3, 1.68, 0);
   addBox(root, 22.1, 0.28, 0.1, 8.9, F - 0.14, -11.32, mats.cedarTG);
+
+  // Crisp flush recessed dark-bronze architectural expansion-strip trim along structural bay transitions
+  for (const bx of [0.0, 6.096, 12.192]) {
+    addBox(root, 0.024, 0.005, 5.18, bx, F + 0.0015, -8.7, mats.darkSteel, false, true);
+  }
+  // Longitudinal bronze transition strip between diagonal covered lanai (z = -11.3) and seaward sun deck
+  addBox(root, 14.8, 0.005, 0.026, 11.2, F + 0.0015, -11.3, mats.darkSteel, false, true);
+  // West edge miter reveal trim where Main Lanai meets Guest Wing steps (x = -2.02)
+  addBox(root, 0.024, 0.005, 5.18, -2.02, F + 0.0015, -8.7, mats.darkSteel, false, true);
 
   // Authentic horizontal stainless cable railings along ocean deck perimeter (A003/A009)
   buildCableRailing(root, 4.2, -15.25, 16.8, -15.25, F, mats);
@@ -1588,8 +1639,8 @@ export function buildHouse(scene: THREE.Scene, mats: MaterialLibrary): HouseSyst
 
   // Guest Wing Floor (x = -22.4..-2.1, z = -3.75..6.1)
   addBox(root, 20.3, 0.24, 9.9, -12.25, G - 0.12, 1.18, mats.interiorWood);
-  // Guest Wing Oceanfront & Entry Teak Decks (unified honey teak + coral-stone support piers)
-  addBox(root, 20.2, 0.22, 4.4, -12.4, G - 0.11, -5.95, mats.teakDeck);
+  // Guest Wing Oceanfront & Entry Teak Decks (unified 14 cm world-scaled honey teak + coral-stone support piers)
+  addWorldScaledDeckSlab(20.2, 0.22, 4.4, -12.4, G - 0.11, -5.95, 1.68, 0);
   addBox(root, 20.25, 0.28, 0.1, -12.4, G - 0.14, -8.15, mats.cedarTG);
   for (const gx of [-21.5, -15.5, -9.5, -3.5]) {
     addBox(root, 0.44, G, 0.44, gx, G / 2, -7.8, mats.coralStone);

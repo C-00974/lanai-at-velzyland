@@ -38,7 +38,21 @@ export function initUI(
   // Populate bottom room jump strip
   const roomButtons = new Map<string, HTMLButtonElement>();
   const quickRooms = VIEWPOINTS.filter((v) =>
-    ['lanai-joe-nancy', 'ystair-atrium', 'living-kitchen', 'kitchen-islands', 'guest-wing', 'upper-loft', 'bath31-primary', 'pool-deck', 'garden-entry'].includes(v.id)
+    [
+      'lanai-joe-nancy',
+      'ystair-atrium',
+      'living-kitchen',
+      'kitchen-islands',
+      'lanai-summer-kitchen',
+      'guest-wing',
+      'upper-loft',
+      'upper-study-32',
+      'primary-suite',
+      'bath31-primary',
+      'pool-deck',
+      'garden-entry',
+      'ground-surf-alcove',
+    ].includes(v.id)
   );
   for (const vp of quickRooms) {
     const b = document.createElement('button');

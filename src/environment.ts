@@ -1082,28 +1082,56 @@ function createTropicalShrubBelt(scene: THREE.Scene) {
   const canopyItems: InstanceItem[] = [];
   const rand = makeBotanicalRng(42);
 
-  // 1. Coastal Naupaka kahakai (Scaevola taccada) dune buffer along Velzyland beachfront (keeping Beach Stair x=16.2..20.0 clear)
-  for (let x = -58; x <= 56; x += 0.92) {
+  // 1. Full-Horizon Coastal Naupaka kahakai & Sea-Grape dune buffer along Velzyland beachfront (x = -95..95, Beach Stair x=16.2..20.0 clear)
+  for (let x = -95; x <= 95; x += 0.95) {
     if (x > 16.2 && x < 20.0) continue;
     const duneWave = Math.sin(x * 0.085) * 1.15 + Math.cos(x * 0.19) * 0.48;
+    const isNeighborWing = Math.abs(x) >= 28;
     const count = Math.abs(x) < 34 ? 4 : 3;
     for (let k = 0; k < count; k++) {
-      const cx = x + (rand() - 0.5) * 1.25;
-      const cz = -16.15 + duneWave - rand() * 3.35;
+      const cx = x + (rand() - 0.5) * 1.35;
+      const cz = -16.15 + duneWave - rand() * 3.45;
       // Lower creeping Naupaka toward the beach berm, fuller mounding shrubs along the lawn edge
       const seawardFactor = Math.max(0, Math.min(1, (-16.8 - cz) / 3.0));
-      const sc = (0.78 + rand() * 0.92) * (1.0 - seawardFactor * 0.26);
+      const sc = (0.80 + rand() * 0.94) * (1.0 - seawardFactor * 0.24);
       shrubItems.push({
         x: cx,
         y: 0.01 + rand() * 0.15,
         z: cz,
-        sx: sc * (1.18 + rand() * 0.38),
-        sy: sc * (0.70 + rand() * 0.40) * (1.0 - seawardFactor * 0.22),
-        sz: sc * (1.18 + rand() * 0.38),
+        sx: sc * (1.20 + rand() * 0.40),
+        sy: sc * (0.72 + rand() * 0.42) * (1.0 - seawardFactor * 0.22),
+        sz: sc * (1.20 + rand() * 0.40),
         ry: rand() * Math.PI * 2,
         tilt: (rand() - 0.5) * 0.28,
         m: k < 2 ? 0 : k === 2 ? 1 : 2,
       });
+    }
+    // Secondary inland coastal sea-grape & Naupaka dune pockets along neighboring parcels (x = -95..-28 & +28..+95)
+    // softening the sand-to-lawn transition behind neighboring beachfront homes
+    if (isNeighborWing && Math.abs(x % 2.4) < 1.05) {
+      const backWave = Math.sin(x * 0.055) * 2.1 + Math.cos(x * 0.13) * 0.85;
+      for (let b = 0; b < 2; b++) {
+        const bx = x + (rand() - 0.5) * 2.2;
+        const bz = -11.5 + backWave + (rand() - 0.45) * 4.5;
+        // Keep clear of neighboring home footprints
+        const nearWestHome1 = Math.abs(bx + 45) < 7.2 && Math.abs(bz - 2.0) < 6.5;
+        const nearWestHome2 = Math.abs(bx + 68) < 6.8 && Math.abs(bz + 2.0) < 6.2;
+        const nearEastHome1 = Math.abs(bx - 43) < 7.0 && Math.abs(bz - 3.5) < 6.5;
+        const nearEastHome2 = Math.abs(bx - 66) < 6.6 && Math.abs(bz + 1.5) < 6.2;
+        if (nearWestHome1 || nearWestHome2 || nearEastHome1 || nearEastHome2) continue;
+        const bsc = 0.95 + rand() * 1.15;
+        shrubItems.push({
+          x: bx,
+          y: 0.02 + rand() * 0.12,
+          z: bz,
+          sx: bsc * (1.28 + rand() * 0.36),
+          sy: bsc * (0.78 + rand() * 0.42),
+          sz: bsc * (1.28 + rand() * 0.36),
+          ry: rand() * Math.PI * 2,
+          tilt: (rand() - 0.5) * 0.24,
+          m: b === 0 ? 1 : 2,
+        });
+      }
     }
   }
 
@@ -1496,7 +1524,8 @@ function createHawaiianAccentBotanicals(scene: THREE.Scene) {
     [-16.5, 0.1, -16.4, 'coral', 1.12],
     [22.4, 0.1, -16.5, 'plumeria', 1.15],
     [12.4, 0.0, 14.2, 'plumeria', 1.38],
-    [-13.5, 0.0, 14.8, 'gold', 1.25],
+    [-11.65, 0.0, 10.55, 'gold', 1.08],
+    [-10.95, 0.0, 10.85, 'coral', 0.88],
   ];
   for (const [fx, fy, fz, kind, sc] of floweringSpots) {
     const fg = new THREE.Group();
@@ -2294,38 +2323,104 @@ export function buildEnvironment(
   drive.receiveShadow = true;
   scene.add(drive);
 
-  // Architectural basalt paver border & staggered linear stepping stones softening the x ≈ -12.2 motor-court seam (entry4.jpg!)
-  for (let i = 0; i < 13; i++) {
-    const pz = 10.1 + i * 0.94;
-    const curveX = -12.22 + Math.sin(i * 0.42) * 0.28;
-    // Continuous low dark-basalt edging cobble strip along seam
-    const edgeStone = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.045, 0.88), mats.basaltRock);
-    edgeStone.position.set(curveX, 0.022, pz);
-    edgeStone.rotation.y = Math.cos(i * 0.42) * 0.12;
+  // Organic weathered coral/lava-stone motor-court border, dark volcanic lava-mulch beds & staggered stepping pavers (entry4.jpg)
+  const weatheredCobbleMat = new THREE.MeshStandardMaterial({ color: 0x6f685e, roughness: 0.89, metalness: 0.02 });
+  const warmStoneEdgeMat = new THREE.MeshStandardMaterial({ color: 0x8d8476, roughness: 0.86, metalness: 0.02 });
+  const lavaMulchMat = new THREE.MeshStandardMaterial({ color: 0x56493d, roughness: 0.96, metalness: 0.0 });
+
+  // Subtle sun-baked volcanic soil planting pocket tucked cleanly at the moss-rock wall corner (no harsh dark ovals on gravel)
+  const cornerBed = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 1.05, 0.024, 18), lavaMulchMat);
+  cornerBed.scale.set(1.05, 1, 0.92);
+  cornerBed.position.set(-11.45, 0.010, 10.65);
+  cornerBed.rotation.y = 0.14;
+  cornerBed.receiveShadow = true;
+  scene.add(cornerBed);
+
+  for (let i = 0; i < 16; i++) {
+    const pz = 10.05 + i * 0.74;
+    const curveX = -12.18 + Math.sin(i * 0.34) * 0.24;
+    // Softly varied weathered tumbled lava/coral edging stones (replaces harsh stark-black bar)
+    const stoneW = 0.22 + (i % 3) * 0.04;
+    const stoneD = 0.48 + ((i + 1) % 3) * 0.09;
+    const edgeStone = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.5, 0.54, 0.042, 10),
+      i % 3 === 0 ? warmStoneEdgeMat : weatheredCobbleMat
+    );
+    edgeStone.scale.set(stoneW, 1, stoneD);
+    edgeStone.position.set(curveX + (i % 2 === 0 ? -0.03 : 0.03), 0.019, pz);
+    edgeStone.rotation.y = Math.cos(i * 0.34) * 0.16 + ((i % 3) - 1) * 0.08;
     edgeStone.receiveShadow = true;
     scene.add(edgeStone);
 
-    // Alternating honed sandstone linear transition pavers bridging gravel court into organic flagstone lawn
-    const pW = 1.18 + (i % 3) * 0.22;
-    const pD = 0.56 + ((i + 1) % 2) * 0.14;
-    const offsetX = i % 2 === 0 ? -0.78 : 0.62;
-    const paver = new THREE.Mesh(new THREE.BoxGeometry(pW, 0.04, pD), mats.coralStone);
-    paver.position.set(curveX + offsetX, 0.022, pz + 0.12);
-    paver.rotation.y = (i % 2 === 0 ? 0.04 : -0.05);
-    paver.receiveShadow = true;
-    scene.add(paver);
+    // Alternating honed sandstone transition pavers bridging coral-gravel court into flagstone forecourt
+    if (i % 2 === 0) {
+      const pW = 1.12 + (i % 4) * 0.14;
+      const pD = 0.54 + ((i + 2) % 3) * 0.08;
+      const offsetX = i % 4 === 0 ? -0.76 : 0.68;
+      const paver = new THREE.Mesh(new THREE.BoxGeometry(pW, 0.038, pD), mats.coralStone);
+      paver.position.set(curveX + offsetX, 0.020, pz + 0.10);
+      paver.rotation.y = i % 4 === 0 ? 0.04 : -0.05;
+      paver.receiveShadow = true;
+      scene.add(paver);
+    }
   }
-  // Low coastal mondo-grass border tufts accenting the planter corner beside the motor-court seam
-  const seamTuftMat = new THREE.MeshStandardMaterial({ color: 0x2f5a28, roughness: 0.88 });
-  for (let t = 0; t < 7; t++) {
-    const tz = 11.4 + t * 0.46;
-    const tx = -12.45 + Math.sin(t * 0.7) * 0.18;
-    const tuft = new THREE.Mesh(new THREE.DodecahedronGeometry(0.16 + (t % 2) * 0.05, 0), seamTuftMat);
-    tuft.scale.set(1.2, 0.55, 1.1);
-    tuft.position.set(tx, 0.07, tz);
+
+  // Layered coastal mondo-grass & dwarf groundcover tufts nestled naturally inside the lava-mulch pockets
+  const seamTuftMat1 = new THREE.MeshStandardMaterial({ color: 0x2d5827, roughness: 0.88 });
+  const seamTuftMat2 = new THREE.MeshStandardMaterial({ color: 0x3f6e33, roughness: 0.86 });
+  const tuftCoords: [number, number, number][] = [
+    [-11.35, 10.55, 0.22], [-12.25, 11.15, 0.20], [-11.55, 11.65, 0.18],
+    [-12.15, 12.85, 0.21], [-11.65, 13.35, 0.19], [-12.35, 14.35, 0.23],
+    [-11.75, 14.85, 0.18], [-12.05, 16.20, 0.20], [-12.35, 17.35, 0.19],
+  ];
+  tuftCoords.forEach(([tx, tz, rad], idx) => {
+    const tuft = new THREE.Mesh(
+      new THREE.DodecahedronGeometry(rad, 1),
+      idx % 2 === 0 ? seamTuftMat1 : seamTuftMat2
+    );
+    tuft.scale.set(1.25, 0.48, 1.15);
+    tuft.position.set(tx, 0.055, tz);
+    tuft.rotation.y = idx * 0.9;
+    tuft.castShadow = true;
     tuft.receiveShadow = true;
     scene.add(tuft);
-  }
+  });
+
+  // Low-profile dark-bronze architectural pathway bollard lights (warm 2700K hooded down-glow diffusers)
+  const addPathwayBollard = (bx: number, by: number, bz: number, addLightPool = true) => {
+    const bg = new THREE.Group();
+    bg.position.set(bx, by, bz);
+    const plinth = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.04, 0.13), mats.darkSteel);
+    plinth.position.y = 0.02;
+    plinth.receiveShadow = true;
+    bg.add(plinth);
+    const post = new THREE.Mesh(new THREE.BoxGeometry(0.082, 0.46, 0.082), mats.darkSteel);
+    post.position.y = 0.26;
+    post.castShadow = true;
+    post.receiveShadow = true;
+    bg.add(post);
+    // Warm 2700K frosted glass diffuser band (driven by dynamic mats.coveGlow)
+    const diffuser = new THREE.Mesh(new THREE.BoxGeometry(0.074, 0.078, 0.074), mats.coveGlow);
+    diffuser.position.y = 0.525;
+    bg.add(diffuser);
+    // Overhanging architectural dark-sky louver hood cap
+    const hood = new THREE.Mesh(new THREE.BoxGeometry(0.125, 0.036, 0.125), mats.darkSteel);
+    hood.position.y = 0.582;
+    hood.castShadow = true;
+    bg.add(hood);
+    scene.add(bg);
+    if (addLightPool) {
+      addArchLight(bx, by + 0.54, bz, 0xffc674, 2.2, 5.2);
+    }
+  };
+  // Bollards lining the stepping-stone forecourt transition & Garden Stair arrival landing
+  addPathwayBollard(-11.42, 0.0, 12.15, true);
+  addPathwayBollard(-11.62, 0.0, 15.85, true);
+  addPathwayBollard(-11.82, 0.0, 19.35, false);
+  addPathwayBollard(-3.85, 0.0, 14.15, true);
+  addPathwayBollard(0.25, 0.0, 14.15, true);
+  addPathwayBollard(-5.75, 0.0, 18.10, false);
+  addPathwayBollard(2.35, 0.0, 17.65, false);
 
   // Low honed coral-stone Napo'onala Place garden boundary walls & entry pillars
   const wall1 = new THREE.Mesh(new THREE.BoxGeometry(16, 1.15, 0.48), mats.coralStone);
@@ -2357,9 +2452,10 @@ export function buildEnvironment(
   });
   createNeighborHomes(scene, mats, neighborWindowMat);
 
-  // Sculpted Velzyland Golden Coral Sand Beach
+  // Sculpted Velzyland Golden Coral Sand Beach with organic sinuous inland taper beneath the tropical lawn
   const shoreZAt = (x: number) => -24.5 + Math.sin(x * 0.024) * 4.2 + Math.cos(x * 0.055) * 1.4;
-  const beachGeo = new THREE.PlaneGeometry(380, 62, 88, 28);
+  const duneEdgeZAt = (x: number) => -13.2 + Math.sin(x * 0.055) * 2.2 + Math.cos(x * 0.13) * 0.95;
+  const beachGeo = new THREE.PlaneGeometry(380, 62, 110, 32);
   beachGeo.rotateX(-Math.PI / 2);
   const bPos = beachGeo.attributes.position;
   for (let i = 0; i < bPos.count; i++) {
@@ -2367,9 +2463,19 @@ export function buildEnvironment(
     const z = bPos.getZ(i);
     const worldZ = z - 35;
     const sz = shoreZAt(x);
+    const edgeZ = duneEdgeZAt(x);
     let y = 0.0;
     if (worldZ > sz + 5.5) {
-      y = 0.16 + Math.sin(x * 0.045) * 0.12;
+      const baseBerm = 0.16 + Math.sin(x * 0.045) * 0.10;
+      // Smoothly taper inland edge of beach beneath lawn (y = -0.06) along sinuous duneEdgeZAt(x)
+      // so there is never a straight sand-to-grass step behind neighboring coastal homes
+      if (worldZ > edgeZ) {
+        const inlandT = THREE.MathUtils.clamp((worldZ - edgeZ) / 6.5, 0, 1);
+        const smoothT = inlandT * inlandT * (3 - 2 * inlandT);
+        y = THREE.MathUtils.lerp(baseBerm, -0.10, smoothT);
+      } else {
+        y = baseBerm;
+      }
     } else {
       const t = Math.min(1, (sz + 5.5 - worldZ) / 18.5);
       y = 0.16 * (1 - t) - t * 1.55 + Math.sin(x * 0.08) * 0.05;
@@ -2382,36 +2488,36 @@ export function buildEnvironment(
   beach.receiveShadow = true;
   scene.add(beach);
 
-  // Soft feathered sand-to-lawn coastal dune drift eliminating any harsh straight grass-to-sand seam
-  const driftGeo = new THREE.PlaneGeometry(260, 6.2, 100, 6);
+  // Full-horizon feathered golden coral-sand dune drift dissolving organically into tropical lawn across x = -140..+140
+  const driftGeo = new THREE.PlaneGeometry(290, 11.5, 130, 8);
   driftGeo.rotateX(-Math.PI / 2);
   const dPos = driftGeo.attributes.position;
   const dCol = new Float32Array(dPos.count * 3);
-  const dAlpha = new Float32Array(dPos.count);
   for (let i = 0; i < dPos.count; i++) {
     const dx = dPos.getX(i);
-    const localZ = dPos.getZ(i); // -3.1 (beach side) .. +3.1 (lawn side)
-    const wave = Math.sin(dx * 0.085) * 1.15 + Math.cos(dx * 0.19) * 0.48;
-    dPos.setZ(i, localZ - 16.4 + wave);
-    // Slight windblown dune rise near center, tucking cleanly into lawn
-    const t = (localZ + 3.1) / 6.2; // 0 = beach, 1 = lawn
-    const y = 0.06 * (1 - t) - 0.03 * t + Math.sin(dx * 0.14) * 0.015;
+    const localZ = dPos.getZ(i); // -5.75 (beach side) .. +5.75 (lawn side)
+    const edgeZ = duneEdgeZAt(dx);
+    dPos.setZ(i, edgeZ + localZ + 1.2);
+    const t = (localZ + 5.75) / 11.5; // 0 = beach, 1 = lawn
+    // Hug the tapered sand-to-lawn transition just above lawn (-0.06) so alpha feathers seamlessly
+    const y = THREE.MathUtils.lerp(0.11, -0.042, t) + Math.sin(dx * 0.12) * 0.014;
     dPos.setY(i, y);
-    // Warm coral-sand tint
-    dCol[i * 3] = 0.84;
-    dCol[i * 3 + 1] = 0.78;
-    dCol[i * 3 + 2] = 0.65;
-    dAlpha[i] = 1 - t;
+    // Subtle natural dry-sand-to-coastal-turf tint shift
+    dCol[i * 3] = THREE.MathUtils.lerp(0.86, 0.74, t);
+    dCol[i * 3 + 1] = THREE.MathUtils.lerp(0.80, 0.71, t);
+    dCol[i * 3 + 2] = THREE.MathUtils.lerp(0.67, 0.54, t);
   }
   driftGeo.setAttribute('color', new THREE.BufferAttribute(dCol, 3));
+  driftGeo.computeVertexNormals();
   const driftCanvas = document.createElement('canvas');
   driftCanvas.width = 64;
   driftCanvas.height = 128;
   const dctx = driftCanvas.getContext('2d')!;
   const dgrad = dctx.createLinearGradient(0, 0, 0, 128);
   dgrad.addColorStop(0.0, 'rgba(255,255,255,0.0)');
-  dgrad.addColorStop(0.32, 'rgba(255,255,255,0.35)');
-  dgrad.addColorStop(0.68, 'rgba(255,255,255,0.88)');
+  dgrad.addColorStop(0.22, 'rgba(255,255,255,0.78)');
+  dgrad.addColorStop(0.55, 'rgba(255,255,255,0.62)');
+  dgrad.addColorStop(0.82, 'rgba(255,255,255,0.22)');
   dgrad.addColorStop(1.0, 'rgba(255,255,255,0.0)');
   dctx.fillStyle = dgrad;
   dctx.fillRect(0, 0, 64, 128);
@@ -2421,7 +2527,7 @@ export function buildEnvironment(
     alphaMap: driftAlphaTex,
     vertexColors: true,
     transparent: true,
-    roughness: 0.92,
+    roughness: 0.93,
     depthWrite: false,
   });
   const duneDrift = new THREE.Mesh(driftGeo, driftMat);
