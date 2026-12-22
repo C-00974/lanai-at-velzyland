@@ -281,30 +281,81 @@ function createLoungeChair(
     post.position.set(ax, 0.44, 0.26);
     g.add(post);
   }
-  // Deep seat cushion
+  // Architectural teak seat slats & rear arm-to-backrest posts
+  for (const sz of [-0.21, -0.07, 0.07, 0.21]) {
+    const slat = new THREE.Mesh(new THREE.BoxGeometry(0.64, 0.022, 0.068), wMat);
+    slat.position.set(0, 0.305 - sz * 0.06, sz);
+    slat.rotation.x = -0.08;
+    slat.castShadow = true;
+    g.add(slat);
+  }
+  for (const ax of [-0.36, 0.36]) {
+    const rearPost = new THREE.Mesh(new THREE.CylinderGeometry(0.017, 0.018, 0.27, 8), wMat);
+    rearPost.position.set(ax, 0.44, -0.26);
+    rearPost.rotation.x = -0.14;
+    g.add(rearPost);
+  }
+  const baseCol = (cushionMat as THREE.MeshStandardMaterial).color;
+  const weltColor = baseCol ? baseCol.clone().multiplyScalar(0.84) : new THREE.Color(0xd8cfc0);
+  const weltMat = new THREE.MeshStandardMaterial({ color: weltColor, roughness: 0.88, metalness: 0.0 });
+  // Deep seat cushion with tailored stitched linen welt piping
+  const seatGroup = new THREE.Group();
+  seatGroup.position.set(0, 0.385, 0.02);
+  seatGroup.rotation.x = -0.08;
   const seat = new THREE.Mesh(new RoundedBoxGeometry(0.64, 0.14, 0.62, 3, 0.04), cushionMat);
-  seat.position.set(0, 0.38, 0.02);
-  seat.rotation.x = -0.08;
   seat.castShadow = true;
   seat.receiveShadow = true;
-  g.add(seat);
-  // Sloped backrest cushion + tailored coastal lumbar pillow & teak side stretchers
+  seatGroup.add(seat);
+  for (const wy of [-0.056, 0.056]) {
+    const frontWelt = new THREE.Mesh(new THREE.CapsuleGeometry(0.006, 0.56, 4, 8).rotateZ(Math.PI / 2), weltMat);
+    frontWelt.position.set(0, wy, 0.305);
+    seatGroup.add(frontWelt);
+    for (const wx of [-0.315, 0.315]) {
+      const sideWelt = new THREE.Mesh(new THREE.CapsuleGeometry(0.006, 0.54, 4, 8).rotateX(Math.PI / 2), weltMat);
+      sideWelt.position.set(wx, wy, 0);
+      seatGroup.add(sideWelt);
+    }
+  }
+  g.add(seatGroup);
+  // Sloped backrest cushion with perimeter welt piping + tailored coastal lumbar pillow & teak side stretchers
+  const backGroup = new THREE.Group();
+  backGroup.position.set(0, 0.66, -0.24);
+  backGroup.rotation.x = -0.24;
   const back = new THREE.Mesh(new RoundedBoxGeometry(0.62, 0.46, 0.14, 3, 0.04), cushionMat);
-  back.position.set(0, 0.66, -0.24);
-  back.rotation.x = -0.24;
   back.castShadow = true;
-  g.add(back);
+  back.receiveShadow = true;
+  backGroup.add(back);
+  for (const wz of [-0.058, 0.058]) {
+    const topWelt = new THREE.Mesh(new THREE.CapsuleGeometry(0.006, 0.54, 4, 8).rotateZ(Math.PI / 2), weltMat);
+    topWelt.position.set(0, 0.222, wz);
+    backGroup.add(topWelt);
+    for (const wx of [-0.304, 0.304]) {
+      const sideWelt = new THREE.Mesh(new THREE.CapsuleGeometry(0.006, 0.38, 4, 8), weltMat);
+      sideWelt.position.set(wx, 0, wz);
+      backGroup.add(sideWelt);
+    }
+  }
+  g.add(backGroup);
   for (const sx of [-0.34, 0.34]) {
     const stretcher = new THREE.Mesh(new THREE.BoxGeometry(0.032, 0.045, 0.60), wMat);
     stretcher.position.set(sx, 0.31, 0.0);
     g.add(stretcher);
   }
-  const lumbarMat = new THREE.MeshStandardMaterial({ color: 0x4b7f86, roughness: 0.88 });
+  const lumbarMat = new THREE.MeshStandardMaterial({ color: 0x457c84, roughness: 0.88 });
+  const lumbarWeltMat = new THREE.MeshStandardMaterial({ color: 0x35646b, roughness: 0.90 });
+  const lumbarGroup = new THREE.Group();
+  lumbarGroup.position.set(0, 0.54, -0.14);
+  lumbarGroup.rotation.x = -0.18;
   const lumbar = new THREE.Mesh(new RoundedBoxGeometry(0.44, 0.21, 0.10, 3, 0.04), lumbarMat);
-  lumbar.position.set(0, 0.54, -0.14);
-  lumbar.rotation.x = -0.18;
   lumbar.castShadow = true;
-  g.add(lumbar);
+  lumbarGroup.add(lumbar);
+  // Subtle piped seam around lumbar pillow front perimeter
+  for (const ly of [-0.095, 0.095]) {
+    const lw = new THREE.Mesh(new THREE.CapsuleGeometry(0.005, 0.38, 4, 8).rotateZ(Math.PI / 2), lumbarWeltMat);
+    lw.position.set(0, ly, 0.044);
+    lumbarGroup.add(lw);
+  }
+  g.add(lumbarGroup);
   return g;
 }
 
@@ -2885,10 +2936,31 @@ export function buildFurniture(scene: THREE.Scene, mats: MaterialLibrary): Furni
   lanCh2.position.set(4.85, F, -8.25);
   lanCh2.rotation.y = -Math.PI * 0.9;
   root.add(lanCh2);
-  const lanTbl = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.35, 0.38, 18), mats.teakDeck);
-  lanTbl.position.set(4.02, F + 0.19, -8.42);
-  lanTbl.castShadow = true;
-  root.add(lanTbl);
+  // Sculpted slatted Hawaiian teak drum side table with recessed dark-bronze shadow plinth
+  const lanTblGroup = new THREE.Group();
+  lanTblGroup.position.set(4.02, F, -8.42);
+  const tblPlinth = new THREE.Mesh(new THREE.CylinderGeometry(0.30, 0.31, 0.032, 20), mats.bronzeMetal);
+  tblPlinth.position.y = 0.016;
+  lanTblGroup.add(tblPlinth);
+  const tblCore = new THREE.Mesh(new THREE.CylinderGeometry(0.335, 0.315, 0.32, 20), mats.interiorWood);
+  tblCore.position.y = 0.19;
+  tblCore.castShadow = true;
+  tblCore.receiveShadow = true;
+  lanTblGroup.add(tblCore);
+  for (let s = 0; s < 20; s++) {
+    const a = (s / 20) * Math.PI * 2;
+    const stave = new THREE.Mesh(new THREE.BoxGeometry(0.048, 0.315, 0.024), mats.teakDeck);
+    stave.position.set(Math.sin(a) * 0.342, 0.19, Math.cos(a) * 0.342);
+    stave.rotation.y = a;
+    stave.castShadow = true;
+    lanTblGroup.add(stave);
+  }
+  const tblTop = new THREE.Mesh(new THREE.CylinderGeometry(0.385, 0.375, 0.036, 24), mats.teakDeck);
+  tblTop.position.y = 0.362;
+  tblTop.castShadow = true;
+  tblTop.receiveShadow = true;
+  lanTblGroup.add(tblTop);
+  root.add(lanTblGroup);
 
   // Architectural glazed ceramic tropical planters flanking the oceanfront concrete columns
   const planterPos: [number, number, THREE.Material][] = [
@@ -2925,10 +2997,32 @@ export function buildFurniture(scene: THREE.Scene, mats: MaterialLibrary): Furni
     rim.position.y = 0.23;
     lg.add(rim);
     if (withDrinks) {
-      for (const [dx, dz] of [[0.14, 0.06], [0.11, -0.09]]) {
-        const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.026, 0.095, 12), acc.ceramicIvory);
-        cup.position.set(dx, 0.048, dz);
-        lg.add(cup);
+      const seaGlassMat = new THREE.MeshPhysicalMaterial({
+        color: 0xcbe8e6,
+        transparent: true,
+        opacity: 0.44,
+        roughness: 0.06,
+        metalness: 0.05,
+        clearcoat: 1.0,
+        ior: 1.5,
+      });
+      const drinkAmberMat = new THREE.MeshStandardMaterial({
+        color: 0xc87f2d,
+        transparent: true,
+        opacity: 0.78,
+        roughness: 0.18,
+      });
+      const coasterMat = new THREE.MeshStandardMaterial({ color: 0x9b7952, roughness: 0.88 });
+      for (const [dx, dz] of [[0.15, 0.07], [0.12, -0.10]]) {
+        const coaster = new THREE.Mesh(new THREE.CylinderGeometry(0.046, 0.048, 0.008, 16), coasterMat);
+        coaster.position.set(dx, 0.004, dz);
+        lg.add(coaster);
+        const liquid = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.024, 0.058, 14), drinkAmberMat);
+        liquid.position.set(dx, 0.042, dz);
+        lg.add(liquid);
+        const tumbler = new THREE.Mesh(new THREE.CylinderGeometry(0.033, 0.027, 0.098, 16), seaGlassMat);
+        tumbler.position.set(dx, 0.057, dz);
+        lg.add(tumbler);
       }
     }
     root.add(lg);

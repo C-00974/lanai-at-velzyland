@@ -224,7 +224,7 @@ export function createNavigation(
     const ringMat = new THREE.MeshBasicMaterial({
       color: 0xffffff,
       transparent: true,
-      opacity: 0.78,
+      opacity: 0.0,
       side: THREE.DoubleSide,
       depthWrite: false,
     });
@@ -234,7 +234,7 @@ export function createNavigation(
     const dotMat = new THREE.MeshBasicMaterial({
       color: 0xf7dfae,
       transparent: true,
-      opacity: 0.85,
+      opacity: 0.0,
       side: THREE.DoubleSide,
       depthWrite: false,
     });
@@ -245,6 +245,8 @@ export function createNavigation(
     const hit = new THREE.Mesh(hitDiscGeo, new THREE.MeshBasicMaterial({ visible: false }));
     hit.userData.viewpoint = vp;
     hit.userData.node = node;
+    hit.userData.ringMat = ringMat;
+    hit.userData.dotMat = dotMat;
     node.add(hit);
     hotspotMeshes.push(hit);
 
@@ -484,11 +486,20 @@ export function createNavigation(
       }
     }
 
-    // Subtle pulsing animation on Matterport floor rings
-    const pulse = 1 + Math.sin(elapsed * 2.6) * 0.08;
+    // Hover-reveal Matterport floor rings (clean architectural floors at rest; smooth reveal on pointer hover)
+    const pulse = 1 + Math.sin(elapsed * 3.2) * 0.06;
+    const fadeK = 1 - Math.exp(-safeDt * 12);
     for (const hit of hotspotMeshes) {
       const node = hit.userData.node as THREE.Group;
-      const sc = hit === hoveredHit ? 1.28 : pulse;
+      const ringMat = hit.userData.ringMat as THREE.MeshBasicMaterial;
+      const dotMat = hit.userData.dotMat as THREE.MeshBasicMaterial;
+      const isHovered = hit === hoveredHit;
+      const targetRingOp = isHovered ? 0.82 : 0.0;
+      const targetDotOp = isHovered ? 0.90 : 0.0;
+      ringMat.opacity += (targetRingOp - ringMat.opacity) * fadeK;
+      dotMat.opacity += (targetDotOp - dotMat.opacity) * fadeK;
+      node.visible = ringMat.opacity > 0.008 || isHovered;
+      const sc = isHovered ? 1.18 * pulse : 1.0;
       node.scale.set(sc, 1, sc);
     }
   }

@@ -862,6 +862,10 @@ function buildYStaircase(parent: THREE.Object3D, mats: MaterialLibrary) {
   const byId = new Map(TRACE_TREADS.map((t) => [t.id, t]));
   const treadThickness = 0.078;
   const bevelSize = 0.005;
+  // Richer honey-oak end-grain tonal contrast for extruded tread nosing & side bevels (ExtrudeGeometry group 1)
+  const stairEndGrainMat = mats.stairWood.clone();
+  stairEndGrainMat.color = new THREE.Color('#c89c6a');
+  stairEndGrainMat.roughness = 0.54;
 
   // Build every tread as a true beveled ExtrudeGeometry polygon matching Levy-Stair-Trace.json
   for (const t of TRACE_TREADS) {
@@ -889,7 +893,7 @@ function buildYStaircase(parent: THREE.Object3D, mats: MaterialLibrary) {
     }
     uv.needsUpdate = true;
 
-    const treadMesh = new THREE.Mesh(geo, mats.stairWood);
+    const treadMesh = new THREE.Mesh(geo, [mats.stairWood, stairEndGrainMat]);
     treadMesh.position.y = baseY + t.y_m - (treadThickness + bevelSize);
     treadMesh.castShadow = true;
     treadMesh.receiveShadow = true;
@@ -988,17 +992,35 @@ function buildYStaircase(parent: THREE.Object3D, mats: MaterialLibrary) {
 
       if (emitPucks && i > 0 && i < edgePts.length - 1) {
         const ang = Math.atan2(dx, dz);
-        const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.048, 10), mats.stainlessSteel);
-        barrel.position.set(px + nx * 0.008, y - 0.042, pz + nz * 0.008);
+        const rubberGasketMat = new THREE.MeshStandardMaterial({ color: 0x1a1c1e, roughness: 0.86, metalness: 0.05 });
+        // Brushed-stainless standoff barrel anchored into tread edge
+        const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.046, 12), mats.stainlessSteel);
+        barrel.position.set(px + nx * 0.006, y - 0.042, pz + nz * 0.006);
         barrel.rotation.z = Math.PI / 2;
         barrel.rotation.y = ang;
         g.add(barrel);
 
-        const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, 0.014, 12), mats.stainlessSteel);
-        cap.position.set(ox + nx * 0.012, y - 0.042, oz + nz * 0.012);
-        cap.rotation.z = Math.PI / 2;
-        cap.rotation.y = ang;
-        g.add(cap);
+        // Twin black neoprene rubber isolation gaskets sandwiching both faces of the 16 mm laminated glass
+        for (const gOff of [-0.010, 0.010]) {
+          const gasket = new THREE.Mesh(new THREE.CylinderGeometry(0.0245, 0.0245, 0.004, 14), rubberGasketMat);
+          gasket.position.set(ox + nx * gOff, y - 0.042, oz + nz * gOff);
+          gasket.rotation.z = Math.PI / 2;
+          gasket.rotation.y = ang;
+          g.add(gasket);
+        }
+
+        // Beveled brushed-stainless exterior standoff bolt cap with countersunk dark-bronze center pin
+        const capOuter = new THREE.Mesh(new THREE.CylinderGeometry(0.021, 0.025, 0.011, 16), mats.stainlessSteel);
+        capOuter.position.set(ox + nx * 0.016, y - 0.042, oz + nz * 0.016);
+        capOuter.rotation.z = Math.PI / 2;
+        capOuter.rotation.y = ang;
+        g.add(capOuter);
+
+        const capDimple = new THREE.Mesh(new THREE.CylinderGeometry(0.007, 0.007, 0.004, 10), mats.bronzeMetal);
+        capDimple.position.set(ox + nx * 0.022, y - 0.042, oz + nz * 0.022);
+        capDimple.rotation.z = Math.PI / 2;
+        capDimple.rotation.y = ang;
+        g.add(capDimple);
       }
     }
     return { bot, top };
@@ -1635,6 +1657,9 @@ export function buildHouse(scene: THREE.Scene, mats: MaterialLibrary): HouseSyst
   addBox(root, 9.72, 0.07, 1.66, -8.1, 1.055, 10.6, mats.coralStone);
   addBox(root, 10.8, 1.02, 1.55, 4.9, 0.51, 10.6, mats.mossRock);
   addBox(root, 10.92, 0.07, 1.66, 4.9, 1.055, 10.6, mats.coralStone);
+  // Recessed warm 2700K under-coping LED accent strips tucked cleanly beneath honed coral capstones
+  addBox(root, 9.35, 0.016, 0.022, -8.1, 1.012, 11.39, mats.coveGlow, false, false);
+  addBox(root, 10.55, 0.016, 0.022, 4.9, 1.012, 11.39, mats.coveGlow, false, false);
 
   // 3-Tier Architectural Dark Basalt / Blue-Stone Cascading Entry Water Feature beside Garden Stair (entry4.jpg!)
   const cascadeBaseX = -4.25;
@@ -1712,6 +1737,56 @@ export function buildHouse(scene: THREE.Scene, mats: MaterialLibrary): HouseSyst
     for (const [tz, td, th] of cheekTiers) {
       addBox(root, 0.36, th, td, cx, th / 2, tz, mats.mossRock);
       addBox(root, 0.44, 0.065, td + 0.06, cx, th + 0.032, tz, mats.coralStone);
+      // Recessed warm 2700K under-coping LED accent along outer cheek-wall face
+      const outerSign = cx < -2 ? -1 : 1;
+      addBox(root, 0.018, 0.015, td - 0.06, cx + outerSign * 0.188, th - 0.008, tz, mats.coveGlow, false, false);
+    }
+
+    // Sleek dark-bronze architectural Garden Stair handrail anchored onto the stepped cheek wall coping caps
+    const innerSign = cx < -2 ? 1 : -1; // points toward stair center x = -1.97
+    const postX = cx + innerSign * 0.11;
+    const railX = cx + innerSign * 0.16;
+    const zBot = 13.78;
+    const zTop = 9.24;
+    const yBot = 1.06;
+    const yTop = F + 0.88;
+    const railYAtZ = (z: number) => yBot + ((zBot - z) / (zBot - zTop)) * (yTop - yBot);
+
+    const railCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(postX, 0.76, zBot + 0.04),
+      new THREE.Vector3(railX, yBot, zBot),
+      new THREE.Vector3(railX, railYAtZ(12.20), 12.20),
+      new THREE.Vector3(railX, railYAtZ(10.95), 10.95),
+      new THREE.Vector3(railX, yTop, zTop),
+      new THREE.Vector3(postX, 2.22, zTop - 0.04),
+    ]);
+    const gardenRail = new THREE.Mesh(new THREE.TubeGeometry(railCurve, 36, 0.021, 10, false), mats.bronzeMetal);
+    gardenRail.castShadow = true;
+    root.add(gardenRail);
+
+    // 4 minimalist dark-bronze stanchion posts & standoff saddles anchored flush to each stepped coral coping cap
+    const postAnchors: [number, number][] = [
+      [13.45, 0.752],
+      [12.20, 1.212],
+      [10.95, 1.692],
+      [9.68, 2.192],
+    ];
+    for (const [pz, capTopY] of postAnchors) {
+      const ry = railYAtZ(pz);
+      const postH = ry - capTopY - 0.025;
+      // Flush circular mounting flange on honed coral coping
+      const flange = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.035, 0.012, 12), mats.bronzeMetal);
+      flange.position.set(postX, capTopY + 0.006, pz);
+      root.add(flange);
+      // Slim vertical dark-bronze stanchion
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, postH, 8), mats.bronzeMetal);
+      post.position.set(postX, capTopY + postH * 0.5, pz);
+      post.castShadow = true;
+      root.add(post);
+      // Short inward standoff arm into underside of handrail
+      const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.009, 0.055, 8).rotateZ(Math.PI / 2), mats.bronzeMetal);
+      arm.position.set((postX + railX) * 0.5, ry - 0.030, pz);
+      root.add(arm);
     }
   }
   // Arrival landing deck at top of Garden Stair + warm horizontal cedar fascia band (entry4.jpg!)

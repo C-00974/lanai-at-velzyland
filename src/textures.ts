@@ -2320,17 +2320,17 @@ function createMonkeypodSlabPBR(aniso: number): PBRMaps {
       const fineStreak = nPore(u * 22.0, v * 92.0);
       const chatoyancy = 0.5 + 0.5 * Math.sin(u * 18.0 + nGrain(u * 3.2, v * 3.2) * 4.0);
 
-      // Sapwood (warm golden honey #c99d5e) -> Heartwood (rich chocolate walnut #4d2e1a with amber veins)
-      const sapR = 198 + (ring - 0.5) * 26 + (chatoyancy - 0.5) * 14;
-      const sapG = 154 + (ring - 0.5) * 22 + (chatoyancy - 0.5) * 11;
-      const sapB = 94 + (ring - 0.5) * 16 + (chatoyancy - 0.5) * 6;
+      // Sapwood (warm golden honey #d4a058) -> Heartwood (deep oil-rubbed chocolate walnut #462512 with amber veins)
+      const sapR = 210 + (ring - 0.5) * 28 + (chatoyancy - 0.5) * 16;
+      const sapG = 158 + (ring - 0.5) * 22 + (chatoyancy - 0.5) * 12;
+      const sapB = 86 + (ring - 0.5) * 14 + (chatoyancy - 0.5) * 6;
 
-      const heartR = 104 + (ring - 0.5) * 38 + (chatoyancy - 0.5) * 18 - (1 - fineStreak) * 12;
-      const heartG = 58 + (ring - 0.5) * 24 + (chatoyancy - 0.5) * 11 - (1 - fineStreak) * 9;
-      const heartB = 28 + (ring - 0.5) * 14 + (chatoyancy - 0.5) * 6 - (1 - fineStreak) * 6;
+      const heartR = 86 + (ring - 0.5) * 44 + (chatoyancy - 0.5) * 22 - (1 - fineStreak) * 14;
+      const heartG = 45 + (ring - 0.5) * 26 + (chatoyancy - 0.5) * 13 - (1 - fineStreak) * 10;
+      const heartB = 20 + (ring - 0.5) * 13 + (chatoyancy - 0.5) * 6 - (1 - fineStreak) * 6;
 
-      // Subtle dark mineral transition line right where sapwood meets heartwood
-      const seamDip = Math.exp(-Math.pow((heartMix - 0.5) / 0.18, 2)) * 18;
+      // Crisp dark mineral transition line right where golden sapwood meets dark heartwood
+      const seamDip = Math.exp(-Math.pow((heartMix - 0.5) / 0.15, 2)) * 24;
 
       d[idx] = clamp255(sapR * (1 - heartMix) + heartR * heartMix - seamDip);
       d[idx + 1] = clamp255(sapG * (1 - heartMix) + heartG * heartMix - seamDip * 0.85);
@@ -2813,29 +2813,29 @@ export function createMaterialLibrary(renderer: THREE.WebGLRenderer): MaterialLi
       metalness: 0.85,
     }),
     architecturalGlass: new THREE.MeshPhysicalMaterial({
-      color: new THREE.Color('#c8e7ea'),
+      color: new THREE.Color('#bfe0e4'),
       transparent: true,
-      opacity: 0.24,
-      roughness: 0.035,
-      metalness: 0.08,
+      opacity: 0.15,
+      roughness: 0.025,
+      metalness: 0.05,
       ior: 1.52,
-      reflectivity: 0.94,
+      reflectivity: 0.95,
       clearcoat: 1.0,
-      clearcoatRoughness: 0.025,
-      envMapIntensity: 1.9,
+      clearcoatRoughness: 0.02,
+      envMapIntensity: 1.55,
       depthWrite: false,
     }),
     balustradeGlass: new THREE.MeshPhysicalMaterial({
-      color: new THREE.Color('#cbe9ec'),
+      color: new THREE.Color('#b8dce0'),
       transparent: true,
-      opacity: 0.27,
-      roughness: 0.03,
-      metalness: 0.09,
+      opacity: 0.14,
+      roughness: 0.02,
+      metalness: 0.04,
       ior: 1.52,
       reflectivity: 0.96,
       clearcoat: 1.0,
-      clearcoatRoughness: 0.025,
-      envMapIntensity: 2.05,
+      clearcoatRoughness: 0.02,
+      envMapIntensity: 1.45,
       side: THREE.DoubleSide,
       depthWrite: false,
     }),
@@ -2902,13 +2902,13 @@ export function createMaterialLibrary(renderer: THREE.WebGLRenderer): MaterialLi
     monkeypodSlab: new THREE.MeshPhysicalMaterial({
       map: monkeypodPBR.map,
       normalMap: monkeypodPBR.normalMap,
-      normalScale: new THREE.Vector2(0.75, 0.75),
+      normalScale: new THREE.Vector2(0.95, 0.95),
       roughnessMap: monkeypodPBR.roughnessMap,
-      roughness: 0.52,
-      metalness: 0.02,
-      clearcoat: 0.35,
-      clearcoatRoughness: 0.44,
-      envMapIntensity: 0.34,
+      roughness: 0.82,
+      metalness: 0.01,
+      clearcoat: 0.08,
+      clearcoatRoughness: 0.55,
+      envMapIntensity: 0.14,
     }),
     rattanCane: new THREE.MeshStandardMaterial({
       map: rattanPBR.map,

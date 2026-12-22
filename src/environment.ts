@@ -1199,6 +1199,101 @@ function createTropicalShrubBelt(scene: THREE.Scene) {
     }
   }
 
+  // 3b. Rich variegated tropical foliage contrast in right-side arrival planter bed (croton, variegated shell ginger & crimson Ti)
+  {
+    const crotonGoldMat = new THREE.MeshStandardMaterial({ color: 0xd99e1e, roughness: 0.42, side: THREE.DoubleSide });
+    const crotonCoralMat = new THREE.MeshStandardMaterial({ color: 0xc94f22, roughness: 0.44, side: THREE.DoubleSide });
+    const crotonGreenMat = new THREE.MeshStandardMaterial({ color: 0x2c6626, roughness: 0.44, side: THREE.DoubleSide });
+    const varGingerMat = new THREE.MeshStandardMaterial({ color: 0x9cc46b, roughness: 0.46, side: THREE.DoubleSide });
+    const tiCrimsonMat = new THREE.MeshStandardMaterial({ color: 0x8b1e34, roughness: 0.46, side: THREE.DoubleSide });
+    const tiMagentaMat = new THREE.MeshStandardMaterial({ color: 0xb52b4c, roughness: 0.44, side: THREE.DoubleSide });
+
+    const leafGeo = new THREE.PlaneGeometry(0.14, 0.46, 1, 3);
+    leafGeo.translate(0, 0.23, 0);
+    const lPos = leafGeo.attributes.position;
+    for (let i = 0; i < lPos.count; i++) {
+      const y = lPos.getY(i);
+      const t = y / 0.46;
+      const w = Math.sin(t * Math.PI);
+      lPos.setX(i, lPos.getX(i) * (0.28 + 0.85 * w));
+      lPos.setZ(i, -t * t * 0.14);
+    }
+    leafGeo.computeVertexNormals();
+
+    // Gold-speckled Hawaiian Croton clusters (Codiaeum variegatum)
+    const crotonSpots: [number, number, number][] = [
+      [0.65, 1.06, 10.75],
+      [3.15, 1.06, 10.85],
+      [6.40, 1.06, 10.72],
+      [8.65, 1.06, 10.82],
+      [-5.90, 1.06, 10.78],
+    ];
+    for (const [cx, cy, cz] of crotonSpots) {
+      const cg = new THREE.Group();
+      cg.position.set(cx, cy, cz);
+      const matsArr = [crotonGoldMat, crotonGreenMat, crotonCoralMat];
+      for (let k = 0; k < 14; k++) {
+        const ang = (k / 14) * Math.PI * 2 + cx * 0.6;
+        const leaf = new THREE.Mesh(leafGeo, matsArr[k % 3]);
+        leaf.rotation.order = 'YXZ';
+        leaf.rotation.y = ang;
+        leaf.rotation.x = 0.42 + (k % 3) * 0.22;
+        const sc = 0.68 + (k % 4) * 0.12;
+        leaf.scale.set(sc * 0.9, sc, sc);
+        leaf.castShadow = true;
+        cg.add(leaf);
+      }
+      scene.add(cg);
+    }
+
+    // Variegated Shell Ginger arching sprays (Alpinia zerumbet 'Variegata')
+    const gingerSpots: [number, number, number][] = [
+      [1.85, 1.06, 10.45],
+      [4.95, 1.06, 10.42],
+      [7.75, 1.06, 10.48],
+    ];
+    for (const [gx, gy, gz] of gingerSpots) {
+      const gg = new THREE.Group();
+      gg.position.set(gx, gy, gz);
+      for (let k = 0; k < 11; k++) {
+        const ang = (k / 11) * Math.PI * 2 + gx * 0.4;
+        const frond = new THREE.Mesh(leafGeo, k % 2 === 0 ? varGingerMat : crotonGreenMat);
+        frond.rotation.order = 'YXZ';
+        frond.rotation.y = ang;
+        frond.rotation.x = 0.56 + (k % 3) * 0.18;
+        const sc = 1.08 + (k % 3) * 0.18;
+        frond.scale.set(sc * 0.85, sc * 1.35, sc);
+        frond.castShadow = true;
+        gg.add(frond);
+      }
+      scene.add(gg);
+    }
+
+    // Crimson & magenta Hawaiian Ti Plant rosettes (Cordyline fruticosa)
+    const tiSpots: [number, number, number][] = [
+      [0.15, 1.06, 10.35],
+      [3.85, 1.06, 10.32],
+      [7.05, 1.06, 10.35],
+      [9.45, 1.06, 10.45],
+    ];
+    for (const [tx, ty, tz] of tiSpots) {
+      const tg = new THREE.Group();
+      tg.position.set(tx, ty, tz);
+      for (let k = 0; k < 12; k++) {
+        const ang = (k / 12) * Math.PI * 2 + tx * 0.7;
+        const leaf = new THREE.Mesh(leafGeo, k % 3 === 0 ? tiMagentaMat : tiCrimsonMat);
+        leaf.rotation.order = 'YXZ';
+        leaf.rotation.y = ang;
+        leaf.rotation.x = 0.28 + (k % 3) * 0.20;
+        const sc = 0.88 + (k % 3) * 0.15;
+        leaf.scale.set(sc * 0.92, sc * 1.25, sc);
+        leaf.castShadow = true;
+        tg.add(leaf);
+      }
+      scene.add(tg);
+    }
+  }
+
   // 4a. Signature Sprawling Arrival Monkeypod Shade Tree framing right side of motor court (entry4.jpg)
   // Rooted safely at (11.2, 0, 14.8) with gnarled arching boughs extending over the motor-court edge (clear of house z=9.25)
   {
@@ -2398,21 +2493,29 @@ const CAUSTIC_FRAG = [
   'uniform vec3 uSunColor;',
   'uniform float uPoolGlow;',
   'varying vec2 vUv;',
-  'float causticLayer(vec2 p, float t) {',
-  '  float a = sin(p.x * 2.2 + t * 1.45 + sin(p.y * 2.5 - t * 1.1));',
-  '  float b = cos(p.y * 2.7 - t * 1.32 + cos(p.x * 2.0 + t * 0.95));',
-  '  return pow(clamp((a * b) * 0.5 + 0.5, 0.0, 1.0), 3.4);',
+  'float causticWeb(vec2 p, float t) {',
+  '  vec2 q = p + vec2(sin(p.y * 1.9 + t * 1.15) * 0.45, cos(p.x * 1.7 - t * 1.05) * 0.45);',
+  '  float w1 = 1.0 - abs(sin(q.x * 2.3 + q.y * 1.4 + t * 1.35));',
+  '  float w2 = 1.0 - abs(sin(q.x * 1.5 - q.y * 2.5 - t * 1.18));',
+  '  float ridge = pow(clamp(w1 * w2, 0.0, 1.0), 3.6);',
+  '  float filament = pow(clamp(max(w1, w2), 0.0, 1.0), 7.5) * 0.45;',
+  '  return ridge * 1.15 + filament;',
   '}',
   'void main() {',
-  '  vec2 p1 = vUv * vec2(14.0, 5.2);',
-  '  vec2 p2 = vUv * vec2(21.0, 8.0) + vec2(3.1, 1.7);',
-  '  float c = causticLayer(p1, uTime) * 0.72 + causticLayer(p2, -uTime * 0.85) * 0.45;',
-  '  vec2 g = abs(fract(vUv * vec2(40.0, 14.0) - 0.5) - 0.5);',
-  '  float grout = smoothstep(0.03, 0.075, min(g.x, g.y));',
+  '  vec2 p1 = vUv * vec2(15.0, 5.8);',
+  '  vec2 p2 = vUv * vec2(23.0, 9.2) + vec2(2.7, 1.9);',
+  '  float c = causticWeb(p1, uTime) * 0.78 + causticWeb(p2, -uTime * 0.82) * 0.48;',
+  '  vec2 g = abs(fract(vUv * vec2(44.0, 16.0) - 0.5) - 0.5);',
+  '  float grout = smoothstep(0.025, 0.070, min(g.x, g.y));',
   '  float edgeShade = smoothstep(0.0, 0.14, min(min(vUv.x, 1.0 - vUv.x), min(vUv.y, 1.0 - vUv.y)));',
-  '  vec3 tileCol = mix(vec3(0.03, 0.38, 0.48), vec3(0.09, 0.68, 0.76), grout);',
-  '  tileCol *= (0.76 + 0.24 * edgeShade);',
-  '  vec3 col = tileCol * mix(1.0, 0.74, uPoolGlow) + (vec3(0.38, 0.74, 0.78) + uSunColor * 0.30) * c * mix(1.25, 1.55, uPoolGlow);',
+  '  // Deeper emerald-aqua optical depth absorption toward the oceanfront negative-edge weir (vUv.y -> 0)',
+  '  float weirDepth = smoothstep(0.88, 0.06, vUv.y);',
+  '  vec3 shallowTile = mix(vec3(0.03, 0.40, 0.48), vec3(0.10, 0.72, 0.78), grout);',
+  '  vec3 deepTile = mix(vec3(0.01, 0.24, 0.34), vec3(0.03, 0.48, 0.58), grout);',
+  '  vec3 tileCol = mix(shallowTile, deepTile, weirDepth * 0.72);',
+  '  tileCol *= (0.74 + 0.26 * edgeShade);',
+  '  vec3 causticTint = vec3(0.46, 0.90, 0.92) + uSunColor * 0.36;',
+  '  vec3 col = tileCol * mix(1.0, 0.72, uPoolGlow) + causticTint * c * mix(1.18, 1.48, uPoolGlow);',
   '  float lamp1 = exp(-length((vUv - vec2(0.28, 0.52)) * vec2(3.8, 2.2)) * 2.1);',
   '  float lamp2 = exp(-length((vUv - vec2(0.72, 0.52)) * vec2(3.8, 2.2)) * 2.1);',
   '  col += vec3(0.14, 0.88, 0.96) * (lamp1 + lamp2) * uPoolGlow * 0.72;',
@@ -2451,16 +2554,19 @@ const POOL_SURF_FRAG = [
   '  float fresnel = 0.03 + 0.97 * pow(1.0 - max(dot(N, V), 0.0), 3.6);',
   '  vec3 R = reflect(-V, N);',
   '  vec3 skyRefl = mix(uSkyHorizon, uSkyZenith, pow(clamp(R.y, 0.0, 1.0), 0.65));',
-  '  vec3 turquoise = mix(vec3(0.06, 0.74, 0.82), vec3(0.04, 0.62, 0.78), uPoolGlow);',
-  '  vec3 col = mix(turquoise, skyRefl, clamp(fresnel * mix(0.72, 0.56, uPoolGlow), 0.0, 0.82));',
+  '  float weirDepth = smoothstep(0.85, 0.05, vUv.y);',
+  '  vec3 shallowAqua = mix(vec3(0.06, 0.74, 0.80), vec3(0.04, 0.60, 0.74), uPoolGlow);',
+  '  vec3 deepEmerald = mix(vec3(0.02, 0.44, 0.54), vec3(0.02, 0.36, 0.52), uPoolGlow);',
+  '  vec3 turquoise = mix(shallowAqua, deepEmerald, weirDepth * 0.68);',
+  '  vec3 col = mix(turquoise, skyRefl, clamp(fresnel * mix(0.68, 0.52, uPoolGlow), 0.0, 0.78));',
   '  col += vec3(0.08, 0.76, 0.86) * uPoolGlow * (0.22 + 0.10 * sin(vUv.x * 18.0 + uTime * 1.4));',
   '  vec3 H = normalize(L + V);',
-  '  float spec = pow(max(dot(N, H), 0.0), 180.0) * 2.2 + pow(max(dot(N, H), 0.0), 36.0) * 0.22;',
+  '  float spec = pow(max(dot(N, H), 0.0), 190.0) * 2.35 + pow(max(dot(N, H), 0.0), 38.0) * 0.24;',
   '  col += uSunColor * spec;',
   '  // Gleaming spillover highlight along oceanfront negative-edge weir',
   '  float weirEdge = smoothstep(0.09, 0.0, vUv.y);',
-  '  col += vec3(0.55, 0.92, 0.98) * weirEdge * (0.28 + 0.14 * sin(vUv.x * 48.0 + uTime * 3.5));',
-  '  gl_FragColor = vec4(col, 0.46 + fresnel * 0.36 + weirEdge * 0.18);',
+  '  col += vec3(0.55, 0.92, 0.98) * weirEdge * (0.30 + 0.14 * sin(vUv.x * 48.0 + uTime * 3.5));',
+  '  gl_FragColor = vec4(col, 0.36 + fresnel * 0.36 + weirEdge * 0.20);',
   '}',
 ].join('\n');
 
