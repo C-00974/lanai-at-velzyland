@@ -164,11 +164,15 @@ export const SHOWCASE_CAMERAS = {
     target: [10.9, LEVELS.MAIN + 1.32, 1.95] as [number, number, number],
   },
   bath31Primary: {
-    pos: [16.15, LEVELS.UPPER + 1.55, 0.15] as [number, number, number],
-    target: [17.22, LEVELS.UPPER + 0.92, 3.1] as [number, number, number],
+    pos: [15.98, LEVELS.UPPER + 1.58, 0.28] as [number, number, number],
+    target: [17.42, LEVELS.UPPER + 1.02, 3.45] as [number, number, number],
   },
   dollhouseOcean: {
-    pos: [28.0, 21.5, -42.0] as [number, number, number],
-    target: [1.0, 2.8, -5.0] as [number, number, number],
+    pos: [29.0, 22.0, -43.0] as [number, number, number],
+    target: [0.5, 2.6, -4.5] as [number, number, number],
+  },
+  arrivalGardenGarage: {
+    pos: [-16.2, LEVELS.GROUND + 3.5, 27.0] as [number, number, number],
+    target: [-4.8, LEVELS.MAIN + 1.4, 5.2] as [number, number, number],
   },
 };

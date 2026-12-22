@@ -121,6 +121,7 @@ const shots = [
   { key: 'livingKitchen', file: '03-living-kitchen.png', time: 'midday' },
   { key: 'bath31Primary', file: '04-bath31-primary.png', time: 'midday' },
   { key: 'dollhouseOcean', file: '05-dollhouse-ocean.png', time: 'midday' },
+  { key: 'arrivalGardenGarage', file: '06-arrival-garden-garage.png', time: 'midday' },
 ];
 
 for (const s of shots) {

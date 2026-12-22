@@ -367,7 +367,8 @@ const OCEAN_FRAG = [
   '}',
   'void main() {',
   '  vec2 uv = vWorldPos.xz;',
-  '  float distFromShore = max(0.0, -25.5 - uv.y);',
+  '  float shoreCurve = -24.5 + sin(uv.x * 0.024) * 4.2 + cos(uv.x * 0.055) * 1.4;',
+  '  float distFromShore = max(0.0, shoreCurve - uv.y);',
   '  float n1 = noise(uv * 0.22 + vec2(uTime * 0.25, -uTime * 0.45));',
   '  float n2 = noise(uv * 0.65 + vec2(-uTime * 0.35, -uTime * 0.72));',
   '  float n3 = noise(uv * 1.8 + vec2(uTime * 0.5, -uTime * 0.9));',
@@ -536,54 +537,139 @@ export function buildEnvironment(
   const fog = new THREE.FogExp2(0xcfe8f5, 0.0022);
   scene.fog = fog;
 
-  const lawnGeo = new THREE.PlaneGeometry(140, 88);
+  const lawnGeo = new THREE.PlaneGeometry(560, 175);
   lawnGeo.rotateX(-Math.PI / 2);
-  const lawnMat = new THREE.MeshStandardMaterial({ color: 0x4d7732, roughness: 0.94 });
+  const lawnMat = new THREE.MeshStandardMaterial({ color: 0x3b6327, roughness: 0.95 });
   const lawn = new THREE.Mesh(lawnGeo, lawnMat);
-  lawn.position.set(0, -0.04, 24);
+  lawn.position.set(0, -0.06, 80);
   lawn.receiveShadow = true;
   scene.add(lawn);
 
-  const driveGeo = new THREE.PlaneGeometry(26, 14);
+  // Napo'onala Place coral-gravel motor court leading to the 3 inland D1 garage doors
+  const courtGeo = new THREE.PlaneGeometry(34, 24);
+  courtGeo.rotateX(-Math.PI / 2);
+  const court = new THREE.Mesh(courtGeo, mats.motorCourt);
+  court.position.set(-14.5, 0.008, 18.5);
+  court.receiveShadow = true;
+  scene.add(court);
+
+  // Organic cut-basalt stepping-stone walkway leading straight to the Garden Stair (entry5.jpg & A003)
+  const driveGeo = new THREE.PlaneGeometry(18, 14);
   driveGeo.rotateX(-Math.PI / 2);
   const drive = new THREE.Mesh(driveGeo, mats.steppingDrive);
-  drive.position.set(-10, 0.01, 13.5);
+  drive.position.set(-3.2, 0.018, 14.5);
   drive.receiveShadow = true;
   scene.add(drive);
 
-  const beachGeo = new THREE.PlaneGeometry(280, 44, 48, 20);
+  // Low honed coral-stone Napo'onala Place garden boundary walls & entry pillars
+  const wall1 = new THREE.Mesh(new THREE.BoxGeometry(16, 1.15, 0.48), mats.coralStone);
+  wall1.position.set(11.5, 0.575, 22.8);
+  wall1.castShadow = true;
+  wall1.receiveShadow = true;
+  scene.add(wall1);
+  const wall2 = new THREE.Mesh(new THREE.BoxGeometry(0.48, 1.15, 16), mats.coralStone);
+  wall2.position.set(-28.5, 0.575, 15.5);
+  wall2.castShadow = true;
+  scene.add(wall2);
+  for (const px of [3.5, -2.5]) {
+    const pil = new THREE.Mesh(new THREE.BoxGeometry(0.75, 1.48, 0.75), mats.coralStone);
+    pil.position.set(px, 0.74, 22.8);
+    pil.castShadow = true;
+    scene.add(pil);
+    const lantern = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.22, 0.32), mats.coveGlow);
+    lantern.position.set(px, 1.58, 22.8);
+    scene.add(lantern);
+  }
+
+  // Delicate Hawaiian plumeria & coral hibiscus blossom accents nestled in entry planters
+  const blossomGeo = new THREE.SphereGeometry(0.11, 6, 5);
+  const plumeriaMat = new THREE.MeshStandardMaterial({ color: 0xfff3c4, roughness: 0.7 });
+  const hibiscusMat = new THREE.MeshStandardMaterial({ color: 0xe65f4c, roughness: 0.7 });
+  for (let i = 0; i < 24; i++) {
+    const bl = new THREE.Mesh(blossomGeo, i % 2 === 0 ? plumeriaMat : hibiscusMat);
+    const bx = -10.5 + i * 0.85;
+    if (bx > -3.2 && bx < -0.6) continue;
+    bl.position.set(bx, 1.25 + (i % 3) * 0.14, 10.1 + (i % 2) * 0.65);
+    scene.add(bl);
+  }
+
+  // Subtle neighboring Pupukea coastal tree canopy clusters behind Napo'onala Place (+Z = 28..42)
+  const canopyMats = [
+    new THREE.MeshStandardMaterial({ color: 0x274c1c, roughness: 0.9 }),
+    new THREE.MeshStandardMaterial({ color: 0x346124, roughness: 0.9 }),
+  ];
+  const canopyGeo = new THREE.IcosahedronGeometry(2.1, 1);
+  const cp = canopyGeo.attributes.position;
+  for (let i = 0; i < cp.count; i++) {
+    const x = cp.getX(i), y = cp.getY(i), z = cp.getZ(i);
+    const n = 0.82 + Math.sin(x * 3.1 + y * 2.4) * 0.22 + Math.cos(z * 2.8) * 0.16;
+    cp.setXYZ(i, x * n, y * n * 0.72, z * n);
+  }
+  canopyGeo.computeVertexNormals();
+  for (const [cx, cy, cz, sc] of [
+    [-28, 3.4, 30, 1.3],
+    [-18, 3.8, 36, 1.45],
+    [-4, 3.6, 35, 1.35],
+    [10, 4.1, 32, 1.5],
+    [24, 3.5, 25, 1.35],
+    [30, 3.2, 14, 1.25],
+    [-34, 3.4, 6, 1.35],
+  ]) {
+    for (let lobe = 0; lobe < 3; lobe++) {
+      const m = new THREE.Mesh(canopyGeo, canopyMats[lobe % 2]);
+      const ang = lobe * 2.1 + cx * 0.3;
+      m.position.set(cx + Math.cos(ang) * 1.9, cy + (lobe === 0 ? 0.6 : -0.3), cz + Math.sin(ang) * 1.9);
+      m.scale.setScalar(sc * (0.85 + lobe * 0.15));
+      m.castShadow = true;
+      scene.add(m);
+    }
+  }
+
+  const shoreZAt = (x: number) => -24.5 + Math.sin(x * 0.024) * 4.2 + Math.cos(x * 0.055) * 1.4;
+  const beachGeo = new THREE.PlaneGeometry(340, 56, 72, 24);
   beachGeo.rotateX(-Math.PI / 2);
   const bPos = beachGeo.attributes.position;
   for (let i = 0; i < bPos.count; i++) {
     const x = bPos.getX(i);
     const z = bPos.getZ(i);
-    const worldZ = z - 31;
+    const worldZ = z - 34;
+    const sz = shoreZAt(x);
     let y = 0.0;
-    if (worldZ > -19) {
-      y = 0.15 + Math.sin(x * 0.05) * 0.1;
+    if (worldZ > sz + 5.5) {
+      y = 0.14 + Math.sin(x * 0.045) * 0.12;
     } else {
-      const t = Math.min(1, (-19 - worldZ) / 22);
-      y = 0.15 * (1 - t) - t * 1.45 + Math.sin(x * 0.07) * 0.06;
+      const t = Math.min(1, (sz + 5.5 - worldZ) / 18.0);
+      y = 0.14 * (1 - t) - t * 1.45 + Math.sin(x * 0.08) * 0.05;
     }
     bPos.setY(i, y);
   }
   beachGeo.computeVertexNormals();
   const beach = new THREE.Mesh(beachGeo, mats.sand);
-  beach.position.set(0, 0, -31);
+  beach.position.set(0, 0, -34);
   beach.receiveShadow = true;
   scene.add(beach);
 
+  // Curved glistening wet reflective tide swash ribbon hugging the organic shoreline
+  const wetGeo = new THREE.PlaneGeometry(320, 6.2, 80, 4);
+  wetGeo.rotateX(-Math.PI / 2);
+  const wPos = wetGeo.attributes.position;
+  for (let i = 0; i < wPos.count; i++) {
+    const x = wPos.getX(i);
+    const localZ = wPos.getZ(i);
+    wPos.setZ(i, localZ + shoreZAt(x) - 0.8);
+    wPos.setY(i, -0.32 + (localZ / 6.2) * 0.24);
+  }
+  wetGeo.computeVertexNormals();
   const wetSandMat = new THREE.MeshPhysicalMaterial({
-    color: 0xb99d73,
-    roughness: 0.16,
-    metalness: 0.04,
-    clearcoat: 0.72,
-    clearcoatRoughness: 0.12,
+    color: 0x9b7f58,
+    roughness: 0.14,
+    metalness: 0.05,
+    clearcoat: 0.85,
+    clearcoatRoughness: 0.1,
     transparent: true,
-    opacity: 0.65,
+    opacity: 0.68,
   });
-  const wetStrip = new THREE.Mesh(new THREE.PlaneGeometry(260, 5.2).rotateX(-Math.PI / 2), wetSandMat);
-  wetStrip.position.set(0, -0.34, -27.2);
+  const wetStrip = new THREE.Mesh(wetGeo, wetSandMat);
   wetStrip.receiveShadow = true;
   scene.add(wetStrip);
 
@@ -692,22 +778,23 @@ export function buildEnvironment(
   scene.add(poolGroup);
 
   // Pupukea / Ko'olau Mauka Ridgeline
-  const ridgeGeo = new THREE.PlaneGeometry(520, 160, 72, 28);
+  const ridgeGeo = new THREE.PlaneGeometry(560, 190, 96, 36);
   ridgeGeo.rotateX(-Math.PI / 2);
   const rPos = ridgeGeo.attributes.position;
   for (let i = 0; i < rPos.count; i++) {
     const x = rPos.getX(i);
     const z = rPos.getZ(i);
-    const t = Math.max(0, (z + 60) / 120);
-    const h =
-      Math.pow(t, 1.55) *
-      (28 + Math.sin(x * 0.032) * 11 + Math.cos(x * 0.075 + z * 0.04) * 6 + Math.sin(x * 0.14) * 2.5);
-    rPos.setY(i, h - 0.2);
+    const t = Math.max(0, (z + 95) / 190);
+    // Volcanic Ko'olau ridge flutes & eroded coastal ravines (no smooth cones!)
+    const flute = Math.abs(Math.sin(x * 0.048 + Math.sin(z * 0.035) * 1.4)) * 9.5;
+    const ridge1 = Math.sin(x * 0.022 + 0.6) * 12.0 + Math.cos(x * 0.065 - z * 0.02) * 5.5;
+    const crag = Math.sin(x * 0.16 + z * 0.12) * 2.4 + Math.cos(x * 0.29 - z * 0.21) * 1.2;
+    const h = Math.pow(t, 1.45) * (32 + ridge1 + flute + crag);
+    rPos.setY(i, h - 0.3);
   }
   ridgeGeo.computeVertexNormals();
-  const ridgeMat = new THREE.MeshStandardMaterial({ color: 0x3b6331, roughness: 0.96 });
-  const ridge = new THREE.Mesh(ridgeGeo, ridgeMat);
-  ridge.position.set(0, 0, 96);
+  const ridge = new THREE.Mesh(ridgeGeo, mats.mountainCanopy);
+  ridge.position.set(0, 0, 118);
   scene.add(ridge);
 
   // Sculpted Coconut Palms

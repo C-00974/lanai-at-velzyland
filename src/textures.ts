@@ -769,41 +769,52 @@ function createSteppingStoneTexture(aniso: number): THREE.CanvasTexture {
   const [c, ctx] = makeCanvas(S);
   const rand = mulberry32(1313);
 
-  ctx.fillStyle = '#3a6827';
+  ctx.fillStyle = '#335c22';
   ctx.fillRect(0, 0, S, S);
-  for (let i = 0; i < 4500; i++) {
-    ctx.fillStyle = rand() > 0.5 ? 'rgba(84,132,48,0.35)' : 'rgba(38,74,24,0.35)';
+  for (let i = 0; i < 6000; i++) {
+    ctx.fillStyle = rand() > 0.5 ? 'rgba(72,116,42,0.38)' : 'rgba(32,62,20,0.38)';
     ctx.fillRect(rand() * S, rand() * S, 4, 4);
   }
 
+  // Organic irregular cut-basalt / coral flagstones with stone texture variation (entry5.jpg)
   const stones = [
-    [160, 140, 130, 88, 0.15],
-    [460, 170, 145, 95, -0.12],
-    [800, 150, 138, 92, 0.2],
-    [220, 420, 150, 96, -0.18],
-    [560, 440, 135, 90, 0.1],
-    [860, 430, 120, 84, -0.1],
-    [150, 720, 135, 92, 0.12],
-    [470, 740, 155, 98, -0.08],
-    [810, 730, 140, 90, 0.18],
-    [320, 940, 130, 72, 0.05],
-    [680, 940, 145, 76, -0.1],
+    [150, 145, 138, 92, 0.12],
+    [475, 155, 160, 102, -0.09],
+    [825, 150, 148, 95, 0.16],
+    [195, 435, 156, 98, -0.14],
+    [545, 445, 142, 92, 0.08],
+    [860, 440, 132, 88, -0.11],
+    [165, 735, 148, 96, 0.11],
+    [495, 745, 165, 104, -0.06],
+    [835, 740, 152, 94, 0.15],
+    [330, 955, 145, 74, 0.04],
+    [700, 955, 155, 78, -0.08],
   ];
   for (const [cx, cy, rx, ry, rot] of stones) {
     ctx.save();
     ctx.translate(cx, cy);
     ctx.rotate(rot);
-    ctx.fillStyle = '#cbbca3';
+    const shade = (rand() - 0.5) * 20;
+    ctx.fillStyle = 'rgb(' + ((188 + shade) | 0) + ',' + ((176 + shade) | 0) + ',' + ((154 + shade) | 0) + ')';
     ctx.beginPath();
-    ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
+    const pts = 11;
+    for (let k = 0; k < pts; k++) {
+      const a = (k / pts) * Math.PI * 2;
+      const jitter = 0.84 + rand() * 0.28;
+      const px = Math.cos(a) * rx * jitter;
+      const py = Math.sin(a) * ry * jitter;
+      if (k === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+    ctx.closePath();
     ctx.fill();
-    ctx.strokeStyle = 'rgba(90, 80, 65, 0.45)';
+    ctx.strokeStyle = 'rgba(65, 58, 46, 0.52)';
     ctx.lineWidth = 4;
     ctx.stroke();
     ctx.restore();
   }
 
-  return finalizeTexture(c, aniso, true, 3, 3);
+  return finalizeTexture(c, aniso, true, 2, 2);
 }
 
 export function createCoastalArtTexture(variant: number): THREE.CanvasTexture {
@@ -871,6 +882,53 @@ export function createCloudTexture(): THREE.CanvasTexture {
   return tex;
 }
 
+
+// 16. Volcanic Tropical Mountain Canopy & Ridge Crease Texture (Pupukea / Ko'olau hills)
+function createMountainCanopyTexture(aniso: number): THREE.CanvasTexture {
+  const S = 1024;
+  const [c, ctx] = makeCanvas(S);
+  const n1 = makeNoise2D(1616, 32);
+  const n2 = makeNoise2D(1617, 64);
+  const img = ctx.createImageData(S, S);
+  for (let y = 0; y < S; y++) {
+    for (let x = 0; x < S; x++) {
+      const u = x / S;
+      const v = y / S;
+      const macro = fbm(n1, u * 10, v * 10, 4);
+      const canopy = fbm(n2, u * 44, v * 44, 3);
+      const ravine = Math.pow(Math.abs(fbm(n1, u * 14 + 3.1, v * 6.5, 4) - 0.5) * 2, 0.7);
+      // Rich varied Hawaiian emerald, olive, and shadowed volcanic ravine greens
+      const r = 34 + macro * 42 + canopy * 24 - (1 - ravine) * 16;
+      const g = 66 + macro * 54 + canopy * 34 - (1 - ravine) * 22;
+      const b = 28 + macro * 22 + canopy * 14 - (1 - ravine) * 10;
+      const idx = (y * S + x) * 4;
+      img.data[idx] = Math.min(255, Math.max(0, r));
+      img.data[idx + 1] = Math.min(255, Math.max(0, g));
+      img.data[idx + 2] = Math.min(255, Math.max(0, b));
+      img.data[idx + 3] = 255;
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+  return finalizeTexture(c, aniso, true, 6, 4);
+}
+
+// 17. Napo'onala Place Coral-Gravel & Basalt Paver Motor Court Texture
+function createMotorCourtTexture(aniso: number): THREE.CanvasTexture {
+  const S = 512;
+  const [c, ctx] = makeCanvas(S);
+  const rand = mulberry32(1717);
+  ctx.fillStyle = '#bfb4a2';
+  ctx.fillRect(0, 0, S, S);
+  for (let i = 0; i < 9000; i++) {
+    const x = rand() * S;
+    const y = rand() * S;
+    const d = (rand() - 0.5) * 42;
+    ctx.fillStyle = 'rgb(' + ((186 + d) | 0) + ',' + ((175 + d) | 0) + ',' + ((158 + d) | 0) + ')';
+    ctx.fillRect(x, y, 2 + rand() * 3, 2 + rand() * 3);
+  }
+  return finalizeTexture(c, aniso, true, 6, 4);
+}
+
 export interface MaterialLibrary {
   teakDeck: THREE.MeshStandardMaterial;
   teakDeckDiag: THREE.MeshStandardMaterial;
@@ -900,6 +958,8 @@ export interface MaterialLibrary {
   poolTile: THREE.MeshStandardMaterial;
   coveGlow: THREE.MeshStandardMaterial;
   basaltRock: THREE.MeshStandardMaterial;
+  mountainCanopy: THREE.MeshStandardMaterial;
+  motorCourt: THREE.MeshStandardMaterial;
 }
 
 export function createMaterialLibrary(renderer: THREE.WebGLRenderer): MaterialLibrary {
@@ -927,6 +987,8 @@ export function createMaterialLibrary(renderer: THREE.WebGLRenderer): MaterialLi
   const linen = createLinenPBR(aniso);
   const sand = createSandPBR(aniso);
   const stepping = createSteppingStoneTexture(aniso);
+  const mtnTex = createMountainCanopyTexture(aniso);
+  const courtTex = createMotorCourtTexture(aniso);
 
   const [ptC, ptCtx] = makeCanvas(256);
   const rand = mulberry32(1515);
@@ -1165,6 +1227,18 @@ export function createMaterialLibrary(renderer: THREE.WebGLRenderer): MaterialLi
       normalMap: coral.normalMap,
       roughness: 0.92,
       metalness: 0.04,
+    }),
+    mountainCanopy: new THREE.MeshStandardMaterial({
+      map: createMountainCanopyTexture(aniso),
+      roughness: 0.96,
+      metalness: 0.0,
+      envMapIntensity: 0.25,
+    }),
+    motorCourt: new THREE.MeshStandardMaterial({
+      map: createMotorCourtTexture(aniso),
+      roughness: 0.9,
+      metalness: 0.02,
+      envMapIntensity: 0.35,
     }),
   };
 }
