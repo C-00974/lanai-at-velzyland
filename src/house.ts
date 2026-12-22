@@ -133,8 +133,8 @@ function buildHippedRoof(
   const pos = nonIndexed.attributes.position;
   const uvs = new Float32Array(pos.count * 2);
   for (let i = 0; i < pos.count; i++) {
-    uvs[i * 2] = (pos.getX(i) + hw) * 0.14;
-    uvs[i * 2 + 1] = (pos.getZ(i) + hd) * 0.14;
+    uvs[i * 2] = (pos.getX(i) + hw) * 0.28;
+    uvs[i * 2 + 1] = (pos.getZ(i) + hd) * 0.28;
   }
   nonIndexed.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
 
@@ -159,6 +159,11 @@ function buildHippedRoof(
   addBox(group, w + 0.08, fH, fT, 0, -0.05, hd, fasciaMat);
   addBox(group, fT, fH, d + 0.08, -hw, -0.05, 0, fasciaMat);
   addBox(group, fT, fH, d + 0.08, hw, -0.05, 0, fasciaMat);
+  // Crisp dark-bronze standing-seam drip-edge flashing along eave perimeter
+  addBox(group, w + 0.16, 0.036, 0.09, 0, 0.075, -hd - 0.01, mats.bronzeMetal, false, false);
+  addBox(group, w + 0.16, 0.036, 0.09, 0, 0.075, hd + 0.01, mats.bronzeMetal, false, false);
+  addBox(group, 0.09, 0.036, d + 0.16, -hw - 0.01, 0.075, 0, mats.bronzeMetal, false, false);
+  addBox(group, 0.09, 0.036, d + 0.16, hw + 0.01, 0.075, 0, mats.bronzeMetal, false, false);
 
   // 16 oz Copper standing-seam ridge & 4 hip caps (A005)
   const addCap = (a: THREE.Vector3, b: THREE.Vector3, r = 0.055) => {
@@ -531,7 +536,11 @@ function buildSlidingDoor(
 
   // Recessed bronze multi-rail header track & flush sill threshold
   addBox(group, width + 0.24, 0.095, 0.24, 0, height + 0.048, 0, mats.bronzeMetal);
-  addBox(group, width + 0.24, 0.028, 0.22, 0, 0.014, 0, mats.bronzeMetal, false, true);
+  addBox(group, width + 0.24, 0.022, 0.24, 0, 0.011, 0, mats.bronzeMetal, false, true);
+  for (let tr = 0; tr < leaves; tr++) {
+    const tz = (tr - (leaves - 1) / 2) * 0.055;
+    addBox(group, width + 0.12, 0.008, 0.010, 0, 0.024, tz, mats.stainlessSteel, false, false);
+  }
   addBox(group, 0.08, height + 0.08, 0.24, -width / 2 - 0.04, height / 2, 0, mats.bronzeMetal);
   addBox(group, 0.08, height + 0.08, 0.24, width / 2 + 0.04, height / 2, 0, mats.bronzeMetal);
 
@@ -694,13 +703,20 @@ function buildYStaircase(parent: THREE.Object3D, mats: MaterialLibrary) {
       const perpX = Math.cos(angle);
       const perpZ = -Math.sin(angle);
 
-      // Sculpted open-riser thick solid wood tread (85 mm thick)
-      const tread = new THREE.Mesh(new THREE.BoxGeometry(treadW, 0.085, 0.36), mats.interiorWood);
-      tread.position.set(px, y - 0.042, pz);
+      // Sculpted open-riser 3.5" (89 mm) warm honey-oak solid wood tread (Levy-Stair-Trace.json & Levy_Stairs_View1–3)
+      const flare = addBaseBlocks ? Math.max(0, 1 - i / 4) * 0.16 : 0;
+      const curW = treadW + flare;
+      const tread = new THREE.Mesh(new THREE.BoxGeometry(curW, 0.089, 0.37), mats.stairWood);
+      tread.position.set(px, y - 0.0445, pz);
       tread.rotation.y = angle;
       tread.castShadow = true;
       tread.receiveShadow = true;
       g.add(tread);
+      // Subtle recessed bronze shadow reveal line under front tread nosing
+      const nosing = new THREE.Mesh(new THREE.BoxGeometry(curW - 0.02, 0.012, 0.018), mats.bronzeMetal);
+      nosing.position.set(px - Math.sin(angle) * 0.18, y - 0.086, pz - Math.cos(angle) * 0.18);
+      nosing.rotation.y = angle;
+      g.add(nosing);
 
       // Twin floor anchor plinth blocks beneath T1A / T1B (matches Levy_Stairs_View1 & View2)
       if (addBaseBlocks && i === 0) {
@@ -831,22 +847,22 @@ function buildYStaircase(parent: THREE.Object3D, mats: MaterialLibrary) {
     return geo;
   };
 
-  // Helper: grounded vertical stainless & wood-capped end-post / newel connecting tread/slab up into handrail
+  // Helper: sleek frameless glass end-edge trim & low-profile brushed-bronze base shoe (matches Levy_Stairs_View1–3)
   const addEndNewel = (botPt: THREE.Vector3, topPt: THREE.Vector3, groundY: number) => {
-    const postBotY = Math.min(botPt.y - 0.04, groundY);
+    const postBotY = Math.min(botPt.y - 0.035, groundY);
     const postH = topPt.y - postBotY;
-    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.020, postH, 12), mats.stainlessSteel);
-    post.position.set(botPt.x, postBotY + postH * 0.5, botPt.z);
-    post.castShadow = true;
-    g.add(post);
+    // Ultra-slim dark-bronze glass edge channel (6mm radius) instead of thick opaque post
+    const edge = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, postH, 8), mats.bronzeMetal);
+    edge.position.set(botPt.x, postBotY + postH * 0.5, botPt.z);
+    g.add(edge);
 
-    // Base escutcheon flange seated on tread / slab
-    const flange = new THREE.Mesh(new THREE.CylinderGeometry(0.044, 0.048, 0.022, 16), mats.stainlessSteel);
-    flange.position.set(botPt.x, postBotY + 0.011, botPt.z);
-    g.add(flange);
+    // Low-profile brushed-stainless base clamp seated cleanly on tread edge
+    const shoe = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.024, 0.018, 12), mats.stainlessSteel);
+    shoe.position.set(botPt.x, postBotY + 0.009, botPt.z);
+    g.add(shoe);
 
-    // Rounded wood handrail end-cap sphere seated cleanly atop newel
-    const cap = new THREE.Mesh(new THREE.SphereGeometry(0.036, 12, 10), mats.interiorWood);
+    // Smooth rounded honey-oak handrail end-cap
+    const cap = new THREE.Mesh(new THREE.SphereGeometry(0.035, 12, 10), mats.stairWood);
     cap.position.copy(topPt);
     cap.castShadow = true;
     g.add(cap);
@@ -864,21 +880,21 @@ function buildYStaircase(parent: THREE.Object3D, mats: MaterialLibrary) {
     const topCurve = new THREE.CatmullRomCurve3(topPts, false, 'centripetal', 0.5);
     const botCurve = new THREE.CatmullRomCurve3(botPts, false, 'centripetal', 0.5);
 
-    // 1. Continuous curved round wood handrail
-    const rail = new THREE.Mesh(new THREE.TubeGeometry(topCurve, segments, 0.034, 14, false), mats.interiorWood);
+    // 1. Continuous curved round warm honey-oak wood handrail (Levy_Stairs_View1–3)
+    const rail = new THREE.Mesh(new THREE.TubeGeometry(topCurve, segments, 0.034, 14, false), mats.stairWood);
     rail.castShadow = true;
     g.add(rail);
 
-    // 2. Recessed warm LED strip tucked cleanly inside underside of handrail (trimmed 2% at ends so it never pokes out)
+    // 2. A007/A008 Recessed warm dimmable LED light strip integrated under curved wood handrail
     const ledSamples: THREE.Vector3[] = [];
-    const ledSteps = Math.max(24, Math.floor(segments * 0.75));
+    const ledSteps = Math.max(28, Math.floor(segments * 0.8));
     for (let i = 0; i <= ledSteps; i++) {
-      const u = 0.018 + (i / ledSteps) * 0.964;
+      const u = 0.015 + (i / ledSteps) * 0.97;
       const p = topCurve.getPoint(u);
-      ledSamples.push(new THREE.Vector3(p.x, p.y - 0.030, p.z));
+      ledSamples.push(new THREE.Vector3(p.x, p.y - 0.034, p.z));
     }
     const ledCurve = new THREE.CatmullRomCurve3(ledSamples, false, 'centripetal', 0.5);
-    const led = new THREE.Mesh(new THREE.TubeGeometry(ledCurve, ledSteps, 0.008, 8, false), mats.coveGlow);
+    const led = new THREE.Mesh(new THREE.TubeGeometry(ledCurve, ledSteps, 0.0115, 8, false), mats.coveGlow);
     g.add(led);
 
     // 3. Smooth curved laminated glass balustrade ribbon tucked cleanly into handrail underside & tread edges
@@ -1015,6 +1031,13 @@ function buildSculptedOvalTub(parent: THREE.Object3D, mats: MaterialLibrary) {
   const fillerBase = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.068, 0.03, 16), mats.brushedBrass);
   fillerBase.position.set(0.65, 0.015, -0.48);
   tubGroup.add(fillerBase);
+  const wand = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.010, 0.20, 10), mats.brushedBrass);
+  wand.position.set(0.58, 0.66, -0.50);
+  wand.rotation.z = 0.16;
+  tubGroup.add(wand);
+  const mixerLever = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.014, 0.022), mats.brushedBrass);
+  mixerLever.position.set(0.65, 0.72, -0.42);
+  tubGroup.add(mixerLever);
 
   parent.add(tubGroup);
 }
@@ -1149,21 +1172,23 @@ export function buildHouse(scene: THREE.Scene, mats: MaterialLibrary): HouseSyst
   addBox(root, 10.8, 1.02, 1.55, 4.9, 0.51, 10.6, mats.mossRock);
   addBox(root, 10.92, 0.07, 1.66, 4.9, 1.055, 10.6, mats.coralStone);
 
-  // 3-Tier Stepped Cascading Entry Water Feature beside the Garden Stair (entry4.jpg!)
-  const cascadeBaseX = -3.65;
-  const cascadeBaseZ = 11.48;
+  // 3-Tier Architectural Stepped Cascading Entry Water Feature beside Garden Stair (entry4.jpg!)
+  const cascadeBaseX = -4.25;
+  const cascadeBaseZ = 11.65;
+  addBox(root, 2.75, 0.14, 1.85, cascadeBaseX, 0.07, cascadeBaseZ - 0.18, mats.mossRock);
+  addBox(root, 2.52, 0.05, 1.62, cascadeBaseX, 0.145, cascadeBaseZ - 0.18, mats.poolWeirMosaic, false, false);
   for (let t = 0; t < 3; t++) {
-    const tierW = 1.65 - t * 0.14;
-    const tierH = 0.42 + (2 - t) * 0.34;
-    const tierZ = cascadeBaseZ - (2 - t) * 0.42;
-    addBox(root, tierW, tierH, 0.46, cascadeBaseX, tierH / 2, tierZ, mats.mossRock);
-    addBox(root, tierW + 0.06, 0.045, 0.50, cascadeBaseX, tierH + 0.02, tierZ, mats.basaltRock);
-    // Shimmering turquoise cascade water sheet spilling over front lip
+    const tierW = 2.48 - t * 0.18;
+    const tierH = 0.46 + (2 - t) * 0.36;
+    const tierZ = cascadeBaseZ - (2 - t) * 0.48;
+    addBox(root, tierW, tierH, 0.50, cascadeBaseX, tierH / 2, tierZ, mats.mossRock);
+    addBox(root, tierW + 0.08, 0.05, 0.54, cascadeBaseX, tierH + 0.025, tierZ, mats.coralStone);
+    addBox(root, tierW - 0.16, 0.02, 0.38, cascadeBaseX, tierH + 0.048, tierZ, mats.poolWeirMosaic, false, false);
     const waterLip = new THREE.Mesh(
-      new THREE.PlaneGeometry(tierW - 0.16, 0.34),
+      new THREE.PlaneGeometry(tierW - 0.20, 0.38),
       mats.poolWeirMosaic
     );
-    waterLip.position.set(cascadeBaseX, tierH - 0.16, tierZ + 0.24);
+    waterLip.position.set(cascadeBaseX, tierH - 0.16, tierZ + 0.26);
     root.add(waterLip);
   }
 
@@ -1255,6 +1280,16 @@ export function buildHouse(scene: THREE.Scene, mats: MaterialLibrary): HouseSyst
   addBox(root, 21.6, 0.14, 6.2, 9.0, mainCeilY + 0.44, -8.8, mats.cedarTG);
   for (let x = 0.8; x <= 17.6; x += 2.8) {
     addSoffitDownlight(root, x, mainCeilY + 0.36, -8.8, mats);
+  }
+  // Interior architectural recessed ceiling can downlights across Living / Dining / Kitchen
+  for (const cx of [1.8, 4.4, 7.6, 10.6, 13.6, 16.4]) {
+    for (const cz of [-4.6, -1.8, 1.8]) {
+      addSoffitDownlight(root, cx, mainCeilY - 0.04, cz, mats);
+    }
+  }
+  // Warm architectural column-top LED cove uplight collars on interior coral-stone piers (joe_kitchen_web.jpg!)
+  for (const [px, pz] of [[6.096, 0], [12.192, 0], [6.096, -6.096], [12.192, -6.096], [6.096, 6.096]]) {
+    addBox(root, 0.62, 0.025, 0.62, px, mainCeilY - 0.03, pz, mats.coveGlow, false, false);
   }
 
   // Main Ocean Bay Pocketing Sliding-Glass Walls (z = -6.096) WITH recessed pockets & clerestory transoms!
@@ -1445,9 +1480,10 @@ export function buildHouse(scene: THREE.Scene, mats: MaterialLibrary): HouseSyst
   buildCableRailing(root, 6.2, -9.05, 18.6, -9.05, U, mats);
   buildCableRailing(root, 6.2, -9.05, 6.2, -6.1, U, mats);
 
-  // Gallery glass railing overlooking the 6.096 m Y-Staircase Void
+  // Gallery glass railing overlooking the 6.096 m Y-Staircase Void + A007/A008 mezzanine fascia LED cove
   buildGlassRailing(root, 6.18, 0.0, 6.18, 3.35, U, mats);
   buildGlassRailing(root, 6.18, 4.95, 6.18, 6.05, U, mats);
+  addBox(root, 0.05, 0.028, 6.0, 6.12, U - 0.14, 3.0, mats.coveGlow, false, false);
 
   const upperCeilY = U + 2.95;
   for (const x of [6.096, 12.192, 18.29]) {
@@ -1489,41 +1525,63 @@ export function buildHouse(scene: THREE.Scene, mats: MaterialLibrary): HouseSyst
   // Primary Bath 31: Hollow Sculpted Oval Freestanding Soaking Tub at (17.008, 1.890) angled +30°
   buildSculptedOvalTub(root, mats);
 
-  // Primary Bath 31: Recessed Dual Curly-Koa Vanities along inland coral-stone wall (z = 5.62)
-  addBox(root, 2.15, 0.84, 0.62, 16.95, U + 0.42, 5.62, mats.curlyKoa);
-  addBox(root, 2.2, 0.05, 0.66, 16.95, U + 0.865, 5.62, mats.quartzite);
+  // Primary Bath 31: Floating Architectural Dual Curly-Koa Vanity w/ Under-Cabinet LED Glow (z = 5.62)
+  addBox(root, 2.02, 0.18, 0.44, 16.95, U + 0.09, 5.72, mats.bronzeMetal);
+  addBox(root, 2.06, 0.022, 0.04, 16.95, U + 0.185, 5.36, mats.coveGlow, false, false);
+  addBox(root, 2.22, 0.66, 0.62, 16.95, U + 0.51, 5.62, mats.curlyKoa);
+  for (let d = 0; d < 6; d++) {
+    const dx = 16.02 + d * 0.37;
+    if (d > 0) addBox(root, 0.012, 0.64, 0.02, dx - 0.185, U + 0.51, 5.305, mats.bronzeMetal, false, false);
+    addBox(root, 0.16, 0.014, 0.022, dx, U + 0.78, 5.295, mats.brushedBrass, false, false);
+  }
+  addBox(root, 2.26, 0.055, 0.66, 16.95, U + 0.868, 5.62, mats.quartzite);
   for (const vx of [16.45, 17.45]) {
-    const basin = new THREE.Mesh(new THREE.CylinderGeometry(0.21, 0.15, 0.08, 24), mats.tubPorcelain);
-    basin.scale.set(1.12, 1, 0.85);
-    basin.position.set(vx, U + 0.88, 5.58);
+    const basin = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.15, 0.08, 24), mats.tubPorcelain);
+    basin.scale.set(1.14, 1, 0.86);
+    basin.position.set(vx, U + 0.885, 5.58);
     root.add(basin);
-    const faucet = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.018, 0.22, 10), mats.brushedBrass);
-    faucet.position.set(vx, U + 0.99, 5.84);
+    const drainCap = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.01, 14), mats.brushedBrass);
+    drainCap.position.set(vx, U + 0.892, 5.58);
+    root.add(drainCap);
+    const faucet = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.018, 0.24, 10), mats.brushedBrass);
+    faucet.position.set(vx, U + 1.00, 5.84);
     root.add(faucet);
-    const spout = new THREE.Mesh(new THREE.BoxGeometry(0.024, 0.02, 0.14), mats.brushedBrass);
-    spout.position.set(vx, U + 1.09, 5.77);
+    const spout = new THREE.Mesh(new THREE.BoxGeometry(0.024, 0.02, 0.15), mats.brushedBrass);
+    spout.position.set(vx, U + 1.11, 5.76);
     root.add(spout);
-    const backGlow = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.35, 0.02, 32).rotateX(Math.PI / 2), mats.coveGlow);
+    const backGlow = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.36, 0.02, 32).rotateX(Math.PI / 2), mats.coveGlow);
     backGlow.scale.set(1, 1.38, 1);
     backGlow.position.set(vx, U + 1.65, 5.95);
     root.add(backGlow);
+    const brassRim = new THREE.Mesh(new THREE.CylinderGeometry(0.332, 0.332, 0.022, 32).rotateX(Math.PI / 2), mats.brushedBrass);
+    brassRim.scale.set(1, 1.365, 1);
+    brassRim.position.set(vx, U + 1.65, 5.94);
+    root.add(brassRim);
     const mirror = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 0.025, 32).rotateX(Math.PI / 2), mats.mirrorGlass);
-    mirror.scale.set(1, 1.36, 1);
-    mirror.position.set(vx, U + 1.65, 5.93);
+    mirror.scale.set(1, 1.355, 1);
+    mirror.position.set(vx, U + 1.65, 5.926);
     root.add(mirror);
   }
 
-  // Primary Bath 31: Clean Frameless Glass Walk-In Rain Shower (north alcove x = 16.0..17.85, z = -1.55..-0.05)
+  // Primary Bath 31: Frameless Glass Walk-In Rain Shower w/ Brushed-Brass Hardware & Stone Bench
   addBox(root, 1.85, 0.04, 1.5, 16.92, U + 0.02, -0.8, mats.coralStone);
+  addBox(root, 1.15, 0.012, 0.06, 16.92, U + 0.045, -1.35, mats.stainlessSteel, false, false);
+  addBox(root, 0.42, 0.46, 0.95, 16.22, U + 0.25, -0.85, mats.coralStone);
   const showerGlass = new THREE.Mesh(new THREE.BoxGeometry(1.45, 2.38, 0.018), mats.balustradeGlass);
   showerGlass.position.set(16.72, U + 1.2, -0.04);
   root.add(showerGlass);
   for (const cy of [0.35, 2.05]) {
-    addBox(root, 0.05, 0.06, 0.05, 15.98, U + cy, -0.04, mats.stainlessSteel, false, false);
+    addBox(root, 0.055, 0.065, 0.045, 15.98, U + cy, -0.04, mats.brushedBrass, false, false);
   }
-  const rainHead = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.025, 20), mats.brushedBrass);
+  const showerPull = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.011, 0.46, 10), mats.brushedBrass);
+  showerPull.position.set(17.32, U + 1.08, -0.01);
+  root.add(showerPull);
+  const rainHead = new THREE.Mesh(new THREE.CylinderGeometry(0.20, 0.20, 0.025, 20), mats.brushedBrass);
   rainHead.position.set(16.95, U + 2.58, -0.8);
   root.add(rainHead);
+  const rainStem = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.38, 10), mats.brushedBrass);
+  rainStem.position.set(16.95, U + 2.77, -0.8);
+  root.add(rainStem);
 
   // Full-Height Cedar Bookcase near x = 8.466 on Second Level (matches Levy_Stairs_View2!)
   addBox(root, 0.42, 2.85, 3.6, 8.466, U + 1.425, 4.1, mats.cedarTG);
@@ -1549,7 +1607,7 @@ export function buildHouse(scene: THREE.Scene, mats: MaterialLibrary): HouseSyst
 
   // Upper Pavilion 2:12 Dark Architectural Split-Shake Hip Roof over Primary Suite (A005 / A009)
   // Plate at upperCeilY + 0.2 = 8.79 m, 2:12 rise = 1.48 m -> ridge = 10.27 m (true 25'-0" max height above grade!)
-  buildHippedRoof(root, 12.6, upperCeilY + 0.2, 0.0, 16.2, 15.6, 1.55, mats.slateRoof, mats.cedarTG, mats.bronzeMetal, mats, 2.9);
+  buildHippedRoof(root, 12.6, upperCeilY + 0.2, 0.0, 16.2, 15.6, 1.55, mats.copperRoof, mats.cedarTG, mats.bronzeMetal, mats, 2.9);
 
   // Glazed Clerestory Skylight Collar + 2:12 Dark Split-Shake Pavilion Roof over Y-Staircase Atrium
   const skyCollarY = upperCeilY - 0.15;
@@ -1563,7 +1621,7 @@ export function buildHouse(scene: THREE.Scene, mats: MaterialLibrary): HouseSyst
     gl.position.set(x, skyCollarY + 0.42, z);
     root.add(gl);
   }
-  buildHippedRoof(root, 3.05, skyCollarY + 0.88, 3.05, 9.2, 9.2, 1.32, mats.slateRoof, mats.cedarTG, mats.bronzeMetal, mats, 0);
+  buildHippedRoof(root, 3.05, skyCollarY + 0.88, 3.05, 9.2, 9.2, 1.32, mats.copperRoof, mats.cedarTG, mats.bronzeMetal, mats, 0);
 
   scene.add(root);
 

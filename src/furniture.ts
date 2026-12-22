@@ -218,12 +218,23 @@ function createLoungeChair(
   seat.castShadow = true;
   seat.receiveShadow = true;
   g.add(seat);
-  // Sloped backrest cushion
+  // Sloped backrest cushion + tailored coastal lumbar pillow & teak side stretchers
   const back = new THREE.Mesh(new RoundedBoxGeometry(0.62, 0.46, 0.14, 3, 0.04), cushionMat);
   back.position.set(0, 0.66, -0.24);
   back.rotation.x = -0.24;
   back.castShadow = true;
   g.add(back);
+  for (const sx of [-0.34, 0.34]) {
+    const stretcher = new THREE.Mesh(new THREE.BoxGeometry(0.032, 0.045, 0.60), wMat);
+    stretcher.position.set(sx, 0.31, 0.0);
+    g.add(stretcher);
+  }
+  const lumbarMat = new THREE.MeshStandardMaterial({ color: 0x4b7f86, roughness: 0.88 });
+  const lumbar = new THREE.Mesh(new RoundedBoxGeometry(0.44, 0.21, 0.10, 3, 0.04), lumbarMat);
+  lumbar.position.set(0, 0.54, -0.14);
+  lumbar.rotation.x = -0.18;
+  lumbar.castShadow = true;
+  g.add(lumbar);
   return g;
 }
 
@@ -601,6 +612,13 @@ function createPopulatedBookcase(
   const topCap = new THREE.Mesh(new THREE.BoxGeometry(width, 0.05, depth + 0.02), mats.curlyKoa);
   topCap.position.set(0, height - 0.025, 0);
   g.add(topCap);
+  // A007/A008 warm architectural LED uplighting strip on bookcase crown & recessed top shelf wash
+  const crownLed = new THREE.Mesh(new THREE.BoxGeometry(width - 0.08, 0.016, 0.028), mats.coveGlow);
+  crownLed.position.set(0, height + 0.01, -depth * 0.18);
+  g.add(crownLed);
+  const soffitLed = new THREE.Mesh(new THREE.BoxGeometry(width - 0.10, 0.012, 0.022), mats.coveGlow);
+  soffitLed.position.set(0, height - 0.058, depth * 0.22);
+  g.add(soffitLed);
   const plinth = new THREE.Mesh(new THREE.BoxGeometry(width, 0.12, depth), mats.curlyKoa);
   plinth.position.set(0, 0.06, 0);
   g.add(plinth);

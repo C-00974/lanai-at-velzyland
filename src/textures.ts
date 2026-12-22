@@ -303,6 +303,66 @@ function createInteriorWoodPBR(aniso: number, repeatX: number, repeatY: number):
   };
 }
 
+
+// 2b. Warm Honey-Oak / Natural Driftwood Stair Tread Timber (Levy_Stairs_View1–3 & Levy_view2_c3-3)
+function createStairWoodPBR(aniso: number, repeatX = 1.6, repeatY = 1.2): PBRMaps {
+  const S = 1024;
+  const [albedo, aCtx] = makeCanvas(S);
+  const [height, hCtx] = makeCanvas(S);
+  const [rough, rCtx] = makeCanvas(S);
+  const rand = mulberry32(251);
+  const n = makeNoise2D(252, 32);
+
+  const planks = 6;
+  const pw = S / planks;
+
+  aCtx.fillStyle = '#5e4429';
+  aCtx.fillRect(0, 0, S, S);
+  hCtx.fillStyle = '#606060';
+  hCtx.fillRect(0, 0, S, S);
+  rCtx.fillStyle = '#969696';
+  rCtx.fillRect(0, 0, S, S);
+
+  for (let i = 0; i < planks; i++) {
+    const y0 = i * pw;
+    const tone = (rand() - 0.5) * 22;
+    const r = clamp255(184 + tone);
+    const g = clamp255(146 + tone * 0.8);
+    const b = clamp255(102 + tone * 0.62);
+
+    aCtx.fillStyle = 'rgb(' + (r | 0) + ',' + (g | 0) + ',' + (b | 0) + ')';
+    aCtx.fillRect(0, y0 + 1, S, pw - 2);
+    hCtx.fillStyle = '#d8d8d8';
+    hCtx.fillRect(0, y0 + 1, S, pw - 2);
+
+    for (let s = 0; s < 85; s++) {
+      const sy = y0 + 2 + rand() * (pw - 4);
+      aCtx.strokeStyle =
+        rand() > 0.45
+          ? 'rgba(116, 82, 46, ' + (0.12 + rand() * 0.16) + ')'
+          : 'rgba(222, 192, 148, ' + (0.10 + rand() * 0.13) + ')';
+      aCtx.lineWidth = 1.0 + rand() * 2.4;
+      aCtx.beginPath();
+      aCtx.moveTo(0, sy);
+      for (let x = 0; x <= S; x += 64) {
+        const wv = (n(x * 0.011 + i * 4.3, sy * 0.032) - 0.5) * 7.5;
+        aCtx.lineTo(x, sy + wv);
+      }
+      aCtx.stroke();
+    }
+
+    const rVal = Math.round(96 + (rand() - 0.5) * 20);
+    rCtx.fillStyle = 'rgb(' + rVal + ',' + rVal + ',' + rVal + ')';
+    rCtx.fillRect(0, y0 + 1, S, pw - 2);
+  }
+
+  return {
+    map: finalizeTexture(albedo, aniso, true, repeatX, repeatY),
+    normalMap: finalizeTexture(heightToNormalCanvas(height, 1.8), aniso, false, repeatX, repeatY),
+    roughnessMap: finalizeTexture(rough, aniso, false, repeatX, repeatY),
+  };
+}
+
 // 3. Curly Hawaiian Koa (Rich Chatoyant Tiger-Stripe Curl & Warm Amber-Mahogany Depth, 1024x1024)
 function createCurlyKoaPBR(aniso: number, repeatX = 2, repeatY = 1.5): PBRMaps {
   const S = 1024;
@@ -668,24 +728,26 @@ function createCopperRoofPBR(aniso: number, repeatX = 5, repeatY = 5): PBRMaps {
       const seamProx = localX < 16 || localX > pw - 8 ? 1.0 : 0.35;
       const verdigris = Math.max(0, (patinaNoise - 0.56) * 2.4) * seamProx;
 
-      let r = 98 + pv + oilCan * 1.1 - verdigris * 34;
-      let g = 67 + pv * 0.72 + oilCan * 0.8 + verdigris * 36;
-      let b = 55 + pv * 0.58 + oilCan * 0.6 + verdigris * 24;
-      let hv = 128 + oilCan * 1.4;
-      let rv = panelRough[pIdx] + verdigris * 78 + (patinaNoise - 0.5) * 22;
+      // Crisp coastal patinated bronze-copper standing-seam tone (1.4.jpg / 2.4.jpg / entry4.jpg)
+      const coastalPatina = 0.28 + verdigris * 0.85;
+      let r = 94 + pv + oilCan * 1.2 - coastalPatina * 24;
+      let g = 98 + pv * 0.78 + oilCan * 0.9 + coastalPatina * 22;
+      let b = 88 + pv * 0.65 + oilCan * 0.7 + coastalPatina * 16;
+      let hv = 124 + oilCan * 1.5;
+      let rv = panelRough[pIdx] + verdigris * 65 + (patinaNoise - 0.5) * 20;
 
       if (isRibLeft) {
-        r *= 0.55; g *= 0.55; b *= 0.55;
-        hv = 195;
-        rv = 115;
-      } else if (isRibTop) {
-        r += 28; g += 20; b += 15;
-        hv = 248;
-        rv = 68;
-      } else if (isRibRight) {
-        r *= 0.68; g *= 0.68; b *= 0.68;
-        hv = 178;
+        r *= 0.42; g *= 0.44; b *= 0.44;
+        hv = 205;
         rv = 110;
+      } else if (isRibTop) {
+        r += 42; g += 44; b += 38;
+        hv = 254;
+        rv = 58;
+      } else if (isRibRight) {
+        r *= 0.56; g *= 0.58; b *= 0.58;
+        hv = 185;
+        rv = 105;
       }
 
       const idx = (y * S + x) * 4;
@@ -963,9 +1025,9 @@ function createSteppingStonePBR(aniso: number): PBRMaps {
       const macro = fbm(nGrass, u * 12, v * 12, 4);
       const blade = fbm(nTuft, u * 64, v * 64, 3);
       const sunPatch = fbm(nGrass, u * 5 + 3.2, v * 5 + 1.1, 3);
-      const r = 46 + macro * 34 + blade * 24 + sunPatch * 14;
-      const g = 78 + macro * 44 + blade * 32 + sunPatch * 18;
-      const b = 22 + macro * 14 + blade * 10;
+      const r = 34 + macro * 26 + blade * 18 + sunPatch * 10;
+      const g = 60 + macro * 34 + blade * 24 + sunPatch * 14;
+      const b = 16 + macro * 10 + blade * 8;
       const idx = (y * S + x) * 4;
       aImg.data[idx] = clamp255(r);
       aImg.data[idx + 1] = clamp255(g);
@@ -1041,8 +1103,8 @@ function createSteppingStonePBR(aniso: number): PBRMaps {
     // Warm honed travertine/sandstone slab fill with subtle tonal variation
     const warm = (rand() - 0.5) * 18;
     const grad = aCtx.createRadialGradient(cx - rx * 0.2, cy - ry * 0.2, rx * 0.1, cx, cy, Math.max(rx, ry));
-    grad.addColorStop(0, 'rgb(' + clamp255(204 + warm) + ',' + clamp255(191 + warm) + ',' + clamp255(168 + warm) + ')');
-    grad.addColorStop(1, 'rgb(' + clamp255(180 + warm) + ',' + clamp255(167 + warm) + ',' + clamp255(146 + warm) + ')');
+    grad.addColorStop(0, 'rgb(' + clamp255(178 + warm) + ',' + clamp255(161 + warm) + ',' + clamp255(136 + warm) + ')');
+    grad.addColorStop(1, 'rgb(' + clamp255(150 + warm) + ',' + clamp255(135 + warm) + ',' + clamp255(112 + warm) + ')');
     aCtx.fillStyle = grad;
     aCtx.fill();
 
@@ -1480,10 +1542,71 @@ function createMotorCourtTexture(aniso: number): THREE.CanvasTexture {
   return finalizeTexture(c, aniso, true, 6, 4);
 }
 
+
+// 15. Backlit Ocean-Teal Sea-Glass Kitchen Backsplash PBR (Levy_view2_c3-3.jpg & Levy_Stairs_View3)
+function createSeaGlassBacksplashPBR(aniso: number): PBRMaps {
+  const S = 512;
+  const [albedo, aCtx] = makeCanvas(S);
+  const [height, hCtx] = makeCanvas(S);
+  const [rough, rCtx] = makeCanvas(S);
+  const rand = mulberry32(1599);
+  const n = makeNoise2D(1601, 24);
+
+  const cols = 8;
+  const rows = 4;
+  const cw = S / cols;
+  const rh = S / rows;
+
+  aCtx.fillStyle = '#0d3642';
+  aCtx.fillRect(0, 0, S, S);
+  hCtx.fillStyle = '#484848';
+  hCtx.fillRect(0, 0, S, S);
+  rCtx.fillStyle = '#383838';
+  rCtx.fillRect(0, 0, S, S);
+
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) {
+      const x = c * cw;
+      const y = r * rh;
+      const v = (rand() - 0.5) * 28;
+      const grad = aCtx.createLinearGradient(x, y, x + cw, y + rh);
+      grad.addColorStop(0, 'rgb(' + clamp255(24 + v * 0.4) + ',' + clamp255(116 + v) + ',' + clamp255(142 + v) + ')');
+      grad.addColorStop(0.5, 'rgb(' + clamp255(36 + v * 0.5) + ',' + clamp255(142 + v) + ',' + clamp255(166 + v) + ')');
+      grad.addColorStop(1, 'rgb(' + clamp255(18 + v * 0.3) + ',' + clamp255(94 + v) + ',' + clamp255(126 + v) + ')');
+      aCtx.fillStyle = grad;
+      aCtx.fillRect(x + 2, y + 2, cw - 4, rh - 4);
+
+      // Subtle translucent sea-glass clouding
+      for (let s = 0; s < 5; s++) {
+        const sx = x + 8 + rand() * (cw - 16);
+        const sy = y + 8 + rand() * (rh - 16);
+        const nv = n(sx * 0.04, sy * 0.04);
+        aCtx.fillStyle = nv > 0.5 ? 'rgba(130, 224, 232, 0.12)' : 'rgba(10, 52, 74, 0.14)';
+        aCtx.beginPath();
+        aCtx.ellipse(sx, sy, 12 + rand() * 18, 8 + rand() * 12, rand() * Math.PI, 0, Math.PI * 2);
+        aCtx.fill();
+      }
+
+      hCtx.fillStyle = '#dcdcdc';
+      hCtx.fillRect(x + 2, y + 2, cw - 4, rh - 4);
+      const rv = Math.round(32 + rand() * 18);
+      rCtx.fillStyle = 'rgb(' + rv + ',' + rv + ',' + rv + ')';
+      rCtx.fillRect(x + 2, y + 2, cw - 4, rh - 4);
+    }
+  }
+
+  return {
+    map: finalizeTexture(albedo, aniso, true, 2.5, 1.0),
+    normalMap: finalizeTexture(heightToNormalCanvas(height, 1.4), aniso, false, 2.5, 1.0),
+    roughnessMap: finalizeTexture(rough, aniso, false, 2.5, 1.0),
+  };
+}
+
 export interface MaterialLibrary {
   teakDeck: THREE.MeshStandardMaterial;
   teakDeckDiag: THREE.MeshStandardMaterial;
   interiorWood: THREE.MeshStandardMaterial;
+  stairWood: THREE.MeshStandardMaterial;
   curlyKoa: THREE.MeshPhysicalMaterial;
   coralStone: THREE.MeshStandardMaterial;
   concrete: THREE.MeshStandardMaterial;
@@ -1535,6 +1658,8 @@ export function createMaterialLibrary(renderer: THREE.WebGLRenderer): MaterialLi
   teakDiagRough.repeat.set(3.5, 3.5);
 
   const intWood = createInteriorWoodPBR(aniso, 4, 4);
+  const stWood = createStairWoodPBR(aniso, 1.8, 1.2);
+  const seaGlass = createSeaGlassBacksplashPBR(aniso);
   const koa = createCurlyKoaPBR(aniso, 2, 1.5);
   const coral = createCoralStonePBR(aniso, 2, 2);
   const conc = createConcretePBR(aniso, 2, 2);
@@ -1592,6 +1717,15 @@ export function createMaterialLibrary(renderer: THREE.WebGLRenderer): MaterialLi
       metalness: 0.03,
       envMapIntensity: 0.35,
     }),
+    stairWood: new THREE.MeshStandardMaterial({
+      map: stWood.map,
+      normalMap: stWood.normalMap,
+      normalScale: new THREE.Vector2(0.75, 0.75),
+      roughnessMap: stWood.roughnessMap,
+      roughness: 0.48,
+      metalness: 0.03,
+      envMapIntensity: 0.55,
+    }),
     curlyKoa: new THREE.MeshPhysicalMaterial({
       map: koa.map,
       normalMap: koa.normalMap,
@@ -1641,11 +1775,11 @@ export function createMaterialLibrary(renderer: THREE.WebGLRenderer): MaterialLi
     copperRoof: new THREE.MeshStandardMaterial({
       map: copper.map,
       normalMap: copper.normalMap,
-      normalScale: new THREE.Vector2(1.2, 1.2),
+      normalScale: new THREE.Vector2(1.65, 1.65),
       roughnessMap: copper.roughnessMap,
-      roughness: 0.4,
-      metalness: 0.64,
-      envMapIntensity: 1.35,
+      roughness: 0.42,
+      metalness: 0.58,
+      envMapIntensity: 1.15,
     }),
     slateRoof: new THREE.MeshStandardMaterial({
       map: slate.map,
@@ -1668,14 +1802,17 @@ export function createMaterialLibrary(renderer: THREE.WebGLRenderer): MaterialLi
       envMapIntensity: 1.22,
     }),
     aquaBacksplash: new THREE.MeshPhysicalMaterial({
-      color: new THREE.Color('#6fd2cf'),
-      emissive: new THREE.Color('#1f6e72'),
-      emissiveIntensity: 0.35,
-      roughness: 0.12,
-      metalness: 0.05,
-      clearcoat: 0.9,
-      clearcoatRoughness: 0.08,
-      envMapIntensity: 1.4,
+      map: seaGlass.map,
+      normalMap: seaGlass.normalMap,
+      normalScale: new THREE.Vector2(0.55, 0.55),
+      roughnessMap: seaGlass.roughnessMap,
+      emissive: new THREE.Color('#0f5666'),
+      emissiveIntensity: 0.42,
+      roughness: 0.14,
+      metalness: 0.06,
+      clearcoat: 0.95,
+      clearcoatRoughness: 0.06,
+      envMapIntensity: 1.35,
     }),
     seagrassRug: new THREE.MeshStandardMaterial({
       map: seagrass.map,
@@ -1785,10 +1922,10 @@ export function createMaterialLibrary(renderer: THREE.WebGLRenderer): MaterialLi
       envMapIntensity: 0.9,
     }),
     coveGlow: new THREE.MeshStandardMaterial({
-      color: new THREE.Color('#fff4dc'),
-      emissive: new THREE.Color('#ffcf87'),
-      emissiveIntensity: 2.2,
-      roughness: 0.3,
+      color: new THREE.Color('#fff6e2'),
+      emissive: new THREE.Color('#ffd082'),
+      emissiveIntensity: 2.85,
+      roughness: 0.25,
     }),
     basaltRock: new THREE.MeshStandardMaterial({
       color: new THREE.Color('#474542'),
