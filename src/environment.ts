@@ -2005,7 +2005,9 @@ const OCEAN_FRAG = [
   '  vec3 col = mix(waterCol, skyRefl, clamp(fresnel * 0.86 + 0.05, 0.0, 0.90));',
   '  vec3 H = normalize(L + V);',
   '  float NdotH = max(dot(N, H), 0.0);',
-  '  float sparkle = pow(NdotH, 320.0) * 3.1 + pow(NdotH, 52.0) * 0.34;',
+  '  float glintNoise = noise(uv * 2.4 + vec2(uTime * 0.85, -uTime * 1.15));',
+  '  float sunPath = pow(max(dot(reflect(-V, vec3(N.x * 0.55, 1.0, N.z * 0.55)), L), 0.0), 22.0);',
+  '  float sparkle = pow(NdotH, 420.0) * (2.6 + glintNoise * 2.4) + pow(NdotH, 76.0) * 0.48 + sunPath * 0.24;',
   '  col += uSunColor * sparkle;',
   '  // Organic North Shore Velzyland surf breakup: pocketed curls + wispy lacy foam trails',
   '  float warp = fbm(uv * 0.048 + vec2(0.0, -uTime * 0.06)) * 5.6 + noise(uv * 0.16 + vec2(uTime * 0.05, -uTime * 0.12)) * 1.9;',
@@ -2033,8 +2035,9 @@ const OCEAN_FRAG = [
   '  float foam = clamp(curlFoam * 0.95 + swashLace * 0.88, 0.0, 1.0);',
   '  vec3 foamTint = mix(vec3(0.95, 0.98, 1.0), uSunColor * 0.42 + vec3(0.60), 0.28);',
   '  col = mix(col, foamTint, foam * 0.86);',
-  '  float horizonFade = smoothstep(115.0, 410.0, camDist);',
-  '  col = mix(col, uSkyHorizon, pow(horizonFade, 1.15) * 0.94);',
+  '  float horizonFade = smoothstep(95.0, 375.0, camDist);',
+  '  vec3 marineMist = mix(uSkyHorizon, uSunColor, 0.10);',
+  '  col = mix(col, marineMist, pow(horizonFade, 1.12) * 0.96);',
   '  float alpha = smoothstep(0.0, 3.6, distFromShore + 1.4);',
   '  gl_FragColor = vec4(col, clamp(alpha, 0.0, 0.98));',
   '}',
@@ -2159,14 +2162,17 @@ const CLOUD_FRAG = [
   'varying vec3 vWorldPos;',
   'void main() {',
   '  vec4 tex = texture2D(uMap, vUv);',
-  '  if (tex.a < 0.015) discard;',
+  '  if (tex.a < 0.012) discard;',
   '  vec3 dirToCloud = normalize(vWorldPos);',
-  '  float sunAlign = pow(max(dot(dirToCloud, normalize(uSunDir)), 0.0), 3.0);',
-  '  float topGrad = smoothstep(0.24, 0.78, vUv.y);',
-  '  vec3 baseCol = mix(uShadowColor, uLitColor, clamp(tex.r * 0.6 + topGrad * 0.55, 0.0, 1.0));',
-  '  float edgeRim = smoothstep(0.65, 0.12, tex.a) * (0.35 + 0.65 * sunAlign);',
-  '  vec3 col = mix(baseCol, uRimColor, clamp(edgeRim * 0.75 + sunAlign * 0.35 * topGrad, 0.0, 0.92));',
-  '  gl_FragColor = vec4(col, tex.a * uOpacity);',
+  '  float sunAlign = pow(max(dot(dirToCloud, normalize(uSunDir)), 0.0), 2.6);',
+  '  float topGrad = smoothstep(0.20, 0.80, vUv.y);',
+  '  float underBounce = smoothstep(0.45, 0.16, vUv.y) * 0.22;',
+  '  vec3 warmUnderside = mix(uShadowColor, uRimColor * vec3(0.88, 0.93, 0.96), underBounce);',
+  '  vec3 baseCol = mix(warmUnderside, uLitColor, clamp(tex.r * 0.58 + topGrad * 0.62, 0.0, 1.0));',
+  '  float edgeRim = smoothstep(0.68, 0.10, tex.a) * (0.42 + 0.58 * sunAlign);',
+  '  vec3 col = mix(baseCol, uRimColor, clamp(edgeRim * 0.82 + sunAlign * 0.42 * topGrad, 0.0, 0.95));',
+  '  float horizFade = smoothstep(0.01, 0.11, dirToCloud.y);',
+  '  gl_FragColor = vec4(col, tex.a * uOpacity * (0.35 + 0.65 * horizFade));',
   '}',
 ].join('\n');
 
@@ -2204,18 +2210,43 @@ export function buildEnvironment(
       'uniform vec3 uSunDir;',
       'uniform vec3 uSunCol;',
       'varying vec3 vDir;',
+      'float sHash(vec2 p) {',
+      '  p = fract(p * vec2(127.1, 311.7));',
+      '  p += dot(p, p + 34.23);',
+      '  return fract(p.x * p.y);',
+      '}',
+      'float sNoise(vec2 p) {',
+      '  vec2 i = floor(p); vec2 f = fract(p);',
+      '  vec2 u = f * f * (3.0 - 2.0 * f);',
+      '  return mix(mix(sHash(i), sHash(i + vec2(1.0, 0.0)), u.x),',
+      '             mix(sHash(i + vec2(0.0, 1.0)), sHash(i + vec2(1.0, 1.0)), u.x), u.y);',
+      '}',
+      'float sFbm(vec2 p) {',
+      '  float v = sNoise(p) * 0.55;',
+      '  v += sNoise(p * 2.18 + vec2(13.1, -7.4)) * 0.28;',
+      '  v += sNoise(p * 4.52 + vec2(-9.2, 19.6)) * 0.17;',
+      '  return v;',
+      '}',
       'void main() {',
       '  vec3 d = normalize(vDir);',
       '  float h = clamp(d.y, 0.0, 1.0);',
-      '  vec3 col = mix(uHorizon, uZenith, pow(h, 0.54));',
-      '  // Soft coastal marine-layer mist band hugging the horizon',
-      '  float mist = exp(-abs(d.y) * 14.0) * 0.24;',
-      '  col = mix(col, mix(uHorizon, uSunCol, 0.14), mist);',
+      '  vec3 col = mix(uHorizon, uZenith, pow(h, 0.50));',
+      '  // High-altitude Hawaiian trade-wind cirrus wisps & distant marine cumulus veil',
+      '  if (d.y > 0.01) {',
+      '    vec2 skyUv = d.xz / (d.y + 0.22);',
+      '    float cirrus = sFbm(skyUv * vec2(1.35, 2.6) + vec2(2.4, -1.1));',
+      '    float wispMask = smoothstep(0.54, 0.84, cirrus) * smoothstep(0.02, 0.18, d.y) * (1.0 - smoothstep(0.52, 0.92, d.y));',
+      '    vec3 cirrusCol = mix(vec3(0.98, 0.98, 1.0), uSunCol, 0.26);',
+      '    col = mix(col, cirrusCol, wispMask * 0.34);',
+      '  }',
+      '  // Warm coastal marine-layer atmospheric horizon glow',
+      '  float mist = exp(-abs(d.y) * 11.5) * 0.30;',
+      '  col = mix(col, mix(uHorizon, uSunCol, 0.16), mist);',
       '  if (d.y < 0.0) col = mix(uHorizon, uGround, clamp(-d.y * 3.0, 0.0, 1.0));',
       '  float sunAmt = max(dot(d, normalize(uSunDir)), 0.0);',
-      '  col += uSunCol * pow(sunAmt, 8.0) * 0.22;',
-      '  col += uSunCol * pow(sunAmt, 42.0) * 0.36;',
-      '  col += uSunCol * smoothstep(0.9986, 0.9997, sunAmt) * 2.5;',
+      '  col += uSunCol * pow(sunAmt, 6.0) * 0.24;',
+      '  col += uSunCol * pow(sunAmt, 38.0) * 0.38;',
+      '  col += uSunCol * smoothstep(0.9985, 0.9997, sunAmt) * 2.6;',
       '  gl_FragColor = vec4(col, 1.0);',
       '}',
     ].join('\n'),
@@ -2293,8 +2324,12 @@ export function buildEnvironment(
   addArchLight(3.0, LEVELS.MAIN + 2.85, -8.8, 0xffcb80, 4.4, 10.5);
   addArchLight(9.2, LEVELS.MAIN + 2.85, -8.8, 0xffcb80, 4.4, 10.5);
   addArchLight(15.2, LEVELS.MAIN + 2.85, -8.8, 0xffcb80, 4.2, 10.5);
-  // Arrival garden stair & moss-rock cascade accent wash
+  // Arrival garden stair, moss-rock cascade & exterior up/down sconce warm pools (dynamic Midday/Golden/Twilight)
   addArchLight(0.0, 1.85, 10.4, 0xffca7c, 4.8, 11.0);
+  addArchLight(-17.98, 2.05, 6.45, 0xffc676, 3.2, 7.5);
+  addArchLight(-14.32, 2.05, 6.45, 0xffc676, 3.2, 7.5);
+  addArchLight(0.85, LEVELS.MAIN + 2.05, 6.65, 0xffc97a, 3.6, 8.0);
+  addArchLight(6.10, LEVELS.MAIN + 2.05, -9.85, 0xffca7e, 3.0, 7.5);
 
   const fog = new THREE.FogExp2(0xcfe8f5, 0.0018);
   scene.fog = fog;
@@ -3008,18 +3043,28 @@ export function buildEnvironment(
   const cloudPlaneGeo = new THREE.PlaneGeometry(1, 1);
   // Lower trade-wind cumulus deck + higher sunlit alto-cumulus layer
   const cloudSpecs: [number, number, number, number, number][] = [
-    [-165, 56, -265, 92, 0.42],
-    [-68, 66, -295, 118, 0.36],
-    [35, 54, -270, 96, 0.40],
-    [138, 64, -245, 110, 0.38],
-    [225, 58, -195, 88, 0.44],
-    [-235, 52, -165, 84, 0.42],
-    [-110, 98, -340, 145, 0.28],
-    [95, 106, -330, 152, 0.26],
-    [-195, 62, 130, 96, 0.35],
-    [-55, 76, 220, 115, 0.32],
-    [85, 72, 230, 108, 0.34],
-    [205, 66, 125, 92, 0.36],
+    // Low Velzyland ocean-horizon trade-wind cumulus banks (visible from Main Lanai & Dollhouse)
+    [-210, 42, -285, 102, 0.38],
+    [-125, 48, -310, 118, 0.36],
+    [-35, 40, -320, 108, 0.34],
+    [52, 46, -295, 114, 0.37],
+    [148, 44, -270, 106, 0.38],
+    [235, 52, -210, 94, 0.42],
+    [-245, 50, -175, 88, 0.40],
+    // Mid-level sunlit North Shore cumulus deck
+    [-165, 72, -270, 110, 0.38],
+    [-55, 80, -305, 130, 0.34],
+    [68, 76, -285, 122, 0.35],
+    [175, 74, -235, 104, 0.38],
+    // High sunlit alto-cumulus veil
+    [-110, 112, -350, 158, 0.26],
+    [95, 118, -340, 162, 0.25],
+    // Mauka & Arrival sky cumulus banks (visible behind house in Arrival Garden shot)
+    [-215, 56, 135, 102, 0.36],
+    [-120, 62, 210, 116, 0.34],
+    [-22, 54, 240, 112, 0.34],
+    [82, 60, 225, 118, 0.34],
+    [185, 58, 155, 100, 0.36],
   ];
   for (let i = 0; i < cloudSpecs.length; i++) {
     const [x, y, z, sc, aspect] = cloudSpecs[i];

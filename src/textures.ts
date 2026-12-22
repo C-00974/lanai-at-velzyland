@@ -1490,39 +1490,316 @@ export function createContactShadowTexture(): THREE.CanvasTexture {
 }
 
 export function createCoastalArtTexture(variant: number): THREE.CanvasTexture {
+  const W = 768;
+  const H = 576;
   const c = document.createElement('canvas');
-  c.width = 512;
-  c.height = 384;
+  c.width = W;
+  c.height = H;
   const ctx = c.getContext('2d')!;
+  const rand = mulberry32(4100 + variant * 137);
+  const v = ((variant % 4) + 4) % 4;
 
-  if (variant === 0) {
-    const g = ctx.createLinearGradient(0, 0, 0, 384);
-    g.addColorStop(0, '#c8e4ec');
-    g.addColorStop(0.45, '#e8f1ef');
-    g.addColorStop(0.52, '#2d8da3');
-    g.addColorStop(0.75, '#4eb4ba');
-    g.addColorStop(1, '#e6d4b3');
-    ctx.fillStyle = g;
-    ctx.fillRect(0, 0, 512, 384);
-    ctx.fillStyle = 'rgba(255,255,255,0.68)';
-    for (let i = 0; i < 6; i++) {
+  if (v === 0) {
+    // VELZYLAND SURF SWELL: Curling North Shore turquoise barrel, sunlit crest & trade-wind sky
+    const sky = ctx.createLinearGradient(0, 0, 0, H * 0.48);
+    sky.addColorStop(0, '#3a82b5');
+    sky.addColorStop(0.55, '#8ec7df');
+    sky.addColorStop(1, '#e8efe8');
+    ctx.fillStyle = sky;
+    ctx.fillRect(0, 0, W, H * 0.48);
+
+    // Sunlit trade-wind cumulus puffs along horizon
+    for (let i = 0; i < 14; i++) {
+      const cx = (i / 13) * W + (rand() - 0.5) * 60;
+      const cy = H * (0.26 + rand() * 0.14);
+      const rx = 55 + rand() * 65;
+      const ry = 22 + rand() * 24;
+      const cg = ctx.createRadialGradient(cx, cy - ry * 0.3, 4, cx, cy, rx);
+      cg.addColorStop(0, 'rgba(255,253,246,0.92)');
+      cg.addColorStop(0.65, 'rgba(222,236,244,0.62)');
+      cg.addColorStop(1, 'rgba(180,210,226,0)');
+      ctx.fillStyle = cg;
       ctx.beginPath();
-      ctx.ellipse(80 + i * 75, 255 + Math.sin(i) * 14, 72, 10, -0.05, 0, Math.PI * 2);
+      ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
       ctx.fill();
     }
-  } else {
-    const g = ctx.createLinearGradient(0, 0, 0, 384);
-    g.addColorStop(0, '#f0b878');
-    g.addColorStop(0.5, '#f6d8a8');
-    g.addColorStop(0.55, '#3b7d8c');
-    g.addColorStop(1, '#1d4657');
-    ctx.fillStyle = g;
-    ctx.fillRect(0, 0, 512, 384);
-    ctx.fillStyle = 'rgba(255, 240, 210, 0.55)';
+
+    // Deep Pacific horizon band
+    const sea = ctx.createLinearGradient(0, H * 0.44, 0, H);
+    sea.addColorStop(0, '#0f5678');
+    sea.addColorStop(0.28, '#137c8f');
+    sea.addColorStop(0.58, '#28a9a8');
+    sea.addColorStop(0.82, '#78c9bc');
+    sea.addColorStop(1, '#e2cfa8');
+    ctx.fillStyle = sea;
+    ctx.fillRect(0, H * 0.44, W, H * 0.56);
+
+    // Sculpted curling North Shore wave face (translucent backlit emerald-turquoise)
+    const waveGrad = ctx.createLinearGradient(W * 0.15, H * 0.36, W * 0.72, H * 0.74);
+    waveGrad.addColorStop(0, '#0d6073');
+    waveGrad.addColorStop(0.38, '#1c969b');
+    waveGrad.addColorStop(0.72, '#5ed1bf');
+    waveGrad.addColorStop(1, '#0b4459');
+    ctx.fillStyle = waveGrad;
     ctx.beginPath();
-    ctx.arc(256, 170, 54, 0, Math.PI * 2);
+    ctx.moveTo(0, H * 0.66);
+    ctx.bezierCurveTo(W * 0.18, H * 0.50, W * 0.38, H * 0.32, W * 0.62, H * 0.38);
+    ctx.bezierCurveTo(W * 0.78, H * 0.42, W * 0.88, H * 0.58, W, H * 0.68);
+    ctx.lineTo(W, H * 0.82);
+    ctx.lineTo(0, H * 0.82);
+    ctx.closePath();
     ctx.fill();
+
+    // Inner shaded barrel tube
+    const tube = ctx.createRadialGradient(W * 0.52, H * 0.58, 12, W * 0.52, H * 0.58, 145);
+    tube.addColorStop(0, 'rgba(7, 48, 66, 0.85)');
+    tube.addColorStop(0.65, 'rgba(18, 112, 122, 0.42)');
+    tube.addColorStop(1, 'rgba(30, 150, 150, 0)');
+    ctx.fillStyle = tube;
+    ctx.beginPath();
+    ctx.ellipse(W * 0.50, H * 0.60, 165, 76, -0.14, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Sunlit translucent emerald crest & frothy white curling lip + offshore trade-wind spray
+    ctx.strokeStyle = 'rgba(255,254,250,0.92)';
+    ctx.lineWidth = 11;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(W * 0.12, H * 0.56);
+    ctx.bezierCurveTo(W * 0.32, H * 0.37, W * 0.52, H * 0.34, W * 0.68, H * 0.44);
+    ctx.stroke();
+
+    for (let i = 0; i < 65; i++) {
+      const t = rand();
+      const fx = W * (0.10 + t * 0.72) + (rand() - 0.5) * 28;
+      const fy = H * (0.37 + Math.sin(t * Math.PI) * -0.05 + t * 0.14) + (rand() - 0.5) * 22;
+      ctx.fillStyle = `rgba(255,255,255,${0.28 + rand() * 0.55})`;
+      ctx.beginPath();
+      ctx.ellipse(fx, fy, 8 + rand() * 24, 3 + rand() * 8, -0.22 + rand() * 0.3, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    // Shorewash foam web in foreground
+    for (let i = 0; i < 24; i++) {
+      ctx.fillStyle = `rgba(255,252,245,${0.35 + rand() * 0.45})`;
+      ctx.beginPath();
+      ctx.ellipse(rand() * W, H * (0.76 + rand() * 0.16), 34 + rand() * 78, 4 + rand() * 8, -0.04, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  } else if (v === 1) {
+    // KO'OLAU EMERALD PALI RIDGES AT GOLDEN HOUR
+    const sky = ctx.createLinearGradient(0, 0, 0, H * 0.58);
+    sky.addColorStop(0, '#4d7ea8');
+    sky.addColorStop(0.5, '#d9b98b');
+    sky.addColorStop(1, '#f4d9a6');
+    ctx.fillStyle = sky;
+    ctx.fillRect(0, 0, W, H);
+
+    // Distant misty Ko'olau ridge layer
+    ctx.fillStyle = '#5e888a';
+    ctx.beginPath();
+    ctx.moveTo(0, H * 0.56);
+    for (let x = 0; x <= W; x += 24) {
+      const y = H * 0.36 - Math.sin(x * 0.011) * 44 - Math.cos(x * 0.027) * 22;
+      ctx.lineTo(x, y);
+    }
+    ctx.lineTo(W, H);
+    ctx.lineTo(0, H);
+    ctx.closePath();
+    ctx.fill();
+
+    // Midground fluted emerald volcanic pali with sunlit/shaded vertical ribs
+    const pali = ctx.createLinearGradient(0, H * 0.28, 0, H * 0.88);
+    pali.addColorStop(0, '#2e6b4a');
+    pali.addColorStop(0.55, '#1f5438');
+    pali.addColorStop(1, '#143826');
+    ctx.fillStyle = pali;
+    ctx.beginPath();
+    ctx.moveTo(0, H * 0.64);
+    for (let x = 0; x <= W; x += 18) {
+      const y = H * 0.44 - Math.sin(x * 0.015 + 1.1) * 56 - Math.abs(Math.sin(x * 0.036)) * 28;
+      ctx.lineTo(x, y);
+    }
+    ctx.lineTo(W, H);
+    ctx.lineTo(0, H);
+    ctx.closePath();
+    ctx.fill();
+
+    // Vertical emerald pali flutes & sunlit misty valley veils
+    for (let i = 0; i < 28; i++) {
+      const fx = i * (W / 27);
+      ctx.fillStyle = i % 2 === 0 ? 'rgba(130, 196, 128, 0.16)' : 'rgba(10, 32, 22, 0.22)';
+      ctx.beginPath();
+      ctx.moveTo(fx, H * 0.36);
+      ctx.lineTo(fx + 22, H * 0.85);
+      ctx.lineTo(fx - 14, H * 0.85);
+      ctx.closePath();
+      ctx.fill();
+    }
+    // Warm valley mist band
+    const mist = ctx.createLinearGradient(0, H * 0.60, 0, H * 0.84);
+    mist.addColorStop(0, 'rgba(248,236,208,0)');
+    mist.addColorStop(0.5, 'rgba(246,232,202,0.34)');
+    mist.addColorStop(1, 'rgba(24,58,36,0.6)');
+    ctx.fillStyle = mist;
+    ctx.fillRect(0, H * 0.60, W, H * 0.40);
+
+    // Foreground silhouetted North Shore palm fronds
+    ctx.strokeStyle = '#122b1d';
+    ctx.lineWidth = 7;
+    ctx.beginPath();
+    ctx.moveTo(W * 0.14, H);
+    ctx.quadraticCurveTo(W * 0.17, H * 0.72, W * 0.23, H * 0.56);
+    ctx.stroke();
+    for (let a = 0; a < 7; a++) {
+      const ang = -Math.PI * 0.9 + a * 0.42;
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(W * 0.23, H * 0.56);
+      ctx.quadraticCurveTo(W * 0.23 + Math.cos(ang) * 58, H * 0.56 + Math.sin(ang) * 32 - 18, W * 0.23 + Math.cos(ang) * 98, H * 0.56 + Math.sin(ang) * 56 + 22);
+      ctx.stroke();
+    }
+  } else if (v === 2) {
+    // HAWAIIAN MONSTERA & BIRD-OF-PARADISE BOTANICAL GOUACHE ON WARM LINEN PAPER
+    const bg = ctx.createLinearGradient(0, 0, W, H);
+    bg.addColorStop(0, '#f3ecdd');
+    bg.addColorStop(0.5, '#ede4d2');
+    bg.addColorStop(1, '#e4d8c1');
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, W, H);
+
+    // Soft botanical sage watercolor wash behind leaves
+    const wash = ctx.createRadialGradient(W * 0.48, H * 0.52, 20, W * 0.48, H * 0.52, W * 0.44);
+    wash.addColorStop(0, 'rgba(132, 174, 146, 0.26)');
+    wash.addColorStop(1, 'rgba(132, 174, 146, 0)');
+    ctx.fillStyle = wash;
+    ctx.fillRect(0, 0, W, H);
+
+    // Helper: painterly split-leaf Hawaiian Monstera deliciosa frond
+    const drawMonstera = (cx: number, cy: number, sc: number, rot: number, col: string) => {
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(rot);
+      ctx.scale(sc, sc);
+      ctx.fillStyle = col;
+      ctx.beginPath();
+      ctx.moveTo(0, 120);
+      ctx.bezierCurveTo(-115, 75, -130, -60, 0, -135);
+      ctx.bezierCurveTo(130, -60, 115, 75, 0, 120);
+      ctx.closePath();
+      ctx.fill();
+      // Characteristic fenestration splits
+      ctx.strokeStyle = '#ece3d1';
+      ctx.lineWidth = 10;
+      ctx.lineCap = 'round';
+      for (const side of [-1, 1]) {
+        for (const ly of [-72, -26, 22, 64]) {
+          ctx.beginPath();
+          ctx.moveTo(side * 108, ly);
+          ctx.lineTo(side * 24, ly + 10);
+          ctx.stroke();
+        }
+      }
+      // Central midrib vein
+      ctx.strokeStyle = 'rgba(214, 232, 196, 0.55)';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(0, 145);
+      ctx.lineTo(0, -118);
+      ctx.stroke();
+      ctx.restore();
+    };
+
+    drawMonstera(W * 0.28, H * 0.56, 1.05, -0.35, '#255c3e');
+    drawMonstera(W * 0.70, H * 0.60, 0.96, 0.42, '#1c4a32');
+    drawMonstera(W * 0.48, H * 0.40, 0.85, 0.08, '#367550');
+
+    // Sculptural Hawaiian Bird-of-Paradise (Strelitzia) blossoms
+    const drawBirdOfParadise = (bx: number, by: number, rot: number) => {
+      ctx.save();
+      ctx.translate(bx, by);
+      ctx.rotate(rot);
+      ctx.strokeStyle = '#2b5e3c';
+      ctx.lineWidth = 9;
+      ctx.beginPath();
+      ctx.moveTo(0, 160);
+      ctx.quadraticCurveTo(-8, 70, 0, 0);
+      ctx.stroke();
+      // Boat-shaped green/burgundy bract
+      ctx.fillStyle = '#3a6b44';
+      ctx.beginPath();
+      ctx.moveTo(-16, 10);
+      ctx.quadraticCurveTo(42, -16, 118, -28);
+      ctx.quadraticCurveTo(56, 18, -16, 10);
+      ctx.fill();
+      // Radiant tangerine-orange sepals
+      for (const [dx, dy] of [[24, -84], [52, -72], [78, -56]]) {
+        ctx.fillStyle = '#ea6c24';
+        ctx.beginPath();
+        ctx.moveTo(14, -6);
+        ctx.quadraticCurveTo(dx * 0.7, dy * 0.9, dx, dy);
+        ctx.quadraticCurveTo(dx + 14, dy * 0.45, 36, -12);
+        ctx.fill();
+      }
+      // Deep cobalt-indigo tongue petal
+      ctx.fillStyle = '#294899';
+      ctx.beginPath();
+      ctx.moveTo(28, -10);
+      ctx.lineTo(96, -42);
+      ctx.lineTo(62, -14);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    };
+    drawBirdOfParadise(W * 0.46, H * 0.56, -0.18);
+    drawBirdOfParadise(W * 0.58, H * 0.64, 0.22);
+  } else {
+    // NORTH SHORE GOLDEN SUNSET SWELL & VOLCANIC HEADLAND
+    const sky = ctx.createLinearGradient(0, 0, 0, H * 0.54);
+    sky.addColorStop(0, '#2a466e');
+    sky.addColorStop(0.38, '#a65e68');
+    sky.addColorStop(0.74, '#ea9558');
+    sky.addColorStop(1, '#f9d89c');
+    ctx.fillStyle = sky;
+    ctx.fillRect(0, 0, W, H * 0.54);
+
+    // Radiant setting sun + halo
+    const sun = ctx.createRadialGradient(W * 0.54, H * 0.46, 8, W * 0.54, H * 0.46, 150);
+    sun.addColorStop(0, 'rgba(255,250,232,0.98)');
+    sun.addColorStop(0.28, 'rgba(255,212,138,0.72)');
+    sun.addColorStop(1, 'rgba(242,140,80,0)');
+    ctx.fillStyle = sun;
+    ctx.fillRect(0, 0, W, H * 0.62);
+
+    // Ka'ena volcanic headland silhouette
+    ctx.fillStyle = '#27293c';
+    ctx.beginPath();
+    ctx.moveTo(0, H * 0.54);
+    ctx.lineTo(W * 0.28, H * 0.45);
+    ctx.lineTo(W * 0.44, H * 0.54);
+    ctx.closePath();
+    ctx.fill();
+
+    // Rolling dusk Pacific swell + golden sun-path shimmer
+    const sea = ctx.createLinearGradient(0, H * 0.53, 0, H);
+    sea.addColorStop(0, '#254a64');
+    sea.addColorStop(0.45, '#193b52');
+    sea.addColorStop(1, '#122638');
+    ctx.fillStyle = sea;
+    ctx.fillRect(0, H * 0.53, W, H * 0.47);
+    for (let i = 0; i < 48; i++) {
+      const t = i / 47;
+      const y = H * (0.55 + t * 0.42);
+      const halfW = 18 + t * 92 + (rand() - 0.5) * 26;
+      ctx.fillStyle = `rgba(255, ${Math.round(215 - t * 65)}, ${Math.round(135 - t * 55)}, ${0.55 - t * 0.32})`;
+      ctx.fillRect(W * 0.54 - halfW + (rand() - 0.5) * 24, y, halfW * 2, 3.2 + t * 2.5);
+    }
   }
+
+  // Subtle archival woven-linen canvas texture overlay
+  ctx.fillStyle = 'rgba(255,250,240,0.035)';
+  for (let y = 0; y < H; y += 4) ctx.fillRect(0, y, W, 1);
+  ctx.fillStyle = 'rgba(40,32,24,0.025)';
+  for (let x = 0; x < W; x += 4) ctx.fillRect(x, 0, 1, H);
 
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;

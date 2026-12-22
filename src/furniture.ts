@@ -1164,7 +1164,7 @@ function createCeilingFan(mats: MaterialLibrary, x: number, y: number, z: number
   return fanGroup;
 }
 
-// Framed coastal artwork (uses textures.ts createCoastalArtTexture)
+// Gallery Shadow-Box Framed Oahu Coastal & Botanical Artwork with Archival Linen Mat
 function createFramedArt(
   mats: MaterialLibrary,
   variant: number,
@@ -1172,15 +1172,79 @@ function createFramedArt(
   h: number
 ): THREE.Group {
   const g = new THREE.Group();
-  const frame = new THREE.Mesh(new THREE.BoxGeometry(w + 0.1, h + 0.1, 0.05), mats.curlyKoa);
-  frame.castShadow = true;
-  g.add(frame);
-  const canvas = new THREE.Mesh(
-    new THREE.BoxGeometry(w, h, 0.02),
-    new THREE.MeshStandardMaterial({ map: createCoastalArtTexture(variant), roughness: 0.72 })
+  const frameW = 0.042;
+  const frameD = 0.056;
+  const matBorder = Math.min(0.085, Math.min(w, h) * 0.09);
+
+  // Warm archival cream-linen mat backing board
+  const matBoard = new THREE.Mesh(
+    new THREE.BoxGeometry(w + matBorder * 2, h + matBorder * 2, 0.016),
+    new THREE.MeshStandardMaterial({ color: 0xf4eee2, roughness: 0.92 })
   );
-  canvas.position.z = 0.025;
+  matBoard.position.z = 0.014;
+  g.add(matBoard);
+
+  // 4 mitered warm walnut / curly-koa shadow-box perimeter rails
+  const outerW = w + matBorder * 2 + frameW * 2;
+  const outerH = h + matBorder * 2 + frameW * 2;
+  const topRail = new THREE.Mesh(new THREE.BoxGeometry(outerW, frameW, frameD), mats.curlyKoa);
+  topRail.position.set(0, outerH / 2 - frameW / 2, frameD / 2);
+  topRail.castShadow = true;
+  g.add(topRail);
+  const botRail = topRail.clone();
+  botRail.position.y = -(outerH / 2 - frameW / 2);
+  g.add(botRail);
+  const leftRail = new THREE.Mesh(new THREE.BoxGeometry(frameW, outerH - frameW * 2, frameD), mats.curlyKoa);
+  leftRail.position.set(-(outerW / 2 - frameW / 2), 0, frameD / 2);
+  leftRail.castShadow = true;
+  g.add(leftRail);
+  const rightRail = leftRail.clone();
+  rightRail.position.x = outerW / 2 - frameW / 2;
+  g.add(rightRail);
+
+  // Inset painterly Oahu canvas artwork
+  const canvas = new THREE.Mesh(
+    new THREE.BoxGeometry(w, h, 0.014),
+    new THREE.MeshStandardMaterial({ map: createCoastalArtTexture(variant), roughness: 0.68, metalness: 0.02 })
+  );
+  canvas.position.z = 0.026;
   g.add(canvas);
+  return g;
+}
+
+// Sculpted Woven-Linen Drapery Panel Stack on Slim Dark-Bronze Track (clear of open sliders & ocean view)
+function createLinenDraperyStack(
+  mats: MaterialLibrary,
+  height: number,
+  width = 0.42
+): THREE.Group {
+  const g = new THREE.Group();
+  const linenMat = new THREE.MeshStandardMaterial({
+    color: 0xf1eadc,
+    roughness: 0.90,
+    metalness: 0.0,
+  });
+  // Slim dark-bronze ceiling track header bar
+  const track = new THREE.Mesh(new THREE.BoxGeometry(width + 0.10, 0.026, 0.045), mats.bronzeMetal);
+  track.position.set(0, height - 0.013, 0);
+  g.add(track);
+
+  // 5 softly undulating vertical ripple-fold woven linen pleats
+  const pleats = 5;
+  const pleatW = width / pleats;
+  for (let i = 0; i < pleats; i++) {
+    const px = -width / 2 + (i + 0.5) * pleatW;
+    const zOff = (i % 2 === 0 ? 1 : -1) * 0.028;
+    const fold = new THREE.Mesh(
+      new THREE.CylinderGeometry(pleatW * 0.56, pleatW * 0.64, height - 0.05, 10),
+      linenMat
+    );
+    fold.scale.set(0.88, 1.0, 1.35);
+    fold.position.set(px, (height - 0.05) / 2 + 0.015, zOff);
+    fold.castShadow = true;
+    fold.receiveShadow = true;
+    g.add(fold);
+  }
   return g;
 }
 
@@ -1340,11 +1404,26 @@ export function buildFurniture(scene: THREE.Scene, mats: MaterialLibrary): Furni
   lampShade.position.set(4.55, F + 1.78, -2.02);
   root.add(lampShade);
 
-  // Framed North Shore Coastal Artwork on Atrium Coral-Stone Wall
+  // Framed North Shore Coastal Artwork on Atrium Coral-Stone Wall (Velzyland Surf Swell)
   const atriumArt = createFramedArt(mats, 0, 1.44, 1.06);
   atriumArt.position.set(0.06, F + 1.65, 1.65);
   atriumArt.rotation.y = Math.PI / 2;
   root.add(atriumArt);
+
+  // Sculpted Woven-Linen Drapery Stacks tucked neatly beside Living Room oceanfront slider piers (clear of view!)
+  for (const dx of [0.46, 5.72, 6.46, 11.76]) {
+    const drape = createLinenDraperyStack(mats, 2.74, 0.36);
+    drape.position.set(dx, F, -5.84);
+    root.add(drape);
+  }
+
+  // Subtle architectural curly-koa / stone baseboard trim along visible interior partition walls
+  const baseTrim1 = new THREE.Mesh(new THREE.BoxGeometry(0.024, 0.10, 5.6), mats.curlyKoa);
+  baseTrim1.position.set(0.05, F + 0.05, 3.0);
+  root.add(baseTrim1);
+  const baseTrim2 = new THREE.Mesh(new THREE.BoxGeometry(10.0, 0.10, 0.024), mats.curlyKoa);
+  baseTrim2.position.set(13.3, F + 0.05, 6.02);
+  root.add(baseTrim2);
 
   const livingFan = createCeilingFan(mats, 3.05, F + 2.86, -3.1);
   root.add(livingFan);
@@ -1417,31 +1496,68 @@ export function buildFurniture(scene: THREE.Scene, mats: MaterialLibrary): Furni
   f1.position.set(8.987, F + counterH, 1.66);
   isl1.add(f1);
 
-  // Countertop accents on Island 1: koa fruit bowl, espresso machine, wine tray & glassware
+  // Countertop accents on Island 1: koa fruit bowl w/ Hawaiian golden pineapple & citrus, espresso bar & mugs
   const fruitBowl = new THREE.Mesh(BOWL_GEO, mats.curlyKoa);
   fruitBowl.position.set(10.35, F + counterH + 0.004, 1.24);
   isl1.add(fruitBowl);
+  // Sculpted Hawaiian golden pineapple nestled in the koa fruit bowl
+  const pineMat = new THREE.MeshStandardMaterial({ color: 0xd99626, roughness: 0.62 });
+  const pineLeafMat = new THREE.MeshStandardMaterial({ color: 0x2f6b32, roughness: 0.58 });
+  const pineBody = new THREE.Mesh(new THREE.CylinderGeometry(0.062, 0.056, 0.15, 10), pineMat);
+  pineBody.position.set(10.38, F + counterH + 0.12, 1.27);
+  pineBody.rotation.z = -0.18;
+  pineBody.castShadow = true;
+  isl1.add(pineBody);
+  for (let l = 0; l < 6; l++) {
+    const ang = (l / 6) * Math.PI * 2;
+    const leaf = new THREE.Mesh(new THREE.ConeGeometry(0.018, 0.10, 5), pineLeafMat);
+    leaf.position.set(10.40 + Math.cos(ang) * 0.022, F + counterH + 0.22, 1.27 + Math.sin(ang) * 0.022);
+    leaf.rotation.set(Math.sin(ang) * 0.42, 0, -Math.cos(ang) * 0.42 - 0.14);
+    isl1.add(leaf);
+  }
   const fruitMats = [
-    new THREE.MeshStandardMaterial({ color: 0xe59d3c, roughness: 0.4 }),
-    new THREE.MeshStandardMaterial({ color: 0x7db343, roughness: 0.4 }),
+    new THREE.MeshStandardMaterial({ color: 0xec9e2c, roughness: 0.42 }), // Meyer lemon / mango
+    new THREE.MeshStandardMaterial({ color: 0x6ea838, roughness: 0.44 }), // Tahitian lime
+    new THREE.MeshStandardMaterial({ color: 0xe05d34, roughness: 0.45 }), // Hawaiian sunrise papaya/mango
   ];
   for (let i = 0; i < 4; i++) {
-    const fruit = new THREE.Mesh(new THREE.SphereGeometry(0.044, 10, 8), fruitMats[i % 2]);
-    fruit.position.set(10.3 + (i - 1.5) * 0.04, F + counterH + 0.075, 1.24 + (i % 2) * 0.04);
+    const fruit = new THREE.Mesh(new THREE.SphereGeometry(0.042, 10, 8), fruitMats[i % 3]);
+    fruit.position.set(10.27 + (i - 1.2) * 0.042, F + counterH + 0.075, 1.21 + (i % 2) * 0.045);
     isl1.add(fruit);
   }
-  // Compact architectural espresso machine & ceramic espresso cups near east end
-  const espBody = new THREE.Mesh(new RoundedBoxGeometry(0.28, 0.32, 0.34, 2, 0.015), mats.stainlessSteel);
-  espBody.position.set(11.35, F + counterH + 0.16, 1.48);
+  // Architectural stainless espresso machine w/ portafilter, pressure gauge, steam wand & Kona coffee mugs
+  const espBody = new THREE.Mesh(new RoundedBoxGeometry(0.30, 0.34, 0.34, 2, 0.016), mats.stainlessSteel);
+  espBody.position.set(11.35, F + counterH + 0.17, 1.48);
   espBody.castShadow = true;
   isl1.add(espBody);
-  const espTrim = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.08, 0.12), acc.matteBlack);
-  espTrim.position.set(11.35, F + counterH + 0.04, 1.28);
+  const espTrim = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.055, 0.13), acc.matteBlack);
+  espTrim.position.set(11.35, F + counterH + 0.028, 1.26);
   isl1.add(espTrim);
-  for (const cx of [11.05, 11.15]) {
-    const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.024, 0.06, 10), acc.ceramicIvory);
-    cup.position.set(cx, F + counterH + 0.03, 1.32);
+  // Grouphead & angled walnut-handled chrome portafilter
+  const groupHead = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.042, 0.05, 12), mats.stainlessSteel);
+  groupHead.position.set(11.35, F + counterH + 0.20, 1.27);
+  isl1.add(groupHead);
+  const pfHandle = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.015, 0.14, 8).rotateX(Math.PI / 2), mats.curlyKoa);
+  pfHandle.position.set(11.35, F + counterH + 0.18, 1.18);
+  isl1.add(pfHandle);
+  // Pressure dial gauge & steam wand
+  const dial = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, 0.012, 12).rotateX(Math.PI / 2), acc.ceramicIvory);
+  dial.position.set(11.35, F + counterH + 0.285, 1.31);
+  isl1.add(dial);
+  const wand = new THREE.Mesh(new THREE.CylinderGeometry(0.005, 0.005, 0.15, 6), mats.stainlessSteel);
+  wand.position.set(11.46, F + counterH + 0.16, 1.28);
+  wand.rotation.z = -0.22;
+  isl1.add(wand);
+  // Ceramic mugs w/ dark Kona coffee crema
+  const coffeeMat = new THREE.MeshStandardMaterial({ color: 0x3b2212, roughness: 0.25 });
+  for (const cx of [11.02, 11.13]) {
+    const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.027, 0.072, 12), acc.ceramicIvory);
+    cup.position.set(cx, F + counterH + 0.036, 1.30);
+    cup.castShadow = true;
     isl1.add(cup);
+    const crema = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.026, 0.006, 10), coffeeMat);
+    crema.position.set(cx, F + counterH + 0.068, 1.30);
+    isl1.add(crema);
   }
   // Serving tray & wine glasses
   const tray = new THREE.Mesh(new RoundedBoxGeometry(0.36, 0.018, 0.24, 2, 0.006), mats.brushedBrass);
@@ -1568,10 +1684,19 @@ export function buildFurniture(scene: THREE.Scene, mats: MaterialLibrary): Furni
   hoodChimney.position.set(12.2, F + 2.52, 5.76);
   root.add(hoodChimney);
 
-  // Glowing Backlit Aqua Sea-Glass Backsplash
+  // Glowing Backlit Aqua Sea-Glass Backsplash + crisp warm LED under-shelf task glow strips
   const backsplash = new THREE.Mesh(new THREE.BoxGeometry(5.6, 0.92, 0.06), mats.aquaBacksplash);
   backsplash.position.set(12.2, F + counterH + 0.52, 5.96);
   root.add(backsplash);
+  for (const ux of [10.55, 13.85]) {
+    const taskShelf = new THREE.Mesh(new THREE.BoxGeometry(1.96, 0.045, 0.28), mats.curlyKoa);
+    taskShelf.position.set(ux, F + counterH + 0.86, 5.84);
+    taskShelf.castShadow = true;
+    root.add(taskShelf);
+    const taskStrip = new THREE.Mesh(new THREE.BoxGeometry(1.88, 0.016, 0.035), mats.coveGlow);
+    taskStrip.position.set(ux, F + counterH + 0.832, 5.76);
+    root.add(taskStrip);
+  }
 
   // Tall Paneled Curly-Koa Refrigerator & Pantry Towers framing the backsplash
   for (const [px, isFridge] of [
@@ -2236,6 +2361,12 @@ export function buildFurniture(scene: THREE.Scene, mats: MaterialLibrary): Furni
   const primPlanter = createTropicalPlanter(acc, acc.ceramicIvory, 0.92);
   primPlanter.position.set(10.65, U, -4.95);
   root.add(primPlanter);
+  // Soft woven-linen drapery stacks flanking Primary Suite 33 oceanfront sliders (clear of open glass!)
+  for (const pdx of [10.32, 15.22]) {
+    const pDrape = createLinenDraperyStack(mats, 2.66, 0.36);
+    pDrape.position.set(pdx, U, -5.84);
+    root.add(pDrape);
+  }
 
   // --- PRIMARY WALK-IN CLOSET 34 (x = 10.0..15.5, z = 2.6..5.8 on U) ---
   const wicEast = createClosetMillwork(mats, acc, 2.55, 0.48, 2.65, 534);

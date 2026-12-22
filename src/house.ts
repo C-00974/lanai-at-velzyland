@@ -274,23 +274,49 @@ function buildHippedRoof(
     group.add(gut);
   }
 
-  // Copper downspouts with bronze stand-off brackets at rear/side eave corners
+  // 16 oz Copper downspouts with gooseneck elbows, bronze stand-off brackets & coral-stone splashblocks (A009/A010)
   if (downspoutDrop > 0.5) {
     const dsCorners: [number, number][] = [
       [-hw + 0.35, hd - 0.35],
       [hw - 0.35, hd - 0.35],
     ];
     for (const [dx, dz] of dsCorners) {
+      // Curved gooseneck leader elbow from half-round gutter into downspout
+      const elbow = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.038, 0.038, 0.44, 10),
+        mats.copperRoof
+      );
+      elbow.position.set(dx, -0.22, dz + 0.21);
+      elbow.rotation.x = Math.PI * 0.38;
+      group.add(elbow);
+
       const pipe = new THREE.Mesh(
         new THREE.CylinderGeometry(0.038, 0.038, downspoutDrop, 10),
         mats.copperRoof
       );
-      pipe.position.set(dx, -0.14 - downspoutDrop / 2, dz);
+      pipe.position.set(dx, -0.24 - downspoutDrop / 2, dz);
       group.add(pipe);
-      // Bronze stand-off brackets every 1.2 m
-      for (let by = -0.6; by > -downspoutDrop + 0.3; by -= 1.2) {
-        addBox(group, 0.09, 0.03, 0.12, dx, by, dz - 0.05, mats.bronzeMetal, false, false);
+
+      // Bronze stand-off collar brackets every 1.05 m
+      for (let by = -0.65; by > -downspoutDrop + 0.25; by -= 1.05) {
+        const collar = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.048, 0.048, 0.028, 10),
+          mats.bronzeMetal
+        );
+        collar.position.set(dx, by, dz);
+        group.add(collar);
+        addBox(group, 0.05, 0.026, 0.14, dx, by, dz - 0.07, mats.bronzeMetal, false, false);
       }
+
+      // Turned-out bottom elbow & honed coral-stone splashblock (A009/A010 TYP.)
+      const foot = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.038, 0.038, 0.22, 10),
+        mats.copperRoof
+      );
+      foot.position.set(dx, -0.22 - downspoutDrop, dz + 0.07);
+      foot.rotation.x = Math.PI * 0.34;
+      group.add(foot);
+      addBox(group, 0.26, 0.055, 0.42, dx, -0.25 - downspoutDrop, dz + 0.18, mats.coralStone, false, true);
     }
   }
 
@@ -442,10 +468,15 @@ function buildWindowUnit(
   addBox(g, w, 0.045, t - 0.02, 0, 0.022, 0, mats.cedarTG, false, false);
   addBox(g, w, 0.045, t - 0.02, 0, h - 0.022, 0, mats.cedarTG, false, false);
 
-  // Vertical mullions
+  // Crisp dark-bronze outer drip-sill lip & vertical mullions
+  addBox(g, w + 0.16, 0.026, t + 0.16, 0, -0.055, 0.02, mats.bronzeMetal, false, false);
   for (let i = 1; i < mullions; i++) {
     const mx = -w / 2 + (i / mullions) * w;
-    addBox(g, 0.052, h - 0.06, t - 0.02, mx, h / 2, 0, frameMat);
+    addBox(g, 0.054, h - 0.06, t + 0.02, mx, h / 2, 0, frameMat);
+  }
+  // Permit-elevation upper transom bar on tall non-jalousie windows (A009 / A019)
+  if (!jalousie && h >= 1.55) {
+    addBox(g, w - 0.04, 0.048, t + 0.02, 0, h * 0.74, 0, frameMat);
   }
 
   // Clear low-E glazing
@@ -1281,6 +1312,61 @@ export function buildHouse(scene: THREE.Scene, mats: MaterialLibrary): HouseSyst
   buildSwingDoor(root, -11.4, 0, -0.19, 0.914, 2.032, 'x', mats, 0.0);
   buildSwingDoor(root, -5.36, 0, 2.4, 0.914, 2.032, 'z', mats, 0.0);
 
+  // Dark-Bronze Architectural Up/Down Exterior Wall Sconces (wired into dynamic mats.coveGlow)
+  const addExteriorSconce = (sx: number, sy: number, sz: number, rotY = 0) => {
+    const sc = new THREE.Group();
+    sc.position.set(sx, sy, sz);
+    sc.rotation.y = rotY;
+    // Recessed wall mounting backplate
+    addBox(sc, 0.10, 0.24, 0.025, 0, 0, 0.012, mats.bronzeMetal, false, false);
+    // Architectural cylindrical/rectangular dark-bronze up/down lantern body
+    const body = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.052, 0.28, 12), mats.bronzeMetal);
+    body.position.set(0, 0, 0.085);
+    body.castShadow = true;
+    sc.add(body);
+    // Top & bottom warm 2700K frosted glass diffuser lenses
+    for (const dy of [-0.145, 0.145]) {
+      const lens = new THREE.Mesh(new THREE.CylinderGeometry(0.044, 0.044, 0.016, 12), mats.coveGlow);
+      lens.position.set(0, dy, 0.085);
+      sc.add(lens);
+    }
+    root.add(sc);
+  };
+
+  // Garage motor-court piers (4 sconces framing the 3 inland D1 sectional cedar garage doors)
+  for (const gx of [-21.62, -17.98, -14.32, -10.68]) {
+    addExteriorSconce(gx, 1.88, 6.10, 0);
+  }
+  // Arrival Entry Door & Study 26 south arrival coral-stone piers
+  addExteriorSconce(-0.14, F + 1.88, 6.24, 0);
+  addExteriorSconce(1.84, F + 1.88, 6.24, 0);
+  addExteriorSconce(-0.10, F + 1.86, 9.40, 0);
+  addExteriorSconce(4.55, F + 1.86, 9.40, 0);
+  // Main Lanai oceanfront coral-stone columns (mounted neatly on sheltered inland face)
+  for (const lx of [0.0, 6.096, 12.192, 18.288]) {
+    addExteriorSconce(lx, F + 2.02, -10.09, 0);
+  }
+
+  // Permit A009 Section 1: Ground-Level Horizontal Spaced Western Red Cedar Breakaway Ventilation Screen Walls
+  const addCedarScreenBay = (cx: number, cz: number, w: number, h: number, axis: 'x' | 'z') => {
+    const sg = new THREE.Group();
+    sg.position.set(cx, 0, cz);
+    if (axis === 'z') sg.rotation.y = Math.PI / 2;
+    // Vertical dark-bronze end stiles
+    addBox(sg, 0.055, h, 0.075, -w / 2 + 0.028, h / 2, 0, mats.bronzeMetal, false, false);
+    addBox(sg, 0.055, h, 0.075, w / 2 - 0.028, h / 2, 0, mats.bronzeMetal, false, false);
+    const slats = Math.floor((h - 0.14) / 0.13);
+    for (let i = 0; i < slats; i++) {
+      const sy = 0.10 + i * 0.13;
+      addBox(sg, w - 0.10, 0.078, 0.036, 0, sy, 0, mats.cedarTG, false, true);
+    }
+    root.add(sg);
+  };
+  // Ground-level horizontal cedar privacy/ventilation screen bays under the Main Lanai & east flank (A009/A010)
+  addCedarScreenBay(3.05, -6.12, 4.9, F - 0.24, 'x');
+  addCedarScreenBay(9.14, -6.12, 4.9, F - 0.24, 'x');
+  addCedarScreenBay(18.28, -3.05, 5.1, F - 0.24, 'z');
+
   // Hawaiian moss-rock fieldstone garden planter retaining walls flanking the Garden Stair (entry4.jpg & A009)
   addBox(root, 9.6, 1.02, 1.55, -8.1, 0.51, 10.6, mats.mossRock);
   addBox(root, 9.72, 0.07, 1.66, -8.1, 1.055, 10.6, mats.coralStone);
@@ -1839,8 +1925,8 @@ export function buildHouse(scene: THREE.Scene, mats: MaterialLibrary): HouseSyst
   root.add(dryerVent);
 
   // Main Ocean Lanai 2:12 Hip Roofs (over Living/Dining & Kitchen lanai)
-  buildHippedRoof(root, 3.0, mainCeilY + 0.55, -6.4, 14.5, 11.4, 1.25, mats.copperRoof, mats.cedarTG, mats.bronzeMetal, mats, 2.8);
-  buildHippedRoof(root, 13.0, mainCeilY + 0.55, -8.8, 14.2, 6.8, 1.05, mats.copperRoof, mats.cedarTG, mats.bronzeMetal, mats, 2.8);
+  buildHippedRoof(root, 3.0, mainCeilY + 0.55, -6.4, 14.5, 11.4, 1.25, mats.copperRoof, mats.cedarTG, mats.bronzeMetal, mats, 0);
+  buildHippedRoof(root, 13.0, mainCeilY + 0.55, -8.8, 14.2, 6.8, 1.05, mats.copperRoof, mats.cedarTG, mats.bronzeMetal, mats, 0);
   // Study 26 / Library 20 South Entry Porch 2:12 Hip Roof
   buildHippedRoof(root, 4.2, mainCeilY + 0.55, 8.1, 10.6, 4.8, 0.92, mats.copperRoof, mats.cedarTG, mats.bronzeMetal, mats, 2.8);
 
