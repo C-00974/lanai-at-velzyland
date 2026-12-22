@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { VIEWPOINTS, ViewMode, Viewpoint, SHOWCASE_CAMERAS } from './constants';
+import { LEVELS, EYE, VIEWPOINTS, ViewMode, Viewpoint, SHOWCASE_CAMERAS } from './constants';
 
 export interface NavigationSystem {
   glideToViewpoint: (vp: Viewpoint) => void;
@@ -11,6 +11,95 @@ export interface NavigationSystem {
   getCameraState: () => { x: number; y: number; z: number; yaw: number };
   setHotspotsVisible: (visible: boolean) => void;
   update: (dt: number, elapsed: number) => void;
+}
+
+// Exact 23 Levy-Stair-Trace.json tread polygons for smooth first-person Y-staircase walking
+const Y_STAIR_TREADS: { y: number; poly: [number, number][] }[] = [
+  { y: LEVELS.MAIN + 0.16844, poly: [[-0.51681, 2.73169], [0.0657, 4.50494], [-0.25671, 4.75691], [-0.88934, 2.82922]] },
+  { y: LEVELS.MAIN + 0.33688, poly: [[-0.14563, 2.63415], [0.37998, 4.2313], [0.0657, 4.50494], [-0.51681, 2.73169]] },
+  { y: LEVELS.MAIN + 0.50533, poly: [[0.71594, 4.02268], [0.37998, 4.2313], [-0.14563, 2.63415], [0.22691, 2.53797]] },
+  { y: LEVELS.MAIN + 0.67377, poly: [[0.9801, 3.84522], [0.71594, 4.02268], [0.22691, 2.53797], [0.80129, 2.38625]] },
+  { y: LEVELS.MAIN + 0.84221, poly: [[0.9801, 3.84522], [0.80129, 2.38625], [1.30522, 2.21962], [1.31335, 3.75446]] },
+  { y: LEVELS.MAIN + 0.16844, poly: [[3.80594, 1.37025], [2.47972, 0.50868], [2.55558, 0.21336], [4.00101, 1.15214]] },
+  { y: LEVELS.MAIN + 0.33688, poly: [[2.40521, 0.80399], [2.47972, 0.50868], [3.80594, 1.37025], [3.64202, 1.60731]] },
+  { y: LEVELS.MAIN + 0.50533, poly: [[2.40521, 0.80399], [3.64202, 1.60731], [3.53229, 1.88095], [2.32393, 1.09525]] },
+  { y: LEVELS.MAIN + 0.67377, poly: [[2.32393, 1.09525], [3.53229, 1.88095], [3.45237, 2.12479], [2.15731, 1.45694]] },
+  { y: LEVELS.MAIN + 0.84221, poly: [[2.15731, 1.45694], [3.45237, 2.12479], [3.41715, 2.34967], [1.83354, 1.85657]] },
+  { y: LEVELS.MAIN + 1.01065, poly: [[1.31335, 3.75446], [1.30522, 2.21962], [1.62357, 2.05977], [1.76581, 1.94056], [1.83354, 1.85657], [3.41715, 2.34967], [3.42257, 2.61518], [1.9514, 2.29548], [1.61273, 3.71788]] },
+  { y: LEVELS.MAIN + 1.17909, poly: [[1.61273, 3.71788], [1.9514, 2.29548], [3.42257, 2.61518], [3.45372, 2.82245], [2.42824, 2.84141], [1.85928, 3.73956]] },
+  { y: LEVELS.MAIN + 1.34754, poly: [[1.85928, 3.73956], [2.42824, 2.84141], [3.45372, 2.82245], [3.54449, 3.027], [2.76013, 3.21124], [2.15595, 3.81542]] },
+  { y: LEVELS.MAIN + 1.51598, poly: [[3.60003, 3.14757], [2.42011, 3.99965], [2.15595, 3.81542], [2.76013, 3.21124], [3.54449, 3.027]] },
+  { y: LEVELS.MAIN + 1.68442, poly: [[3.76801, 3.31013], [2.76555, 4.29362], [2.42011, 3.99965], [3.60003, 3.14757]] },
+  { y: LEVELS.MAIN + 1.85286, poly: [[3.9414, 3.44695], [3.11641, 4.59029], [2.76555, 4.29362], [3.76801, 3.31013]] },
+  { y: LEVELS.MAIN + 2.02131, poly: [[4.12835, 3.56074], [3.49978, 4.83955], [3.11641, 4.59029], [3.9414, 3.44695]] },
+  { y: LEVELS.MAIN + 2.18975, poly: [[4.32748, 3.6515], [3.92244, 5.01972], [3.49978, 4.83955], [4.12835, 3.56074]] },
+  { y: LEVELS.MAIN + 2.35819, poly: [[4.53881, 3.72195], [4.36677, 5.13215], [3.92244, 5.01972], [4.32748, 3.6515]] },
+  { y: LEVELS.MAIN + 2.52663, poly: [[4.76369, 3.75988], [4.82465, 5.18905], [4.36677, 5.13215], [4.53881, 3.72195]] },
+  { y: LEVELS.MAIN + 2.69507, poly: [[4.99669, 3.76123], [5.28523, 5.16873], [4.82465, 5.18905], [4.76369, 3.75988]] },
+  { y: LEVELS.MAIN + 2.86352, poly: [[4.99669, 3.76123], [5.24188, 3.74091], [5.71737, 5.07119], [5.28523, 5.16873]] },
+  { y: LEVELS.MAIN + 3.03196, poly: [[5.71737, 5.07119], [5.24188, 3.74091], [5.52772, 3.67995], [6.13461, 4.93437]] },
+];
+
+function pointInPoly2D(px: number, pz: number, poly: [number, number][]): boolean {
+  let inside = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const [xi, zi] = poly[i];
+    const [xj, zj] = poly[j];
+    const intersect = (zi > pz) !== (zj > pz) && px < ((xj - xi) * (pz - zi)) / (zj - zi + 1e-9) + xi;
+    if (intersect) inside = !inside;
+  }
+  return inside;
+}
+
+function sampleWalkFloorY(x: number, z: number, currentFloorY: number): number {
+  // 1. Traced Y-Staircase (Branch A, Branch B, T6 merge, Upper flight -> U = 5.6388 m)
+  if (x >= -1.05 && x <= 6.28 && z >= 0.05 && z <= 5.35 && currentFloorY >= LEVELS.MAIN - 0.6) {
+    for (const tread of Y_STAIR_TREADS) {
+      if (pointInPoly2D(x, z, tread.poly)) {
+        // Avoid snapping up/down across more than ~1.1 m if walking beside the stair
+        if (Math.abs(tread.y - currentFloorY) < 1.15) {
+          return tread.y;
+        }
+      }
+    }
+    // Smooth top landing transition onto Upper Gallery (U)
+    if (x > 5.75 && z >= 3.3 && z <= 5.4 && currentFloorY > LEVELS.MAIN + 2.2) {
+      return LEVELS.UPPER;
+    }
+  }
+
+  // 2. If currently on Upper Level (U), stay cleanly on Upper Level
+  if (currentFloorY > LEVELS.MAIN + 2.25) {
+    return LEVELS.UPPER;
+  }
+
+  // 3. Garden Entry Stair (x = -3.05..-0.90, z = 9.05..14.05: GROUND 0.0 -> MAIN 2.4384)
+  if (x >= -3.05 && x <= -0.90 && z >= 9.05 && z <= 14.05) {
+    const t = THREE.MathUtils.clamp((13.94 - z) / (13.94 - 9.10), 0, 1);
+    return t * LEVELS.MAIN;
+  }
+
+  // 4. Beach Stair (x = 16.85..19.35, z = -20.70..-15.70: GROUND 0.0 -> MAIN 2.4384)
+  if (x >= 16.85 && x <= 19.35 && z >= -20.70 && z <= -15.70) {
+    const t = THREE.MathUtils.clamp((z - -20.60) / (-15.80 - -20.60), 0, 1);
+    return t * LEVELS.MAIN;
+  }
+
+  // 5. Ground Level zones (motor court / beach / lawn outside house deck)
+  if (currentFloorY < 1.15) {
+    return LEVELS.GROUND;
+  }
+
+  // 6. Guest Wing 2-step elevation transition (F = 2.4384 <-> G = 2.7432 at x = -2.40..-1.65)
+  if (z >= -8.3 && z <= 8.7) {
+    if (x <= -2.40) return LEVELS.GUEST;
+    if (x < -1.65) {
+      const t = THREE.MathUtils.clamp((-1.65 - x) / (-1.65 - -2.40), 0, 1);
+      return THREE.MathUtils.lerp(LEVELS.MAIN, LEVELS.GUEST, t);
+    }
+  }
+
+  return LEVELS.MAIN;
 }
 
 function easeInOutCubic(t: number): number {
@@ -377,6 +466,11 @@ export function createNavigation(
         // Gentle world bounds
         camera.position.x = THREE.MathUtils.clamp(camera.position.x, -26, 24);
         camera.position.z = THREE.MathUtils.clamp(camera.position.z, -24, 22);
+        // Smooth first-person stair & floor elevation following (Y-Staircase, Garden Stair, Beach Stair, Guest Wing)
+        const currentFloorY = camera.position.y - EYE.JOE;
+        const targetFloorY = sampleWalkFloorY(camera.position.x, camera.position.z, currentFloorY);
+        const yK = 1 - Math.exp(-safeDt * 14);
+        camera.position.y += (targetFloorY + EYE.JOE - camera.position.y) * yK;
       }
     }
 

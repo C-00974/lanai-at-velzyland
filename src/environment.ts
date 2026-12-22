@@ -1082,22 +1082,26 @@ function createTropicalShrubBelt(scene: THREE.Scene) {
   const canopyItems: InstanceItem[] = [];
   const rand = makeBotanicalRng(42);
 
-  // 1. Coastal Naupaka dune hedge along Velzyland beachfront (keeping Beach Stair x=16.3..19.9 clear)
-  for (let x = -36; x <= 34; x += 0.95) {
+  // 1. Coastal Naupaka kahakai (Scaevola taccada) dune buffer along Velzyland beachfront (keeping Beach Stair x=16.2..20.0 clear)
+  for (let x = -58; x <= 56; x += 0.92) {
     if (x > 16.2 && x < 20.0) continue;
-    for (let k = 0; k < 4; k++) {
-      const cx = x + (rand() - 0.5) * 1.15;
-      const cz = -16.6 - rand() * 3.1;
-      const sc = 0.72 + rand() * 0.92;
+    const duneWave = Math.sin(x * 0.085) * 1.15 + Math.cos(x * 0.19) * 0.48;
+    const count = Math.abs(x) < 34 ? 4 : 3;
+    for (let k = 0; k < count; k++) {
+      const cx = x + (rand() - 0.5) * 1.25;
+      const cz = -16.15 + duneWave - rand() * 3.35;
+      // Lower creeping Naupaka toward the beach berm, fuller mounding shrubs along the lawn edge
+      const seawardFactor = Math.max(0, Math.min(1, (-16.8 - cz) / 3.0));
+      const sc = (0.78 + rand() * 0.92) * (1.0 - seawardFactor * 0.26);
       shrubItems.push({
         x: cx,
-        y: 0.02 + rand() * 0.16,
+        y: 0.01 + rand() * 0.15,
         z: cz,
-        sx: sc * (1.1 + rand() * 0.35),
-        sy: sc * (0.78 + rand() * 0.42),
-        sz: sc * (1.1 + rand() * 0.35),
+        sx: sc * (1.18 + rand() * 0.38),
+        sy: sc * (0.70 + rand() * 0.40) * (1.0 - seawardFactor * 0.22),
+        sz: sc * (1.18 + rand() * 0.38),
         ry: rand() * Math.PI * 2,
-        tilt: (rand() - 0.5) * 0.24,
+        tilt: (rand() - 0.5) * 0.28,
         m: k < 2 ? 0 : k === 2 ? 1 : 2,
       });
     }
@@ -1523,6 +1527,130 @@ function createHawaiianAccentBotanicals(scene: THREE.Scene) {
     }
     scene.add(fg);
   }
+}
+
+// Coastal Velzyland Dune Accents: Pohuehue (Beach Morning Glory) runners + Hawaiian Beach Spider Lilies
+function createCoastalDuneAccents(scene: THREE.Scene) {
+  const g = new THREE.Group();
+  const rand = makeBotanicalRng(909);
+
+  // 1. Pohuehue (Ipomoea pes-caprae) trailing coastal dune runners & lavender-pink morning glory blooms
+  const vineLeafMat = new THREE.MeshStandardMaterial({
+    color: 0x3b7a38,
+    roughness: 0.58,
+    metalness: 0.02,
+    side: THREE.DoubleSide,
+  });
+  const bloomMat = new THREE.MeshStandardMaterial({
+    color: 0xd973b8,
+    emissive: 0x4a1638,
+    emissiveIntensity: 0.18,
+    roughness: 0.45,
+    side: THREE.DoubleSide,
+  });
+  const leafGeo = new THREE.CircleGeometry(0.11, 7);
+  leafGeo.rotateX(-Math.PI / 2);
+  const bloomGeo = new THREE.ConeGeometry(0.065, 0.08, 7, 1, true);
+  bloomGeo.rotateX(Math.PI);
+
+  const leafMatrices: THREE.Matrix4[] = [];
+  const bloomMatrices: THREE.Matrix4[] = [];
+  const dummy = new THREE.Object3D();
+
+  for (let x = -46; x <= 46; x += 2.6) {
+    if (x > 15.8 && x < 20.4) continue;
+    const baseZ = -19.2 + Math.sin(x * 0.085) * 1.15 - rand() * 1.4;
+    const runnerAngle = (rand() - 0.5) * 1.1;
+    const steps = 6 + Math.floor(rand() * 5);
+    for (let s = 0; s < steps; s++) {
+      const rx = x + Math.sin(runnerAngle) * s * 0.34 + (rand() - 0.5) * 0.25;
+      const rz = baseZ - Math.cos(runnerAngle) * s * 0.28 + (rand() - 0.5) * 0.22;
+      dummy.position.set(rx, 0.08 + rand() * 0.05, rz);
+      dummy.rotation.set((rand() - 0.5) * 0.25, rand() * Math.PI * 2, (rand() - 0.5) * 0.25);
+      const lsc = 0.75 + rand() * 0.65;
+      dummy.scale.set(lsc * 1.15, 1, lsc);
+      dummy.updateMatrix();
+      leafMatrices.push(dummy.matrix.clone());
+
+      if (rand() < 0.28) {
+        dummy.position.set(rx + (rand() - 0.5) * 0.1, 0.14 + rand() * 0.05, rz + (rand() - 0.5) * 0.1);
+        dummy.rotation.set((rand() - 0.5) * 0.3, rand() * Math.PI * 2, (rand() - 0.5) * 0.3);
+        const bsc = 0.85 + rand() * 0.45;
+        dummy.scale.setScalar(bsc);
+        dummy.updateMatrix();
+        bloomMatrices.push(dummy.matrix.clone());
+      }
+    }
+  }
+
+  const leafIM = new THREE.InstancedMesh(leafGeo, vineLeafMat, leafMatrices.length);
+  leafMatrices.forEach((m, i) => leafIM.setMatrixAt(i, m));
+  leafIM.instanceMatrix.needsUpdate = true;
+  leafIM.receiveShadow = true;
+  g.add(leafIM);
+
+  if (bloomMatrices.length > 0) {
+    const bloomIM = new THREE.InstancedMesh(bloomGeo, bloomMat, bloomMatrices.length);
+    bloomMatrices.forEach((m, i) => bloomIM.setMatrixAt(i, m));
+    bloomIM.instanceMatrix.needsUpdate = true;
+    g.add(bloomIM);
+  }
+
+  // 2. Hawaiian Beach Spider Lilies (Crinum asiaticum) framing Beach Stair, pool flanks & dune pockets
+  const lilyLeafGeo = createCurvedLeafCard(0.24, 1.05, 0.44, 0.06);
+  const lilyLeafMat = new THREE.MeshStandardMaterial({
+    color: 0x4e8c38,
+    roughness: 0.44,
+    metalness: 0.02,
+    side: THREE.DoubleSide,
+  });
+  const lilyBloomMat = new THREE.MeshStandardMaterial({
+    color: 0xfbfaf4,
+    emissive: 0x444236,
+    emissiveIntensity: 0.15,
+    roughness: 0.48,
+  });
+  const lilySpots: [number, number, number][] = [
+    [15.6, -16.8, 1.05], [15.9, -18.2, 0.92],
+    [20.4, -16.9, 1.02], [20.7, -18.4, 0.88],
+    [4.8, -16.2, 0.95], [5.8, -16.5, 0.86],
+    [-8.6, -16.0, 0.96], [-9.6, -16.4, 0.88],
+    [-16.8, -16.6, 0.92], [11.2, -16.5, 0.90],
+    [-24.2, -16.8, 0.94], [25.6, -16.6, 0.92],
+  ];
+
+  const lilyLeafMats: THREE.Matrix4[] = [];
+  for (const [lx, lz, sc] of lilySpots) {
+    const numLeaves = 9;
+    for (let i = 0; i < numLeaves; i++) {
+      const ang = (i / numLeaves) * Math.PI * 2 + rand() * 0.35;
+      dummy.position.set(lx, 0.04, lz);
+      dummy.rotation.set(0.32 + rand() * 0.28, ang, 0);
+      dummy.scale.set(sc, sc * (0.85 + rand() * 0.3), sc);
+      dummy.updateMatrix();
+      lilyLeafMats.push(dummy.matrix.clone());
+    }
+    // Slender flower stalk + starry white umbel bloom cluster
+    const stalk = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.022, 0.72 * sc, 6), lilyLeafMat);
+    stalk.position.set(lx, 0.36 * sc, lz);
+    g.add(stalk);
+    for (let p = 0; p < 5; p++) {
+      const pang = (p / 5) * Math.PI * 2;
+      const petal = new THREE.Mesh(new THREE.SphereGeometry(0.055 * sc, 6, 5), lilyBloomMat);
+      petal.scale.set(1.6, 0.55, 0.7);
+      petal.position.set(lx + Math.cos(pang) * 0.075 * sc, 0.74 * sc, lz + Math.sin(pang) * 0.075 * sc);
+      petal.rotation.y = pang;
+      g.add(petal);
+    }
+  }
+  const lilyIM = new THREE.InstancedMesh(lilyLeafGeo, lilyLeafMat, lilyLeafMats.length);
+  lilyLeafMats.forEach((m, i) => lilyIM.setMatrixAt(i, m));
+  lilyIM.instanceMatrix.needsUpdate = true;
+  lilyIM.castShadow = true;
+  lilyIM.receiveShadow = true;
+  g.add(lilyIM);
+
+  scene.add(g);
 }
 
 // Weathered Teak Longboard Surfboard Rack near the Beach Stair (North Shore Velzyland touch)
@@ -2254,6 +2382,52 @@ export function buildEnvironment(
   beach.receiveShadow = true;
   scene.add(beach);
 
+  // Soft feathered sand-to-lawn coastal dune drift eliminating any harsh straight grass-to-sand seam
+  const driftGeo = new THREE.PlaneGeometry(260, 6.2, 100, 6);
+  driftGeo.rotateX(-Math.PI / 2);
+  const dPos = driftGeo.attributes.position;
+  const dCol = new Float32Array(dPos.count * 3);
+  const dAlpha = new Float32Array(dPos.count);
+  for (let i = 0; i < dPos.count; i++) {
+    const dx = dPos.getX(i);
+    const localZ = dPos.getZ(i); // -3.1 (beach side) .. +3.1 (lawn side)
+    const wave = Math.sin(dx * 0.085) * 1.15 + Math.cos(dx * 0.19) * 0.48;
+    dPos.setZ(i, localZ - 16.4 + wave);
+    // Slight windblown dune rise near center, tucking cleanly into lawn
+    const t = (localZ + 3.1) / 6.2; // 0 = beach, 1 = lawn
+    const y = 0.06 * (1 - t) - 0.03 * t + Math.sin(dx * 0.14) * 0.015;
+    dPos.setY(i, y);
+    // Warm coral-sand tint
+    dCol[i * 3] = 0.84;
+    dCol[i * 3 + 1] = 0.78;
+    dCol[i * 3 + 2] = 0.65;
+    dAlpha[i] = 1 - t;
+  }
+  driftGeo.setAttribute('color', new THREE.BufferAttribute(dCol, 3));
+  const driftCanvas = document.createElement('canvas');
+  driftCanvas.width = 64;
+  driftCanvas.height = 128;
+  const dctx = driftCanvas.getContext('2d')!;
+  const dgrad = dctx.createLinearGradient(0, 0, 0, 128);
+  dgrad.addColorStop(0.0, 'rgba(255,255,255,0.0)');
+  dgrad.addColorStop(0.32, 'rgba(255,255,255,0.35)');
+  dgrad.addColorStop(0.68, 'rgba(255,255,255,0.88)');
+  dgrad.addColorStop(1.0, 'rgba(255,255,255,0.0)');
+  dctx.fillStyle = dgrad;
+  dctx.fillRect(0, 0, 64, 128);
+  const driftAlphaTex = new THREE.CanvasTexture(driftCanvas);
+  const driftMat = new THREE.MeshStandardMaterial({
+    map: mats.sand.map,
+    alphaMap: driftAlphaTex,
+    vertexColors: true,
+    transparent: true,
+    roughness: 0.92,
+    depthWrite: false,
+  });
+  const duneDrift = new THREE.Mesh(driftGeo, driftMat);
+  duneDrift.receiveShadow = true;
+  scene.add(duneDrift);
+
   // Curved glistening wet-sand tidal swash zone with soft feathered alpha & realistic darkened damp sand gradient
   const wetGeo = new THREE.PlaneGeometry(360, 9.6, 110, 10);
   wetGeo.rotateX(-Math.PI / 2);
@@ -2358,16 +2532,50 @@ export function buildEnvironment(
   buildPoolWall(wallT, shellH, pd, px - pw / 2, shellH / 2, pz);
   buildPoolWall(wallT, shellH, pd, px + pw / 2, shellH / 2, pz);
 
+  // Segmented honed coral-stone coping slabs with crisp architectural shadow-grout joints + wet-stone inner edge lip
   const copingMat = mats.coralStone;
-  const copingN = new THREE.Mesh(new THREE.BoxGeometry(pw + 0.14, 0.07, 0.36), copingMat);
-  copingN.position.set(px, poolTopY + 0.02, pz + pd / 2);
-  poolGroup.add(copingN);
-  const copingW = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.07, pd + 0.14), copingMat);
-  copingW.position.set(px - pw / 2, poolTopY + 0.02, pz);
-  poolGroup.add(copingW);
-  const copingE = copingW.clone();
-  copingE.position.set(px + pw / 2, poolTopY + 0.02, pz);
-  poolGroup.add(copingE);
+  const groutMat = new THREE.MeshStandardMaterial({ color: 0x6f685d, roughness: 0.9 });
+  const wetStoneMat = new THREE.MeshPhysicalMaterial({
+    color: 0xa89f8e,
+    roughness: 0.16,
+    metalness: 0.02,
+    clearcoat: 0.72,
+    clearcoatRoughness: 0.14,
+  });
+  const nSegs = 13;
+  const segLenN = (pw + 0.14) / nSegs;
+  for (let i = 0; i < nSegs; i++) {
+    const sx = px - (pw + 0.14) / 2 + (i + 0.5) * segLenN;
+    const slab = new THREE.Mesh(new THREE.BoxGeometry(segLenN - 0.012, 0.072, 0.36), copingMat);
+    slab.position.set(sx, poolTopY + 0.022, pz + pd / 2);
+    slab.castShadow = true;
+    slab.receiveShadow = true;
+    poolGroup.add(slab);
+    if (i < nSegs - 1) {
+      const joint = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.068, 0.355), groutMat);
+      joint.position.set(sx + segLenN / 2, poolTopY + 0.02, pz + pd / 2);
+      poolGroup.add(joint);
+    }
+  }
+  const sSegs = 5;
+  const segLenS = (pd - 0.22) / sSegs;
+  for (const sideX of [px - pw / 2, px + pw / 2]) {
+    for (let i = 0; i < sSegs; i++) {
+      const sz = pz - (pd - 0.22) / 2 + (i + 0.5) * segLenS;
+      const slab = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.072, segLenS - 0.012), copingMat);
+      slab.position.set(sideX, poolTopY + 0.022, sz);
+      slab.castShadow = true;
+      slab.receiveShadow = true;
+      poolGroup.add(slab);
+    }
+  }
+  // Glossy darkened wet-stone inner edge lip + infinity weir crest sheen
+  const wetLipS = new THREE.Mesh(new THREE.BoxGeometry(pw - 0.28, 0.036, 0.07), wetStoneMat);
+  wetLipS.position.set(px, poolTopY + 0.002, pz + pd / 2 - 0.165);
+  poolGroup.add(wetLipS);
+  const wetWeirCrest = new THREE.Mesh(new THREE.BoxGeometry(pw - 0.16, 0.026, 0.24), wetStoneMat);
+  wetWeirCrest.position.set(px, poolTopY - 0.048, pz - pd / 2);
+  poolGroup.add(wetWeirCrest);
 
   const poolUniforms = { uTime: { value: 0 } };
   const causticMat = new THREE.ShaderMaterial({
@@ -2389,6 +2597,39 @@ export function buildEnvironment(
   innerS.rotation.y = Math.PI;
   innerS.position.set(px, poolTopY - poolDepth / 2, pz + pd / 2 - 0.16);
   poolGroup.add(innerS);
+
+  // Submerged Turquoise Mosaic Entry Steps (east-south corner inside pool) & Ocean-Facing Baja Swim-Out Bench
+  const subStepMat = mats.poolTile;
+  const subNoseMat = new THREE.MeshStandardMaterial({ color: 0x1b7c8e, roughness: 0.25, metalness: 0.08 });
+  const stepWidth = 1.45;
+  const stepDepth = 0.34;
+  for (let s = 0; s < 4; s++) {
+    const stepTopY = poolTopY - 0.32 - s * 0.26;
+    const stepH = stepTopY - (poolTopY - poolDepth);
+    const sx = px + pw / 2 - 0.18 - stepDepth * (s + 0.5);
+    const sz = pz + pd / 2 - 0.18 - stepWidth / 2;
+    const stepMesh = new THREE.Mesh(new THREE.BoxGeometry(stepDepth, stepH, stepWidth), subStepMat);
+    stepMesh.position.set(sx, poolTopY - poolDepth + stepH / 2, sz);
+    stepMesh.receiveShadow = true;
+    poolGroup.add(stepMesh);
+    // Crisp darker turquoise bullnose strip along each submerged step edge for underwater readability
+    const nose = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.028, stepWidth), subNoseMat);
+    nose.position.set(sx - stepDepth / 2 + 0.02, stepTopY + 0.005, sz);
+    poolGroup.add(nose);
+  }
+
+  // Ocean-facing submerged baja / swim-out bench along the infinity weir wall (visible beneath shimmering water!)
+  const benchW = pw - 2.4;
+  const benchD = 0.58;
+  const benchTopY = poolTopY - 0.52;
+  const benchH = benchTopY - (poolTopY - poolDepth);
+  const bajaBench = new THREE.Mesh(new THREE.BoxGeometry(benchW, benchH, benchD), subStepMat);
+  bajaBench.position.set(px - 0.55, poolTopY - poolDepth + benchH / 2, pz - pd / 2 + 0.16 + benchD / 2);
+  bajaBench.receiveShadow = true;
+  poolGroup.add(bajaBench);
+  const bajaNose = new THREE.Mesh(new THREE.BoxGeometry(benchW, 0.028, 0.05), subNoseMat);
+  bajaNose.position.set(px - 0.55, benchTopY + 0.006, pz - pd / 2 + 0.16 + benchD - 0.02);
+  poolGroup.add(bajaNose);
 
   const poolSurfaceMat = new THREE.ShaderMaterial({
     uniforms: {
@@ -2600,6 +2841,7 @@ export function buildEnvironment(
 
   createTropicalShrubBelt(scene);
   createHawaiianAccentBotanicals(scene);
+  createCoastalDuneAccents(scene);
   createSurfboardRack(scene, mats.teakDeck);
 
   // Dark Volcanic Basalt Lava Rock Outcrops (layered craggy clusters)
