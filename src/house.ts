@@ -1840,9 +1840,10 @@ export function buildHouse(scene: THREE.Scene, mats: MaterialLibrary): HouseSyst
   // =========================================================================
   // Honed coral-stone undercroft / breakaway screen wall under Main Bays
   addBox(root, 20.0, F - 0.22, 13.4, 9.0, (F - 0.22) / 2, 0.2, mats.coralStone);
-  for (const px of [-0.1, 6.096, 12.192, 18.29]) {
-    addBox(root, 0.52, F, 0.52, px, F / 2, -10.35, mats.concrete);
-  }
+  // Permit A002/A003 ground piers on line A.1: Grid 6 under Lower Terrace, Grid 7 & 8 under East Lanai deck (no orphan Grid 5 stump)
+  addBox(root, 0.52, 1.84, 0.52, 6.096, 0.92, -10.35, mats.concrete);
+  addBox(root, 0.52, F - 0.22, 0.52, 12.192, (F - 0.22) / 2, -10.35, mats.concrete);
+  addBox(root, 0.52, F - 0.22, 0.52, 18.29, (F - 0.22) / 2, -10.35, mats.concrete);
 
   // Garage (x: -22.411..-5.352, z: -0.177..6.092)
   const garW = 17.06;
@@ -2168,80 +2169,152 @@ export function buildHouse(scene: THREE.Scene, mats: MaterialLibrary): HouseSyst
   // Ground Y-staircase lower atrium footprint & planter base
   addAO(1.8, F, 2.2, 4.4, 3.8, 0.36);
 
-  // Garden Entry Stair (x = -1.97, z = 13.94 -> 9.10, 2.04 m wide, 15 rises)
-  for (let i = 0; i < 15; i++) {
-    const y = ((i + 1) / 15) * F;
-    const z = 13.94 - (i / 14) * 4.84;
-    addBox(root, 2.04, 0.16, 0.36, -1.97, y - 0.08, z, mats.coralStone);
-    // Warm recessed architectural LED step-lights along inner cheek walls every 3rd rise
-    if (i % 3 === 1) {
-      for (const sx of [-2.96, -0.98]) {
-        addBox(root, 0.025, 0.048, 0.13, sx, y + 0.04, z - 0.02, mats.bronzeMetal, false, false);
-        addBox(root, 0.032, 0.026, 0.10, sx + (sx < -2 ? 0.008 : -0.008), y + 0.038, z - 0.02, mats.coveGlow, false, false);
+  // Round 27: Permit A003 / 6/A017 Confirmed Entry Approach — 10 Risers (9 open-riser honey-teak treads, 6'-0" wide)
+  // descending from +22.5' (F = 2.4384 m) upper entry court down to +17.5' (BRIDGE_Y = 0.9144 m) horizontal wood bridge
+  // spanning over the wet volcanic-basalt cascade stream, then 4 honed Cut Basalt Walk Stones to the +15.0' arrival court!
+  {
+    const BRIDGE_Y = 0.9144; // +17.5' exact (3.0 ft above Ground 0.0)
+    const stX = -1.97;
+    const stW = 1.84; // 6'-0" clear over stringers
+    const zTop = 9.06;
+    const zBot = 11.80;
+    const nRisers = 10;
+    const treadRun = (zBot - zTop) / (nRisers - 1);
+    const riseH = (F - BRIDGE_Y) / nRisers;
+
+    // 9 open-riser solid honey-teak/ipe plank treads
+    for (let i = 0; i < nRisers - 1; i++) {
+      const ty = F - (i + 1) * riseH;
+      const tz = zTop + (i + 0.5) * treadRun;
+      addBox(root, stW, 0.062, treadRun + 0.035, stX, ty - 0.031, tz, mats.teakDeck);
+      // Recessed warm 2700K under-tread LED wash every 3rd tread
+      if (i % 3 === 1) {
+        addBox(root, stW - 0.24, 0.014, 0.018, stX, ty - 0.066, tz + treadRun * 0.44, mats.coveGlow, false, false);
       }
     }
-  }
-  // Stepped Hawaiian moss-rock entry stair cheek walls with overhanging honed coral-stone coping caps (entry4.jpg!)
-  const cheekTiers: [number, number, number][] = [
-    [13.45, 1.25, 0.72],
-    [12.20, 1.28, 1.18],
-    [10.95, 1.28, 1.66],
-    [9.68, 1.32, 2.16],
-  ];
-  for (const cx of [-3.16, -0.78]) {
-    for (const [tz, td, th] of cheekTiers) {
-      addBox(root, 0.36, th, td, cx, th / 2, tz, mats.mossRock);
-      addBox(root, 0.44, 0.065, td + 0.06, cx, th + 0.032, tz, mats.coralStone);
-      // Recessed warm 2700K under-coping LED accent along outer cheek-wall face
-      const outerSign = cx < -2 ? -1 : 1;
-      addBox(root, 0.018, 0.015, td - 0.06, cx + outerSign * 0.188, th - 0.008, tz, mats.coveGlow, false, false);
+
+    // Twin sloped dark Douglas-Fir / bronze structural stringers
+    const strLen = Math.hypot(zBot - zTop, F - BRIDGE_Y) + 0.14;
+    const strSlope = Math.atan2(F - BRIDGE_Y, zBot - zTop);
+    for (const sx of [stX - stW / 2 - 0.065, stX + stW / 2 + 0.065]) {
+      const stringer = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.26, strLen), mats.glulam);
+      stringer.position.set(sx, (F + BRIDGE_Y) / 2 - 0.14, (zTop + zBot) / 2);
+      stringer.rotation.x = strSlope;
+      stringer.castShadow = true;
+      stringer.receiveShadow = true;
+      root.add(stringer);
     }
 
-    // Sleek dark-bronze architectural Garden Stair handrail anchored onto the stepped cheek wall coping caps
-    const innerSign = cx < -2 ? 1 : -1; // points toward stair center x = -1.97
-    const postX = cx + innerSign * 0.11;
-    const railX = cx + innerSign * 0.16;
-    const zBot = 13.78;
-    const zTop = 9.24;
-    const yBot = 1.06;
-    const yTop = F + 0.88;
-    const railYAtZ = (z: number) => yBot + ((zBot - z) / (zBot - zTop)) * (yTop - yBot);
-
-    const railCurve = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(postX, 0.76, zBot + 0.04),
-      new THREE.Vector3(railX, yBot, zBot),
-      new THREE.Vector3(railX, railYAtZ(12.20), 12.20),
-      new THREE.Vector3(railX, railYAtZ(10.95), 10.95),
-      new THREE.Vector3(railX, yTop, zTop),
-      new THREE.Vector3(postX, 2.22, zTop - 0.04),
-    ]);
-    const gardenRail = new THREE.Mesh(new THREE.TubeGeometry(railCurve, 36, 0.021, 10, false), mats.bronzeMetal);
-    gardenRail.castShadow = true;
-    root.add(gardenRail);
-
-    // 4 minimalist dark-bronze stanchion posts & standoff saddles anchored flush to each stepped coral coping cap
-    const postAnchors: [number, number][] = [
-      [13.45, 0.752],
-      [12.20, 1.212],
-      [10.95, 1.692],
-      [9.68, 2.192],
+    // Stepped Hawaiian moss-rock cheek walls flanking the 10-riser upper stair (z = 9.06..11.80)
+    const cheekTiers: [number, number, number][] = [
+      [11.20, 1.18, 1.16],
+      [9.92, 1.38, 1.88],
     ];
-    for (const [pz, capTopY] of postAnchors) {
-      const ry = railYAtZ(pz);
-      const postH = ry - capTopY - 0.025;
-      // Flush circular mounting flange on honed coral coping
-      const flange = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.035, 0.012, 12), mats.bronzeMetal);
-      flange.position.set(postX, capTopY + 0.006, pz);
-      root.add(flange);
-      // Slim vertical dark-bronze stanchion
-      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, postH, 8), mats.bronzeMetal);
-      post.position.set(postX, capTopY + postH * 0.5, pz);
-      post.castShadow = true;
-      root.add(post);
-      // Short inward standoff arm into underside of handrail
-      const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.009, 0.055, 8).rotateZ(Math.PI / 2), mats.bronzeMetal);
-      arm.position.set((postX + railX) * 0.5, ry - 0.030, pz);
-      root.add(arm);
+    for (const cx of [-3.16, -0.78]) {
+      for (const [tz, td, th] of cheekTiers) {
+        addBox(root, 0.34, th, td, cx, th / 2, tz, mats.mossRock);
+        addBox(root, 0.42, 0.062, td + 0.05, cx, th + 0.031, tz, mats.coralStone);
+        const outerSign = cx < -2 ? -1 : 1;
+        addBox(root, 0.016, 0.014, td - 0.08, cx + outerSign * 0.178, th - 0.008, tz, mats.coveGlow, false, false);
+      }
+    }
+
+    // Sleek dark-bronze raking stair handrails + taut stainless cables + warm teak top cap rails
+    for (const sx of [stX - stW / 2 - 0.055, stX + stW / 2 + 0.055]) {
+      for (let k = 0; k < 4; k++) {
+        const u = k / 3;
+        const pz = zTop + u * (zBot - zTop);
+        const py = F - u * (F - BRIDGE_Y);
+        addBox(root, 0.044, 0.96, 0.044, sx, py + 0.46, pz, mats.bronzeMetal);
+      }
+      const capLen = Math.hypot(zBot - zTop, F - BRIDGE_Y) + 0.06;
+      const capRail = new THREE.Mesh(new THREE.BoxGeometry(0.082, 0.046, capLen), mats.teakDeck);
+      capRail.position.set(sx, (F + BRIDGE_Y) / 2 + 0.95, (zTop + zBot) / 2);
+      capRail.rotation.x = strSlope;
+      capRail.castShadow = true;
+      root.add(capRail);
+      for (let c = 1; c <= 5; c++) {
+        const cable = new THREE.Mesh(new THREE.BoxGeometry(0.008, 0.008, capLen - 0.04), mats.stainlessSteel);
+        cable.position.set(sx, (F + BRIDGE_Y) / 2 + c * 0.155, (zTop + zBot) / 2);
+        cable.rotation.x = strSlope;
+        root.add(cable);
+      }
+    }
+
+    // ---- +17.5' (y = 0.9144 m) Horizontal Western Red Cedar / Honey-Teak Wood Bridge ("BRIDGE" on A003) ----
+    const bx0 = -3.00;
+    const bx1 = -0.94;
+    const bw = bx1 - bx0;
+    const bcx = (bx0 + bx1) / 2;
+    const bz0 = 11.78;
+    const bz1 = 15.85;
+    const bd = bz1 - bz0;
+    const bcz = (bz0 + bz1) / 2;
+
+    // Main bridge teak deck slab & transverse 2x6 plank relief + bronze drip reveal
+    addBox(root, bw, 0.056, bd, bcx, BRIDGE_Y - 0.028, bcz, mats.teakDeck);
+    addBox(root, bw + 0.04, 0.022, 0.028, bcx, BRIDGE_Y - 0.052, bz1 + 0.005, mats.bronzeMetal, false, false);
+    // 3 longitudinal dark Douglas-Fir structural bridge stringer beams & recessed concrete piers
+    for (const beamX of [bx0 + 0.12, bcx, bx1 - 0.12]) {
+      addBox(root, 0.14, 0.22, bd - 0.06, beamX, BRIDGE_Y - 0.166, bcz, mats.glulam);
+    }
+    for (const pierZ of [bz0 + 0.26, bcz, bz1 - 0.26]) {
+      addBox(root, bw - 0.08, 0.08, 0.14, bcx, BRIDGE_Y - 0.30, pierZ, mats.glulam);
+      for (const pierX of [bx0 + 0.24, bx1 - 0.24]) {
+        addBox(root, 0.24, BRIDGE_Y - 0.32, 0.24, pierX, (BRIDGE_Y - 0.32) / 2, pierZ, mats.concrete);
+      }
+    }
+    // Warm 2700K linear under-bridge LED wash reflecting off the wet-basalt stream channel below
+    addBox(root, bw - 0.36, 0.016, 0.022, bcx, BRIDGE_Y - 0.26, bcz - 0.5, mats.coveGlow, false, false);
+    addBox(root, bw - 0.36, 0.016, 0.022, bcx, BRIDGE_Y - 0.26, bcz + 0.5, mats.coveGlow, false, false);
+    // Sleek dark-bronze + taut stainless-cable bridge guardrails with warm 2x10 teak cap rails
+    buildCableRailing(root, bx0 + 0.04, bz0 + 0.04, bx0 + 0.04, bz1 - 0.04, BRIDGE_Y, mats, 0.94, true);
+    buildCableRailing(root, bx1 - 0.04, bz0 + 0.04, bx1 - 0.04, bz1 - 0.04, BRIDGE_Y, mats, 0.94, true);
+
+    // ---- Wet Volcanic-Basalt Reflection Stream Channel flowing from the 3-tier cascade right under the Wood Bridge! ----
+    const streamX0 = -4.25;
+    const streamX1 = 0.55;
+    const streamW = streamX1 - streamX0;
+    const streamCX = (streamX0 + streamX1) / 2;
+    const streamZ = 13.35;
+    const streamD = 2.45;
+    addBox(root, streamW, 0.06, streamD, streamCX, 0.03, streamZ, wetBasaltMat);
+    addBox(root, streamW + 0.16, 0.12, 0.14, streamCX, 0.09, streamZ - streamD / 2, wetBasaltMat);
+    addBox(root, streamW + 0.16, 0.12, 0.14, streamCX, 0.09, streamZ + streamD / 2, wetBasaltMat);
+    addBox(root, 0.14, 0.12, streamD, streamX1 + 0.06, 0.09, streamZ, wetBasaltMat);
+    addBox(root, streamW - 0.14, 0.02, streamD - 0.22, streamCX, 0.072, streamZ, pebbleBedMat, false, true);
+    const streamWater = new THREE.Mesh(
+      new THREE.PlaneGeometry(streamW - 0.14, streamD - 0.22).rotateX(-Math.PI / 2),
+      deepCascadeWaterMat
+    );
+    streamWater.position.set(streamCX, 0.135, streamZ);
+    root.add(streamWater);
+
+    // ---- 4 Wide Honed Dark "CUT BASALT WALK STONE" Pads stepping down from the +17.5' Bridge to the +15.0' Arrival Court (A003) ----
+    const cutBasaltMat = new THREE.MeshStandardMaterial({
+      color: 0x3b4046,
+      roughness: 0.68,
+      metalness: 0.06,
+      normalMap: mats.coralStone.normalMap,
+      normalScale: new THREE.Vector2(0.45, 0.45),
+    });
+    const basaltStones: [number, number, number, number, number][] = [
+      // [x0, z0, x1, z1, topY] — subtle A003 westward organic stagger toward the motor court
+      [-3.04, 15.88, -0.96, 16.54, BRIDGE_Y - 0.183],
+      [-3.40, 16.58, -1.24, 17.44, BRIDGE_Y - 0.366],
+      [-3.82, 17.48, -1.62, 18.24, BRIDGE_Y - 0.549],
+      [-4.18, 18.28, -1.52, 18.96, BRIDGE_Y - 0.732],
+    ];
+    for (const [ax, az, bx, bz, topY] of basaltStones) {
+      const sw = bx - ax;
+      const sd = bz - az;
+      const scx = (ax + bx) / 2;
+      const scz = (az + bz) / 2;
+      // Recessed dark concrete plinth base + crisp overhanging honed cut-basalt top slab
+      addBox(root, sw - 0.08, Math.max(0.06, topY - 0.07), sd - 0.08, scx, Math.max(0.06, topY - 0.07) / 2, scz, mats.concrete);
+      addBox(root, sw, 0.075, sd, scx, topY - 0.0375, scz, cutBasaltMat);
+      // Warm recessed under-lip LED step accent on leading (south) edge
+      addBox(root, sw - 0.24, 0.014, 0.018, scx, topY - 0.082, bz - 0.025, mats.coveGlow, false, false);
     }
   }
   // Arrival landing deck at top of Garden Stair + warm horizontal cedar fascia band (entry4.jpg!)
@@ -2410,24 +2483,59 @@ export function buildHouse(scene: THREE.Scene, mats: MaterialLibrary): HouseSyst
     return m;
   };
 
-  // Oceanfront Diagonal-Mitered Honey-Teak Lanai Deck (unified 14 cm world-scaled planking, zero UV clash!)
-  // Covered main lanai (x = -2.1..19.9, z = -11.3..-6.1): continuous 45° diagonal honey-teak planking
-  addWorldScaledDeckSlab(22.0, 0.22, 5.2, 8.9, F - 0.11, -8.7, 1.68, Math.PI / 4);
-  // Seaward pool-flank & sun-deck extension (x = 3.8..18.6, z = -15.3..-11.3): exact same 14 cm plank scale running parallel to ocean
-  addWorldScaledDeckSlab(14.8, 0.22, 4.0, 11.2, F - 0.11, -13.3, 1.68, 0);
-  addBox(root, 22.1, 0.28, 0.1, 8.9, F - 0.14, -11.32, mats.cedarTG);
+  // Round 27: Permit A003 Oceanfront Diagonal-Mitered Honey-Teak Lanai Deck + Two 12" Steps (DN) + Honed Coral-Stone Lower Terrace (+20.67')
+  const TERRACE_Y = 1.881; // +20.67' exact (6.17 * FT)
+  // West/Living covered main lanai (x = -2.10..8.40, z = -9.60..-6.10): 45° diagonal honey-teak planking stepping down to Lower Terrace
+  addWorldScaledDeckSlab(10.50, 0.22, 3.50, 3.15, F - 0.11, -7.85, 1.68, Math.PI / 4);
+  // East covered main lanai (x = 8.40..19.90, z = -11.30..-6.10): continuous 45° diagonal honey-teak planking
+  addWorldScaledDeckSlab(11.50, 0.22, 5.20, 14.15, F - 0.11, -8.70, 1.68, Math.PI / 4);
+  // East seaward sun-deck extension (x = 11.40..18.60, z = -15.30..-11.30): parallel teak beside the flush A003 +21.8' spa (x = 8.40..11.40)
+  addWorldScaledDeckSlab(7.20, 0.22, 4.00, 15.00, F - 0.11, -13.30, 1.68, 0);
+  addBox(root, 11.55, 0.28, 0.10, 14.15, F - 0.14, -11.32, mats.cedarTG);
+
+  // Two 12" (0.305 m) honey-teak steps ("DN" on A003) stepping down from Main Lanai (F = 2.4384) to Lower Pool Terrace (TERRACE_Y = 1.881)
+  {
+    const stepRise = (F - TERRACE_Y) / 3; // 0.1858 m per rise
+    const stepRun = 0.305;                // 12" exact tread
+    // North (seaward) run along Living/Dining lanai (x = -2.10..8.40, z = -9.60..-10.21)
+    addBox(root, 10.50, 0.068, stepRun + 0.02, 3.15, F - stepRise - 0.034, -9.60 - stepRun * 0.5, mats.teakDeck);
+    addBox(root, 10.50, 0.068, stepRun + 0.02, 3.15, F - 2 * stepRise - 0.034, -9.60 - stepRun * 1.5, mats.teakDeck);
+    // Warm recessed cedar riser fascia & subtle 2700K step-edge LED glow behind open teak treads
+    addBox(root, 10.50, F - TERRACE_Y - 0.04, 0.08, 3.15, (F + TERRACE_Y) / 2 - 0.02, -9.62, mats.cedarTG);
+    addBox(root, 10.42, 0.014, 0.018, 3.15, F - stepRise - 0.072, -9.60 - stepRun + 0.02, mats.coveGlow, false, false);
+    // East return steps from Lower Terrace up to East Covered Lanai / Spa Deck (x = 7.79..8.40, z = -11.42..-9.60)
+    addBox(root, stepRun + 0.02, 0.068, 1.82, 8.40 - stepRun * 0.5, F - stepRise - 0.034, -10.51, mats.teakDeck);
+    addBox(root, stepRun + 0.02, 0.068, 1.82, 8.40 - stepRun * 1.5, F - 2 * stepRise - 0.034, -10.51, mats.teakDeck);
+    addBox(root, 0.08, F - TERRACE_Y - 0.04, 1.82, 8.38, (F + TERRACE_Y) / 2 - 0.02, -10.51, mats.cedarTG);
+  }
+
+  // Honed Coral-Stone Tiled Lower Pool Terrace (+20.67', y = TERRACE_Y = 1.881) between the two 12" steps & the 75' multi-arm pool
+  {
+    const terFoundH = TERRACE_Y + 0.35;
+    // Main oceanfront Lower Terrace band (x = -5.20..8.40, z = -11.42..-9.60)
+    addBox(root, 13.60, terFoundH - 0.06, 1.84, 1.60, (terFoundH - 0.06) / 2 - 0.35, -10.51, mats.concrete);
+    addBox(root, 13.60, 0.062, 1.84, 1.60, TERRACE_Y - 0.031, -10.51, mats.coralStone);
+    // West Lower Terrace return wrapping around to Guest Wing steps & South Pool Arm entry (x = -5.20..-2.10, z = -9.60..-6.10)
+    addBox(root, 3.10, terFoundH - 0.06, 3.52, -3.65, (terFoundH - 0.06) / 2 - 0.35, -7.85, mats.concrete);
+    addBox(root, 3.10, 0.062, 3.52, -3.65, TERRACE_Y - 0.031, -7.85, mats.coralStone);
+    // Crisp architectural shadow-grout paver joint lines across the honed coral Lower Terrace
+    for (let gx = -4.2; gx <= 7.8; gx += 1.2) {
+      addBox(root, 0.014, 0.004, 1.82, gx, TERRACE_Y + 0.001, -10.51, mats.darkSteel, false, true);
+    }
+    addBox(root, 13.55, 0.004, 0.014, 1.60, TERRACE_Y + 0.001, -10.82, mats.darkSteel, false, true);
+  }
 
   // Crisp flush recessed dark-bronze architectural expansion-strip trim along structural bay transitions
-  for (const bx of [0.0, 6.096, 12.192]) {
-    addBox(root, 0.024, 0.005, 5.18, bx, F + 0.0015, -8.7, mats.darkSteel, false, true);
-  }
-  // Longitudinal bronze transition strip between diagonal covered lanai (z = -11.3) and seaward sun deck
-  addBox(root, 14.8, 0.005, 0.026, 11.2, F + 0.0015, -11.3, mats.darkSteel, false, true);
-  // West edge miter reveal trim where Main Lanai meets Guest Wing steps (x = -2.02)
-  addBox(root, 0.024, 0.005, 5.18, -2.02, F + 0.0015, -8.7, mats.darkSteel, false, true);
+  addBox(root, 0.024, 0.005, 3.48, 0.0, F + 0.0015, -7.85, mats.darkSteel, false, true);
+  addBox(root, 0.024, 0.005, 3.48, 6.096, F + 0.0015, -7.85, mats.darkSteel, false, true);
+  addBox(root, 0.024, 0.005, 5.18, 12.192, F + 0.0015, -8.70, mats.darkSteel, false, true);
+  // Longitudinal bronze transition strip between east diagonal covered lanai (z = -11.3) and seaward sun deck
+  addBox(root, 7.20, 0.005, 0.026, 15.00, F + 0.0015, -11.30, mats.darkSteel, false, true);
+  // West edge miter reveal trim where Main Lanai meets Lower Terrace west return (x = -2.08)
+  addBox(root, 0.024, 0.005, 3.48, -2.08, F + 0.0015, -7.85, mats.darkSteel, false, true);
 
-  // Authentic horizontal stainless cable railings along ocean deck perimeter (A003/A009)
-  buildCableRailing(root, 4.2, -15.25, 16.8, -15.25, F, mats);
+  // Authentic horizontal stainless cable railings along east ocean sun deck perimeter (clear of open infinity pool & flush spa!)
+  buildCableRailing(root, 11.45, -15.25, 16.8, -15.25, F, mats);
   buildCableRailing(root, 18.6, -15.25, 18.6, -6.1, F, mats);
 
   // Structural Honed Coral-Stone Columns (exact 6.096 m bay grid + A013 Pocket Columns on z = -6.096!)
@@ -2437,12 +2545,14 @@ export function buildHouse(scene: THREE.Scene, mats: MaterialLibrary): HouseSyst
     buildCoralColumn(root, x, F, mainCeilY, 0.0, 0.54, mats);
     buildCoralColumn(root, x, F, mainCeilY, 6.096, 0.54, mats);
   }
-  // Oceanfront board-formed concrete lanai columns w/ honed coral-stone base plinths, bronze reveals & capitals (A013/Shot 01)
-  for (const cx of [0.0, 6.096, 12.192, 18.29]) {
-    addBox(root, 0.52, 3.05, 0.52, cx, F + 1.525, -10.35, mats.concrete);
-    // Honed coral-stone base plinth & dark-bronze shadow reveal at teak deck
-    addBox(root, 0.60, 0.072, 0.60, cx, F + 0.036, -10.35, mats.coralStone);
-    addBox(root, 0.545, 0.016, 0.545, cx, F + 0.080, -10.35, mats.bronzeMetal, false, false);
+  // Round 27: Permit A003 / A007 / 1.4.jpg / IMG_1354.jpeg Confirmed — EXACTLY 2 Oceanfront Line A.1 Columns at Grids 6 (x=6.096) & 8 (x=18.29)!
+  // Grid 6 column extends cleanly down to the honed coral Lower Terrace (TERRACE_Y = 1.881); Grid 8 rests on the East Lanai teak deck (F = 2.4384)
+  for (const [cx, baseY] of [[6.096, TERRACE_Y], [18.29, F]] as [number, number][]) {
+    const colH = mainCeilY - baseY;
+    addBox(root, 0.52, colH, 0.52, cx, baseY + colH / 2, -10.35, mats.concrete);
+    // Honed coral-stone base plinth & dark-bronze shadow reveal
+    addBox(root, 0.60, 0.072, 0.60, cx, baseY + 0.036, -10.35, mats.coralStone);
+    addBox(root, 0.545, 0.016, 0.545, cx, baseY + 0.080, -10.35, mats.bronzeMetal, false, false);
     // Honed capital reveal collar beneath knife-plate bearing seat
     addBox(root, 0.545, 0.016, 0.545, cx, mainCeilY - 0.086, -10.35, mats.bronzeMetal, false, false);
     addBox(root, 0.59, 0.070, 0.59, cx, mainCeilY - 0.042, -10.35, mats.coralStone);
@@ -2454,7 +2564,10 @@ export function buildHouse(scene: THREE.Scene, mats: MaterialLibrary): HouseSyst
     const bH = x === 18.29 ? 0.30 : 0.46;
     const bY = x === 18.29 ? mainCeilY - 0.02 : mainCeilY + 0.22;
     addBox(root, 0.28, bH, 18.6, x, bY, -2.5, mats.glulam);
-    buildKnifePlateJoint(root, x, mainCeilY + 0.04, -10.35, mats);
+    // Knife-plate column-head seats on line A.1 strictly at the 2 confirmed columns (Grids 6 & 8)
+    if (x === 6.096 || x === 18.29) {
+      buildKnifePlateJoint(root, x, mainCeilY + 0.04, -10.35, mats);
+    }
     buildKnifePlateJoint(root, x, mainCeilY + 0.04, -6.096, mats);
     buildKnifePlateJoint(root, x, mainCeilY + 0.04, 0.0, mats);
     buildKnifePlateJoint(root, x, mainCeilY + 0.04, 6.096, mats);
@@ -2554,19 +2667,22 @@ export function buildHouse(scene: THREE.Scene, mats: MaterialLibrary): HouseSyst
   // Koa frame + 6 horizontal cedar/bronze muntin bars + chunky cantilevered
   // koa transom beam + matching horizontal-mullion clerestory above!
   // =========================================================================
+  // Round 27: Permit A003 / A020 Confirmed ~86" x 98" (2.18 m x 2.49 m) Entry Pivot Opening (D20 54" + D21 30")
+  // retaining glazed 6-bar horizontal wood pivot aesthetic (stair_entry_door_glass.jpg)
   const entryX = 0.85;
+  const doorW = 2.18;
+  const doorH = 2.49;
   // Side jambs & chunky cantilevered koa transom beam
-  addBox(root, 0.11, 2.85, 0.2, entryX - 0.82, F + 1.425, 6.096, mats.curlyKoa);
-  addBox(root, 0.11, 2.85, 0.2, entryX + 0.82, F + 1.425, 6.096, mats.curlyKoa);
-  addBox(root, 2.15, 0.18, 0.34, entryX, F + 2.92, 6.096, mats.curlyKoa); // chunky cantilevered transom beam
+  addBox(root, 0.11, doorH + 0.08, 0.22, entryX - doorW / 2 - 0.06, F + (doorH + 0.08) / 2, 6.096, mats.curlyKoa);
+  addBox(root, 0.11, doorH + 0.08, 0.22, entryX + doorW / 2 + 0.06, F + (doorH + 0.08) / 2, 6.096, mats.curlyKoa);
+  addBox(root, doorW + 0.56, 0.18, 0.34, entryX, F + doorH + 0.15, 6.096, mats.curlyKoa); // chunky cantilevered transom beam
   // Pivot door leaf stiles, rails, clear glass, and 6 horizontal muntin bars
-  const doorW = 1.52;
-  const doorH = 2.78;
   addBox(root, 0.11, doorH, 0.075, entryX - doorW / 2 + 0.055, F + doorH / 2, 6.096, mats.curlyKoa);
   addBox(root, 0.11, doorH, 0.075, entryX + doorW / 2 - 0.055, F + doorH / 2, 6.096, mats.curlyKoa);
   addBox(root, doorW, 0.14, 0.075, entryX, F + 0.07, 6.096, mats.curlyKoa);
   addBox(root, doorW, 0.12, 0.075, entryX, F + doorH - 0.06, 6.096, mats.curlyKoa);
-  addBox(root, 0.045, doorH - 0.24, 0.06, entryX, F + doorH / 2, 6.096, mats.curlyKoa); // center vertical stile
+  // Subtle pivot stile offset 30" (0.76 m) from west jamb matching A020 D20/D21 split
+  addBox(root, 0.042, doorH - 0.24, 0.06, entryX - doorW / 2 + 0.76, F + doorH / 2, 6.096, mats.curlyKoa);
   const entryGlass = new THREE.Mesh(new THREE.BoxGeometry(doorW - 0.22, doorH - 0.26, 0.02), mats.architecturalGlass);
   entryGlass.position.set(entryX, F + doorH / 2, 6.096);
   root.add(entryGlass);
@@ -2575,9 +2691,9 @@ export function buildHouse(scene: THREE.Scene, mats: MaterialLibrary): HouseSyst
     addBox(root, doorW - 0.2, 0.032, 0.055, entryX, my, 6.096, mats.curlyKoa, false, false);
   }
   // Sculpted bronze/brass pull handle on latch side
-  addBox(root, 0.035, 0.42, 0.14, entryX - doorW / 2 + 0.15, F + 1.05, 6.096, mats.bronzeMetal, false, false);
-  // Matching upper horizontal-mullion clerestory transom above entry door!
-  buildWindowUnit(root, entryX, F + 3.05, 6.096, 1.56, 1.85, 'x', 2, mats, true, mats.curlyKoa);
+  addBox(root, 0.035, 0.44, 0.14, entryX + doorW / 2 - 0.18, F + 1.05, 6.096, mats.bronzeMetal, false, false);
+  // Matching upper horizontal-mullion clerestory transom above widened 86" entry door!
+  buildWindowUnit(root, entryX, F + doorH + 0.28, 6.096, doorW + 0.04, 2.08, 'x', 2, mats, true, mats.curlyKoa);
 
   // Three stacked W7/W26 window bays at z = 6.096 (x = 3.2..6.0) with warm koa/cedar mullions
   for (let tier = 0; tier < 3; tier++) {
@@ -3086,7 +3202,7 @@ export function buildHouse(scene: THREE.Scene, mats: MaterialLibrary): HouseSyst
   buildHippedRoof(root, 3.05, skyCollarY + 0.88, 3.05, 9.2, 9.2, 1.32, mats.copperRoof, mats.cedarTG, mats.bronzeMetal, mats, 0);
 
   // Round 20: Sculpted patinated-copper lotus-cup rain chains dropping cleanly from oceanfront half-round eave gutters into dark-basalt river-pebble splash basins
-  buildCopperRainChain(root, 4.35, mainCeilY + 0.45, F, -12.15, mats);
+  buildCopperRainChain(root, 8.85, mainCeilY + 0.45, F, -11.08, mats);
   buildCopperRainChain(root, 19.25, mainCeilY + 0.45, F, -12.25, mats);
   buildCopperRainChain(root, -21.9, G + 2.95, G, -5.88, mats);
 

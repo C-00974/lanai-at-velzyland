@@ -73,10 +73,34 @@ function sampleWalkFloorY(x: number, z: number, currentFloorY: number): number {
     return LEVELS.UPPER;
   }
 
-  // 3. Garden Entry Stair (x = -3.05..-0.90, z = 9.05..14.05: GROUND 0.0 -> MAIN 2.4384)
-  if (x >= -3.05 && x <= -0.90 && z >= 9.05 && z <= 14.05) {
-    const t = THREE.MathUtils.clamp((13.94 - z) / (13.94 - 9.10), 0, 1);
-    return t * LEVELS.MAIN;
+  // 3. Permit A003 Entry Approach: 4 Cut Basalt Walk Stones (z=18.96..15.85) -> +17.5' Wood Bridge (z=15.85..11.80) -> 10 Risers (z=11.80..9.06)
+  if (x >= -4.25 && x <= -0.85 && z >= 9.00 && z <= 19.05) {
+    const BRIDGE_Y = 0.9144;
+    if (z >= 15.85) {
+      const t = THREE.MathUtils.clamp((18.96 - z) / (18.96 - 15.85), 0, 1);
+      return t * BRIDGE_Y;
+    }
+    if (z >= 11.80 && x >= -3.10) {
+      return BRIDGE_Y;
+    }
+    if (x >= -3.05 && z < 11.80) {
+      const t = THREE.MathUtils.clamp((11.80 - z) / (11.80 - 9.06), 0, 1);
+      return THREE.MathUtils.lerp(BRIDGE_Y, LEVELS.MAIN, t);
+    }
+  }
+
+  // 3b. Oceanfront Lower Pool Terrace (+20.67', y = 1.881) & two 12" steps (z = -10.21..-9.60)
+  if (x >= -5.25 && x <= 8.45 && z >= -11.45 && z <= -9.55 && currentFloorY >= 1.2) {
+    const TERRACE_Y = 1.881;
+    if (z <= -10.21 && x <= 7.79) return TERRACE_Y;
+    if (z > -10.21 && x <= 7.79) {
+      const t = THREE.MathUtils.clamp((z - -10.21) / (-9.60 - -10.21), 0, 1);
+      return THREE.MathUtils.lerp(TERRACE_Y, LEVELS.MAIN, t);
+    }
+    if (x > 7.79) {
+      const t = THREE.MathUtils.clamp((x - 7.79) / (8.40 - 7.79), 0, 1);
+      return THREE.MathUtils.lerp(TERRACE_Y, LEVELS.MAIN, t);
+    }
   }
 
   // 4. Beach Stair (x = 16.85..19.35, z = -20.70..-15.70: GROUND 0.0 -> MAIN 2.4384)

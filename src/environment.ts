@@ -10,6 +10,7 @@ export interface EnvironmentSystem {
 const TIME_CONFIGS: Record<
   TimePreset,
   {
+    solarHour: number;
     elevation: number;
     azimuth: number;
     sunColor: number;
@@ -35,7 +36,8 @@ const TIME_CONFIGS: Record<
   }
 > = {
   midday: {
-    elevation: 45,
+    solarHour: 15.2,
+    elevation: 50.4,
     azimuth: -134,
     sunColor: 0xfff5e0,
     sunIntensity: 2.42,
@@ -59,6 +61,7 @@ const TIME_CONFIGS: Record<
     neighborGlow: 0.12,
   },
   golden: {
+    solarHour: 18.05,
     elevation: 11.2,
     azimuth: -112,
     sunColor: 0xffb363,
@@ -83,7 +86,8 @@ const TIME_CONFIGS: Record<
     neighborGlow: 1.15,
   },
   twilight: {
-    elevation: 1.8,
+    solarHour: 18.80,
+    elevation: 1.2,
     azimuth: -102,
     sunColor: 0xff7b4b,
     sunIntensity: 1.08,
@@ -1060,7 +1064,10 @@ function createTropicalShrubBelt(scene: THREE.Scene) {
     const count = Math.abs(x) < 34 ? 4 : 3;
     for (let k = 0; k < count; k++) {
       const cx = x + (rand() - 0.5) * 1.35;
-      const cz = -16.15 + duneWave - rand() * 3.45;
+      let cz = -16.15 + duneWave - rand() * 3.45;
+      // Keep Naupaka shrubs clear of the 75'-0" A003 multi-arm infinity pool & NW raised waterfall basin
+      if (cx > -20.6 && cx < -2.2 && cz > -21.4) cz = -21.5 - rand() * 1.9;
+      else if (cx >= -2.2 && cx < 9.2 && cz > -16.2) cz = -16.5 - rand() * 2.4;
       // Lower creeping Naupaka toward the beach berm, fuller mounding shrubs along the lawn edge
       const seawardFactor = Math.max(0, Math.min(1, (-16.8 - cz) / 3.0));
       const sc = (0.80 + rand() * 0.94) * (1.0 - seawardFactor * 0.24);
@@ -2724,7 +2731,7 @@ const CAUSTIC_FRAG = [
   '  vec3 shallowTile = mix(vec3(0.03, 0.40, 0.48), vec3(0.10, 0.72, 0.78), grout);',
   '  vec3 deepTile = mix(vec3(0.01, 0.24, 0.34), vec3(0.03, 0.48, 0.58), grout);',
   '  vec3 tileCol = mix(shallowTile, deepTile, weirDepth * 0.72);',
-  '  tileCol *= (0.74 + 0.26 * edgeShade);',
+  '  tileCol *= 0.94;',
   '  vec3 causticTint = vec3(0.52, 0.94, 0.96) + uSunColor * 0.42;',
   '  vec3 col = tileCol * mix(1.0, 0.72, uPoolGlow) + causticTint * c * mix(1.34, 1.58, uPoolGlow);',
   '  float lamp1 = exp(-length((vUv - vec2(0.28, 0.52)) * vec2(3.8, 2.2)) * 2.1);',
@@ -3301,7 +3308,7 @@ export function buildEnvironment(
           const wz = 7.5 + (tz + jv) * tileH + (randT() - 0.5) * 0.26;
           // Stay cleanly inside the visible stepping-stone forecourt & clear of Garden Stair / cascade / retaining walls
           if (wx < -10.8 || wx > 5.4 || wz < 11.7 || wz > 20.9) continue;
-          if (wx > -2.35 && wx < 0.75 && wz < 13.8) continue; // Garden Stair lower landing
+          if (wx > -4.45 && wx < 0.80 && wz < 19.25) continue; // Permit A003 10-riser stair, +17.5' bridge, basalt stream & 4 cut basalt walk stones
           tuftCoords.push([wx, wz, 0.78 + randT() * 0.62, randT() * Math.PI * 2]);
           // Pair a second smaller sister tuft nearby for organic grass-ribbon clustering
           if (randT() > 0.35) {
@@ -3732,8 +3739,8 @@ export function buildEnvironment(
   addPathwayBollard(-11.42, 0.0, 12.15, true);
   addPathwayBollard(-11.62, 0.0, 15.85, true);
   addPathwayBollard(-11.82, 0.0, 19.35, false);
-  addPathwayBollard(-3.85, 0.0, 14.15, true);
-  addPathwayBollard(0.25, 0.0, 14.15, true);
+  addPathwayBollard(-4.85, 0.0, 15.45, true);
+  addPathwayBollard(1.05, 0.0, 15.45, true);
   addPathwayBollard(-5.75, 0.0, 18.10, false);
   addPathwayBollard(2.35, 0.0, 17.65, false);
 
@@ -3930,30 +3937,25 @@ export function buildEnvironment(
   ocean.position.set(0, -0.40, -284);
   scene.add(ocean);
 
-  // Raised Oceanfront Infinity Pool with Shimmering Caustics & Animated Spillover Weir
+  // Round 27: Permit A003 Confirmed 75'-0" Multi-Arm Oceanfront Infinity Pool (+20.5'),
+  // Raised NW Waterfall Basin (+22.5', 11'x11') & Flush East-Deck Spa (+21.8', 8'x9')
+  // Preserving Round 16/19/24 CAUSTIC_FRAG caustics, cobalt waterline mosaic, wet dark-basalt knife-edge weir & 316 stainless grab rail!
   const poolGroup = new THREE.Group();
-  const px = -2.2;
-  const pz = -13.15;
-  const pw = 11.4;
-  const pd = 3.85;
-  const poolTopY = LEVELS.MAIN - 0.12;
-  const poolDepth = 1.45;
-  const wallT = 0.28;
+  const poolTopY = 1.881;         // +20.67' Lower Terrace / honed coping level
+  const poolWaterY = 1.829;       // +20.50' exact A003 pool water surface (6.0 * FT)
+  const poolBottomY = 0.42;       // ~1.41 m water depth
+  const poolDepth = poolTopY - poolBottomY;
+  const wallT = 0.26;
+  const shellH = poolTopY;
 
-  const buildPoolWall = (w: number, h: number, d: number, x: number, y: number, z: number) => {
-    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mats.concrete);
+  const buildPoolWall = (w: number, h: number, d: number, x: number, y: number, z: number, mat: THREE.Material = mats.concrete) => {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
     m.position.set(x, y, z);
     m.castShadow = true;
     m.receiveShadow = true;
     poolGroup.add(m);
   };
-  const shellH = poolTopY + 0.1;
-  buildPoolWall(pw, shellH - 0.05, wallT, px, (shellH - 0.05) / 2, pz - pd / 2);
-  buildPoolWall(pw, shellH, wallT, px, shellH / 2, pz + pd / 2);
-  buildPoolWall(wallT, shellH, pd, px - pw / 2, shellH / 2, pz);
-  buildPoolWall(wallT, shellH, pd, px + pw / 2, shellH / 2, pz);
 
-  // Segmented honed coral-stone coping slabs with crisp architectural shadow-grout joints + wet-stone inner edge lip
   const copingMat = mats.coralStone;
   const groutMat = new THREE.MeshStandardMaterial({ color: 0x6f685d, roughness: 0.9 });
   const wetStoneMat = new THREE.MeshPhysicalMaterial({
@@ -3964,43 +3966,6 @@ export function buildEnvironment(
     clearcoatRoughness: 0.10,
     envMapIntensity: 1.05,
   });
-  const nSegs = 13;
-  const segLenN = (pw + 0.14) / nSegs;
-  for (let i = 0; i < nSegs; i++) {
-    const sx = px - (pw + 0.14) / 2 + (i + 0.5) * segLenN;
-    const slab = new THREE.Mesh(new THREE.BoxGeometry(segLenN - 0.012, 0.072, 0.36), copingMat);
-    slab.position.set(sx, poolTopY + 0.022, pz + pd / 2);
-    slab.castShadow = true;
-    slab.receiveShadow = true;
-    poolGroup.add(slab);
-    if (i < nSegs - 1) {
-      const joint = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.068, 0.355), groutMat);
-      joint.position.set(sx + segLenN / 2, poolTopY + 0.02, pz + pd / 2);
-      poolGroup.add(joint);
-    }
-  }
-  const sSegs = 5;
-  const segLenS = (pd - 0.22) / sSegs;
-  for (const sideX of [px - pw / 2, px + pw / 2]) {
-    for (let i = 0; i < sSegs; i++) {
-      const sz = pz - (pd - 0.22) / 2 + (i + 0.5) * segLenS;
-      const slab = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.072, segLenS - 0.012), copingMat);
-      slab.position.set(sideX, poolTopY + 0.022, sz);
-      slab.castShadow = true;
-      slab.receiveShadow = true;
-      poolGroup.add(slab);
-    }
-  }
-  // Glossy darkened wet-stone inner edge lip along South, East & West honed coral coping + infinity weir crest sheen
-  const wetLipS = new THREE.Mesh(new THREE.BoxGeometry(pw - 0.26, 0.038, 0.085), wetStoneMat);
-  wetLipS.position.set(px, poolTopY + 0.012, pz + pd / 2 - 0.155);
-  poolGroup.add(wetLipS);
-  for (const sideSign of [-1, 1]) {
-    const wetLipSide = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.038, pd - 0.26), wetStoneMat);
-    wetLipSide.position.set(px + sideSign * (pw / 2 - 0.155), poolTopY + 0.012, pz);
-    poolGroup.add(wetLipSide);
-  }
-  // Round 24: Glistening wet dark-basalt knife-edge infinity weir cap + glassy water-film overflow sheet
   const wetBasaltWeirMat = new THREE.MeshPhysicalMaterial({
     color: 0x1e242a,
     roughness: 0.14,
@@ -4009,16 +3974,6 @@ export function buildEnvironment(
     clearcoatRoughness: 0.06,
     envMapIntensity: 1.45,
   });
-  const wetWeirCrest = new THREE.Mesh(new THREE.BoxGeometry(pw - 0.14, 0.030, 0.24), wetBasaltWeirMat);
-  wetWeirCrest.position.set(px, poolTopY - 0.046, pz - pd / 2 - 0.01);
-  wetWeirCrest.receiveShadow = true;
-  poolGroup.add(wetWeirCrest);
-  // Subtle chamfered seaward basalt knife-edge nose
-  const weirKnifeEdge = new THREE.Mesh(new THREE.BoxGeometry(pw - 0.14, 0.022, 0.055), wetBasaltWeirMat);
-  weirKnifeEdge.position.set(px, poolTopY - 0.053, pz - pd / 2 - 0.135);
-  weirKnifeEdge.rotation.x = 0.28;
-  poolGroup.add(weirKnifeEdge);
-  // Thin glassy water-film overflow sheet skimming across the dark-basalt weir cap and rolling over the lip
   const weirFilmMat = new THREE.MeshPhysicalMaterial({
     color: 0xb6eef4,
     roughness: 0.04,
@@ -4030,14 +3985,6 @@ export function buildEnvironment(
     envMapIntensity: 1.65,
     depthWrite: false,
   });
-  const weirFilmTop = new THREE.Mesh(new THREE.PlaneGeometry(pw - 0.18, 0.25).rotateX(-Math.PI / 2), weirFilmMat);
-  weirFilmTop.position.set(px, poolTopY - 0.029, pz - pd / 2 - 0.01);
-  poolGroup.add(weirFilmTop);
-  const weirFilmLip = new THREE.Mesh(new THREE.PlaneGeometry(pw - 0.18, 0.068), weirFilmMat);
-  weirFilmLip.position.set(px, poolTopY - 0.054, pz - pd / 2 - 0.148);
-  weirFilmLip.rotation.y = Math.PI;
-  weirFilmLip.rotation.x = -0.34;
-  poolGroup.add(weirFilmLip);
 
   const poolUniforms = { uTime: { value: 0 }, uPoolGlow: { value: 0 } };
   const causticMat = new THREE.ShaderMaterial({
@@ -4049,115 +3996,6 @@ export function buildEnvironment(
     vertexShader: CAUSTIC_VERT,
     fragmentShader: CAUSTIC_FRAG,
   });
-  const poolFloor = new THREE.Mesh(new THREE.PlaneGeometry(pw - 0.5, pd - 0.5).rotateX(-Math.PI / 2), causticMat);
-  poolFloor.position.set(px, poolTopY - poolDepth, pz);
-  poolGroup.add(poolFloor);
-
-  const innerN = new THREE.Mesh(new THREE.PlaneGeometry(pw - 0.28, poolDepth), mats.poolTile);
-  innerN.position.set(px, poolTopY - poolDepth / 2, pz - pd / 2 + 0.148);
-  poolGroup.add(innerN);
-  const innerS = new THREE.Mesh(new THREE.PlaneGeometry(pw - 0.28, poolDepth), mats.poolTile);
-  innerS.rotation.y = Math.PI;
-  innerS.position.set(px, poolTopY - poolDepth / 2, pz + pd / 2 - 0.148);
-  poolGroup.add(innerS);
-  const innerW = new THREE.Mesh(new THREE.PlaneGeometry(pd - 0.28, poolDepth), mats.poolTile);
-  innerW.rotation.y = Math.PI / 2;
-  innerW.position.set(px - pw / 2 + 0.148, poolTopY - poolDepth / 2, pz);
-  poolGroup.add(innerW);
-  const innerE = new THREE.Mesh(new THREE.PlaneGeometry(pd - 0.28, poolDepth), mats.poolTile);
-  innerE.rotation.y = -Math.PI / 2;
-  innerE.position.set(px + pw / 2 - 0.148, poolTopY - poolDepth / 2, pz);
-  poolGroup.add(innerE);
-
-  // Crisp 6-inch (0.15 m) iridescent cobalt-turquoise glass mosaic waterline tile band around all 4 inner pool walls
-  const wlH = 0.15;
-  const wlY = poolTopY - 0.095;
-  const wlN = new THREE.Mesh(new THREE.PlaneGeometry(pw - 0.29, wlH), mats.waterlineMosaic);
-  wlN.position.set(px, wlY - 0.025, pz - pd / 2 + 0.154);
-  poolGroup.add(wlN);
-  const wlS = new THREE.Mesh(new THREE.PlaneGeometry(pw - 0.29, wlH), mats.waterlineMosaic);
-  wlS.rotation.y = Math.PI;
-  wlS.position.set(px, wlY, pz + pd / 2 - 0.154);
-  poolGroup.add(wlS);
-  const wlW = new THREE.Mesh(new THREE.PlaneGeometry(pd - 0.29, wlH), mats.waterlineMosaic);
-  wlW.rotation.y = Math.PI / 2;
-  wlW.position.set(px - pw / 2 + 0.154, wlY, pz);
-  poolGroup.add(wlW);
-  const wlE = new THREE.Mesh(new THREE.PlaneGeometry(pd - 0.29, wlH), mats.waterlineMosaic);
-  wlE.rotation.y = -Math.PI / 2;
-  wlE.position.set(px + pw / 2 - 0.154, wlY, pz);
-  poolGroup.add(wlE);
-
-  // Submerged Turquoise Mosaic Entry Steps (east-south corner inside pool) & Ocean-Facing Baja Swim-Out Bench
-  const subStepMat = mats.poolTile;
-  const subNoseMat = new THREE.MeshStandardMaterial({ color: 0x1b7c8e, roughness: 0.25, metalness: 0.08 });
-  const coralNoseMat = new THREE.MeshStandardMaterial({
-    color: 0xd4cbb8,
-    roughness: 0.62,
-    metalness: 0.02,
-  });
-  const stepWidth = 1.45;
-  const stepDepth = 0.34;
-  for (let s = 0; s < 4; s++) {
-    const stepTopY = poolTopY - 0.32 - s * 0.26;
-    const stepH = stepTopY - (poolTopY - poolDepth);
-    const sx = px + pw / 2 - 0.18 - stepDepth * (s + 0.5);
-    const sz = pz + pd / 2 - 0.18 - stepWidth / 2;
-    const stepMesh = new THREE.Mesh(new THREE.BoxGeometry(stepDepth, stepH, stepWidth), subStepMat);
-    stepMesh.position.set(sx, poolTopY - poolDepth + stepH / 2, sz);
-    stepMesh.receiveShadow = true;
-    poolGroup.add(stepMesh);
-    // Crisp darker turquoise inner trim + non-slip honed coral step-nosing accent along each submerged sun-shelf step
-    const nose = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.028, stepWidth), subNoseMat);
-    nose.position.set(sx - stepDepth / 2 + 0.02, stepTopY + 0.005, sz);
-    poolGroup.add(nose);
-    const coralNose = new THREE.Mesh(new THREE.BoxGeometry(0.068, 0.016, stepWidth - 0.04), coralNoseMat);
-    coralNose.position.set(sx - stepDepth / 2 + 0.072, stepTopY + 0.008, sz);
-    coralNose.receiveShadow = true;
-    poolGroup.add(coralNose);
-  }
-
-  // Sleek marine-grade 316 brushed-stainless architectural pool entry grab rail anchored on east honed coral coping
-  {
-    const railZ = pz + pd / 2 - 0.38;
-    const copingAnchorX = px + pw / 2 + 0.04;
-    const copingTopY = poolTopY + 0.058;
-    const stepAnchorX = px + pw / 2 - 0.18 - stepDepth * 1.5;
-    const stepAnchorY = poolTopY - 0.32 - 0.26; // rests cleanly on 2nd shallow entry step
-    const railCurve = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(copingAnchorX, copingTopY, railZ),
-      new THREE.Vector3(copingAnchorX, copingTopY + 0.56, railZ),
-      new THREE.Vector3(copingAnchorX - 0.14, copingTopY + 0.74, railZ),
-      new THREE.Vector3(stepAnchorX + 0.18, copingTopY + 0.62, railZ),
-      new THREE.Vector3(stepAnchorX, copingTopY + 0.38, railZ),
-      new THREE.Vector3(stepAnchorX, stepAnchorY, railZ),
-    ]);
-    const grabRail = new THREE.Mesh(new THREE.TubeGeometry(railCurve, 32, 0.021, 14, false), mats.stainlessSteel);
-    grabRail.castShadow = true;
-    poolGroup.add(grabRail);
-    // Flush circular brushed-stainless deck escutcheon flange on honed coral coping
-    const deckFlange = new THREE.Mesh(new THREE.CylinderGeometry(0.046, 0.052, 0.018, 18), mats.stainlessSteel);
-    deckFlange.position.set(copingAnchorX, copingTopY + 0.009, railZ);
-    poolGroup.add(deckFlange);
-    // Matching submerged step-anchor collar
-    const stepFlange = new THREE.Mesh(new THREE.CylinderGeometry(0.040, 0.044, 0.016, 16), mats.stainlessSteel);
-    stepFlange.position.set(stepAnchorX, stepAnchorY + 0.008, railZ);
-    poolGroup.add(stepFlange);
-  }
-
-  // Ocean-facing submerged baja / swim-out bench along the infinity weir wall (visible beneath shimmering water!)
-  const benchW = pw - 2.4;
-  const benchD = 0.58;
-  const benchTopY = poolTopY - 0.52;
-  const benchH = benchTopY - (poolTopY - poolDepth);
-  const bajaBench = new THREE.Mesh(new THREE.BoxGeometry(benchW, benchH, benchD), subStepMat);
-  bajaBench.position.set(px - 0.55, poolTopY - poolDepth + benchH / 2, pz - pd / 2 + 0.16 + benchD / 2);
-  bajaBench.receiveShadow = true;
-  poolGroup.add(bajaBench);
-  const bajaNose = new THREE.Mesh(new THREE.BoxGeometry(benchW, 0.028, 0.05), subNoseMat);
-  bajaNose.position.set(px - 0.55, benchTopY + 0.006, pz - pd / 2 + 0.16 + benchD - 0.02);
-  poolGroup.add(bajaNose);
-
   const poolSurfaceMat = new THREE.ShaderMaterial({
     uniforms: {
       uTime: poolUniforms.uTime,
@@ -4171,14 +4009,6 @@ export function buildEnvironment(
     vertexShader: POOL_SURF_VERT,
     fragmentShader: POOL_SURF_FRAG,
   });
-  const poolWater = new THREE.Mesh(
-    new THREE.PlaneGeometry(pw - 0.38, pd - 0.38, 36, 16).rotateX(-Math.PI / 2),
-    poolSurfaceMat
-  );
-  poolWater.position.set(px, poolTopY - 0.06, pz);
-  poolGroup.add(poolWater);
-
-  // Gleaming animated spillover weir water curtain
   const weirShaderMat = new THREE.ShaderMaterial({
     uniforms: {
       uTime: poolUniforms.uTime,
@@ -4190,26 +4020,298 @@ export function buildEnvironment(
     vertexShader: CAUSTIC_VERT,
     fragmentShader: WEIR_FRAG,
   });
-  // Shimmering turquoise glass mosaic waterfall weir cladding behind animated water curtain (1.4.jpg & 2.4.jpg!)
-  const weirMosaic = new THREE.Mesh(
-    new THREE.PlaneGeometry(pw - 0.24, shellH - 0.08),
-    mats.poolWeirMosaic
-  );
-  weirMosaic.rotation.y = Math.PI;
-  weirMosaic.position.set(px, (shellH - 0.08) / 2, pz - pd / 2 - 0.145);
-  poolGroup.add(weirMosaic);
 
-  const weirSheet = new THREE.Mesh(new THREE.PlaneGeometry(pw - 0.38, shellH - 0.14), weirShaderMat);
-  weirSheet.rotation.y = Math.PI;
-  weirSheet.position.set(px, (shellH - 0.14) / 2, pz - pd / 2 - 0.168);
-  poolGroup.add(weirSheet);
+  // Helper: add a connected water + caustic-floor rectangle for each arm of the 75'-0" pool
+  const addPoolRect = (x0: number, z0: number, x1: number, z1: number, wy = poolWaterY, by = poolBottomY) => {
+    const rw = x1 - x0;
+    const rd = z1 - z0;
+    const rcx = (x0 + x1) / 2;
+    const rcz = (z0 + z1) / 2;
+    const fl = new THREE.Mesh(new THREE.PlaneGeometry(rw, rd).rotateX(-Math.PI / 2), causticMat);
+    fl.position.set(rcx, by, rcz);
+    poolGroup.add(fl);
+    const wMesh = new THREE.Mesh(
+      new THREE.PlaneGeometry(rw, rd, Math.max(8, Math.round(rw * 3)), Math.max(6, Math.round(rd * 3))).rotateX(-Math.PI / 2),
+      poolSurfaceMat
+    );
+    wMesh.position.set(rcx, wy, rcz);
+    poolGroup.add(wMesh);
+  };
 
-  // Raised Hawaiian moss-rock oceanfront planter bed flanking east end of pool (1.4.jpg!)
-  const eastPoolPlanter = new THREE.Mesh(new THREE.BoxGeometry(6.8, 0.88, 2.2), mats.mossRock);
-  eastPoolPlanter.position.set(px + pw / 2 + 3.6, 0.44, pz - 0.35);
-  eastPoolPlanter.castShadow = true;
-  eastPoolPlanter.receiveShadow = true;
-  poolGroup.add(eastPoolPlanter);
+  // Helper: add interior pool mosaic wall + 6-inch cobalt-turquoise waterline mosaic tile band
+  const addInnerTileWall = (x0: number, z0: number, x1: number, z1: number, rotY: number, topY = poolTopY, botY = poolBottomY) => {
+    const len = Math.hypot(x1 - x0, z1 - z0);
+    const h = topY - botY;
+    const cx = (x0 + x1) / 2;
+    const cz = (z0 + z1) / 2;
+    const tile = new THREE.Mesh(new THREE.PlaneGeometry(len, h), mats.poolTile);
+    tile.rotation.y = rotY;
+    tile.position.set(cx, botY + h / 2, cz);
+    poolGroup.add(tile);
+    const wlH = 0.15;
+    const wl = new THREE.Mesh(new THREE.PlaneGeometry(len, wlH), mats.waterlineMosaic);
+    wl.rotation.y = rotY;
+    wl.position.set(cx + Math.sin(rotY) * 0.008, topY - 0.085, cz + Math.cos(rotY) * 0.008);
+    poolGroup.add(wl);
+  };
+
+  // Helper: add seaward infinity weir wall (concrete shell + wet dark-basalt knife-edge cap + glassy water film + turquoise mosaic + animated weir sheet)
+  const addInfinityWeirX = (x0: number, x1: number, zWeir: number) => {
+    const w = x1 - x0;
+    const cx = (x0 + x1) / 2;
+    buildPoolWall(w, shellH - 0.055, wallT, cx, (shellH - 0.055) / 2, zWeir);
+    addInnerTileWall(x0, zWeir + wallT / 2 + 0.004, x1, zWeir + wallT / 2 + 0.004, 0, poolTopY - 0.05, poolBottomY);
+    // Wet dark-basalt knife-edge weir cap + seaward bevel + glassy overflow film
+    const crest = new THREE.Mesh(new THREE.BoxGeometry(w, 0.030, 0.24), wetBasaltWeirMat);
+    crest.position.set(cx, poolWaterY - 0.008, zWeir - 0.01);
+    crest.receiveShadow = true;
+    poolGroup.add(crest);
+    const nose = new THREE.Mesh(new THREE.BoxGeometry(w, 0.022, 0.055), wetBasaltWeirMat);
+    nose.position.set(cx, poolWaterY - 0.015, zWeir - 0.135);
+    nose.rotation.x = 0.28;
+    poolGroup.add(nose);
+    const filmTop = new THREE.Mesh(new THREE.PlaneGeometry(w, 0.25).rotateX(-Math.PI / 2), weirFilmMat);
+    filmTop.position.set(cx, poolWaterY + 0.009, zWeir - 0.01);
+    poolGroup.add(filmTop);
+    const filmLip = new THREE.Mesh(new THREE.PlaneGeometry(w, 0.068), weirFilmMat);
+    filmLip.position.set(cx, poolWaterY - 0.016, zWeir - 0.148);
+    filmLip.rotation.y = Math.PI;
+    filmLip.rotation.x = -0.34;
+    poolGroup.add(filmLip);
+    // Seaward turquoise glass mosaic cladding + animated falling water curtain
+    const mosaic = new THREE.Mesh(new THREE.PlaneGeometry(w, shellH - 0.08), mats.poolWeirMosaic);
+    mosaic.rotation.y = Math.PI;
+    mosaic.position.set(cx, (shellH - 0.08) / 2, zWeir - wallT / 2 - 0.006);
+    poolGroup.add(mosaic);
+    const sheet = new THREE.Mesh(new THREE.PlaneGeometry(w, shellH - 0.12), weirShaderMat);
+    sheet.rotation.y = Math.PI;
+    sheet.position.set(cx, (shellH - 0.12) / 2, zWeir - wallT / 2 - 0.028);
+    poolGroup.add(sheet);
+  };
+
+  // Helper: add segmented honed coral-stone coping with shadow-grout joints + wet inner lip
+  const addCopingRunX = (x0: number, x1: number, zCenter: number, wetInnerDirZ: number) => {
+    const len = x1 - x0;
+    const segs = Math.max(3, Math.round(len / 0.90));
+    const segLen = len / segs;
+    for (let i = 0; i < segs; i++) {
+      const sx = x0 + (i + 0.5) * segLen;
+      const slab = new THREE.Mesh(new THREE.BoxGeometry(segLen - 0.012, 0.064, 0.34), copingMat);
+      slab.position.set(sx, poolTopY + 0.014, zCenter);
+      slab.castShadow = true;
+      slab.receiveShadow = true;
+      poolGroup.add(slab);
+      if (i < segs - 1) {
+        const joint = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.060, 0.335), groutMat);
+        joint.position.set(sx + segLen / 2, poolTopY + 0.012, zCenter);
+        poolGroup.add(joint);
+      }
+    }
+    const wetLip = new THREE.Mesh(new THREE.BoxGeometry(len, 0.036, 0.08), wetStoneMat);
+    wetLip.position.set((x0 + x1) / 2, poolTopY + 0.006, zCenter + wetInnerDirZ * 0.145);
+    poolGroup.add(wetLip);
+  };
+
+  // ---- A. 3 Connected Water Arms of the 75'-0" Pool (A003 exact layout) ----
+  // 1) Main Oceanfront Basin (west half, 25'-6" wide, notched cleanly around the A003 angle planter at x=-5.02..-2.58, z=-17.36..-14.92)
+  addPoolRect(-16.12, -19.06, -3.19, -17.36);
+  addPoolRect(-16.12, -17.36, -5.02, -14.92);
+  addPoolRect(-16.12, -14.92, -2.58, -11.42);
+  // 2) East Arm (11'-6" wide, x = -2.58..+8.39, z = -15.08..-11.42, right in front of Living 22 & Dining 12 Lower Terrace!)
+  addPoolRect(-2.58, -14.95, 8.39, -11.42);
+  // 3) South Arm (11'-0" wide, x = -15.98..-5.32, z = -11.42..-7.16, extending inland toward Guest Room 14!)
+  addPoolRect(-15.98, -11.42, -5.32, -7.16);
+
+  // ---- B. Seaward Infinity Weir Edges (z = -19.19 west main basin & z = -15.08 east arm) ----
+  addInfinityWeirX(-16.12, -3.19, -19.19);
+  addInfinityWeirX(-2.58, 8.39, -15.08);
+
+  // ---- C. Perimeter Concrete Shells, Inner Mosaic Walls & Honed Coral Coping ----
+  // Terrace-side south wall along East Arm & Main Basin (x = -5.32..8.39, z = -11.42)
+  buildPoolWall(13.71, shellH, wallT, 1.535, shellH / 2, -11.30);
+  addInnerTileWall(-5.32, -11.43, 8.39, -11.43, Math.PI);
+  addCopingRunX(-5.32, 8.39, -11.30, -1);
+
+  // West wall of Main Basin & South Arm (x = -16.12, z = -19.19..-7.16)
+  buildPoolWall(wallT, shellH, 12.16, -16.25, shellH / 2, -13.18);
+  addInnerTileWall(-16.11, -19.06, -16.11, -7.16, Math.PI / 2);
+
+  // Inland south wall of South Arm (x = -16.12..-5.32, z = -7.16)
+  buildPoolWall(10.92, shellH, wallT, -10.72, shellH / 2, -7.04);
+  addInnerTileWall(-15.98, -7.17, -5.32, -7.17, Math.PI);
+  addCopingRunX(-16.05, -5.25, -7.04, -1);
+
+  // East wall of South Arm meeting West Lower Terrace (x = -5.32, z = -11.42..-7.16)
+  buildPoolWall(wallT, shellH, 4.30, -5.19, shellH / 2, -9.29);
+  addInnerTileWall(-5.33, -11.42, -5.33, -7.16, -Math.PI / 2);
+
+  // East end wall of East Arm (below flush Spa spillover at x = 8.39, z = -15.08..-11.42)
+  buildPoolWall(wallT, shellH, 3.74, 8.52, shellH / 2, -13.25);
+  addInnerTileWall(8.38, -14.95, 8.38, -11.42, -Math.PI / 2);
+
+  // East-return wall of Main Basin at x = -3.19 (z = -19.19..-17.36)
+  buildPoolWall(wallT, shellH, 1.90, -3.06, shellH / 2, -18.28);
+  addInnerTileWall(-3.20, -19.06, -3.20, -17.36, -Math.PI / 2);
+
+  // Honed Coral-Stone Angle Planter Pocket in the elbow of the Main Basin & East Arm (A003 "PLANTER", x = -5.02..-2.58, z = -17.36..-14.92)
+  buildPoolWall(2.48, shellH + 0.04, 2.48, -3.80, (shellH + 0.04) / 2, -16.14, mats.coralStone);
+  addInnerTileWall(-5.03, -17.36, -5.03, -14.92, -Math.PI / 2);
+  addInnerTileWall(-5.02, -14.91, -2.58, -14.91, 0);
+  addInnerTileWall(-5.02, -17.37, -2.58, -17.37, Math.PI);
+  // Dark volcanic soil & lush tropical fronds (White Bird-of-Paradise + crimson Hawaiian Ti) inside the A003 pool angle planter
+  const angleSoil = new THREE.Mesh(new THREE.BoxGeometry(2.12, 0.06, 2.12), new THREE.MeshStandardMaterial({ color: 0x352b22, roughness: 0.96 }));
+  angleSoil.position.set(-3.80, shellH + 0.02, -16.14);
+  poolGroup.add(angleSoil);
+  {
+    const leafGreenMat = new THREE.MeshStandardMaterial({ color: 0x2f6b2e, roughness: 0.42, side: THREE.DoubleSide });
+    const leafOliveMat = new THREE.MeshStandardMaterial({ color: 0x458038, roughness: 0.44, side: THREE.DoubleSide });
+    const tiCrimsonMat = new THREE.MeshStandardMaterial({ color: 0x7c2235, roughness: 0.45, side: THREE.DoubleSide });
+    const stemMat = new THREE.MeshStandardMaterial({ color: 0x2b5328, roughness: 0.58 });
+    const clusters: [number, number, number, THREE.Material][] = [
+      [-4.18, -16.48, 1.12, leafGreenMat],
+      [-3.42, -16.38, 0.95, leafOliveMat],
+      [-3.90, -15.72, 0.84, tiCrimsonMat],
+      [-3.32, -15.78, 0.92, leafGreenMat],
+    ];
+    for (const [cx, cz, sc, lMat] of clusters) {
+      const nFronds = 7;
+      for (let f = 0; f < nFronds; f++) {
+        const ang = (f / nFronds) * Math.PI * 2 + cx * 1.7;
+        const tilt = 0.32 + (f % 3) * 0.22;
+        const len = (0.72 + (f % 2) * 0.24) * sc;
+        const g = new THREE.Group();
+        g.position.set(cx, shellH + 0.05, cz);
+        g.rotation.y = ang;
+        const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.018, len * 0.55, 6), stemMat);
+        stem.position.set(0, len * 0.25, len * 0.14);
+        stem.rotation.x = tilt;
+        g.add(stem);
+        const blade = new THREE.Mesh(new THREE.PlaneGeometry(0.24 * sc, len * 0.72), lMat);
+        blade.position.set(0, len * 0.62, len * 0.38);
+        blade.rotation.x = tilt + 0.28;
+        blade.castShadow = true;
+        g.add(blade);
+        poolGroup.add(g);
+      }
+    }
+  }
+
+  // ---- D. Submerged Turquoise Mosaic Entry Steps & Marine 316 Brushed-Stainless Grab Rail (West Terrace -> South Arm) ----
+  const subStepMat = mats.poolTile;
+  const subNoseMat = new THREE.MeshStandardMaterial({ color: 0x1b7c8e, roughness: 0.25, metalness: 0.08 });
+  const coralNoseMat = new THREE.MeshStandardMaterial({ color: 0xd4cbb8, roughness: 0.62, metalness: 0.02 });
+  {
+    const stepW = 1.75;
+    const stepD = 0.32;
+    const stepCZ = -8.15;
+    for (let s = 0; s < 5; s++) {
+      const stepTopY = poolWaterY - 0.16 - s * 0.22;
+      const stepH = stepTopY - poolBottomY;
+      const sx = -5.34 - stepD * (s + 0.5);
+      const stepMesh = new THREE.Mesh(new THREE.BoxGeometry(stepD, stepH, stepW), subStepMat);
+      stepMesh.position.set(sx, poolBottomY + stepH / 2, stepCZ);
+      stepMesh.receiveShadow = true;
+      poolGroup.add(stepMesh);
+      const nose = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.026, stepW), subNoseMat);
+      nose.position.set(sx - stepD / 2 + 0.02, stepTopY + 0.004, stepCZ);
+      poolGroup.add(nose);
+      const coralNose = new THREE.Mesh(new THREE.BoxGeometry(0.064, 0.015, stepW - 0.04), coralNoseMat);
+      coralNose.position.set(sx - stepD / 2 + 0.068, stepTopY + 0.007, stepCZ);
+      poolGroup.add(coralNose);
+    }
+    // Also add shallow Baja sun-shelf steps in the East Arm (visible in Shot 01 foreground!) with brushed-stainless grab rail
+    const eastStepW = 1.35;
+    const eastStepD = 0.34;
+    const eastStepZ = -12.18;
+    for (let s = 0; s < 4; s++) {
+      const stepTopY = poolWaterY - 0.24 - s * 0.25;
+      const stepH = stepTopY - poolBottomY;
+      const sx = 2.65 - eastStepD * (s + 0.5);
+      const stepMesh = new THREE.Mesh(new THREE.BoxGeometry(eastStepD, stepH, eastStepW), subStepMat);
+      stepMesh.position.set(sx, poolBottomY + stepH / 2, eastStepZ);
+      stepMesh.receiveShadow = true;
+      poolGroup.add(stepMesh);
+      const coralNose = new THREE.Mesh(new THREE.BoxGeometry(0.064, 0.015, eastStepW - 0.04), coralNoseMat);
+      coralNose.position.set(sx - eastStepD / 2 + 0.06, stepTopY + 0.007, eastStepZ);
+      poolGroup.add(coralNose);
+    }
+    // Marine-grade 316 brushed-stainless architectural grab rail anchored on the Lower Terrace coping descending into East Arm
+    const railX = 2.38;
+    const copingAnchorZ = -11.28;
+    const copingTopY = poolTopY + 0.046;
+    const stepAnchorZ = -11.98;
+    const stepAnchorY = poolWaterY - 0.24;
+    const railCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(railX, copingTopY, copingAnchorZ),
+      new THREE.Vector3(railX, copingTopY + 0.54, copingAnchorZ),
+      new THREE.Vector3(railX, copingTopY + 0.72, copingAnchorZ - 0.14),
+      new THREE.Vector3(railX, copingTopY + 0.58, stepAnchorZ + 0.16),
+      new THREE.Vector3(railX, copingTopY + 0.34, stepAnchorZ),
+      new THREE.Vector3(railX, stepAnchorY, stepAnchorZ),
+    ]);
+    const grabRail = new THREE.Mesh(new THREE.TubeGeometry(railCurve, 32, 0.021, 14, false), mats.stainlessSteel);
+    grabRail.castShadow = true;
+    poolGroup.add(grabRail);
+    const deckFlange = new THREE.Mesh(new THREE.CylinderGeometry(0.046, 0.052, 0.018, 18), mats.stainlessSteel);
+    deckFlange.position.set(railX, copingTopY + 0.009, copingAnchorZ);
+    poolGroup.add(deckFlange);
+    const stepFlange = new THREE.Mesh(new THREE.CylinderGeometry(0.040, 0.044, 0.016, 16), mats.stainlessSteel);
+    stepFlange.position.set(railX, stepAnchorY + 0.008, stepAnchorZ);
+    poolGroup.add(stepFlange);
+  }
+
+  // ---- E. Raised NW Waterfall Basin (+22.5' = LEVELS.MAIN, 11'-0" x 11'-0", A003 "INFINITY EDGE / WATERFALL") ----
+  {
+    const wfTopY = LEVELS.MAIN; // +22.5'
+    const wfWaterY = wfTopY - 0.05;
+    const wfBotY = wfTopY - 0.42;
+    const wx0 = -19.47, wx1 = -16.12, wz0 = -20.87, wz1 = -17.51;
+    const ww = wx1 - wx0, wd = wz1 - wz0, wcx = (wx0 + wx1) / 2, wcz = (wz0 + wz1) / 2;
+    // Solid honed coral-stone structural plinth & outer basin walls
+    buildPoolWall(ww, wfBotY, wd, wcx, wfBotY / 2, wcz, mats.coralStone);
+    buildPoolWall(ww, wfTopY - wfBotY + 0.04, 0.28, wcx, (wfTopY + wfBotY) / 2, wz0 + 0.14, mats.coralStone);
+    buildPoolWall(0.28, wfTopY - wfBotY + 0.04, wd, wx0 + 0.14, (wfTopY + wfBotY) / 2, wcz, mats.coralStone);
+    buildPoolWall(ww, wfTopY - wfBotY + 0.04, 0.28, wcx, (wfTopY + wfBotY) / 2, wz1 - 0.14, mats.coralStone);
+    // Wet dark-basalt waterfall spillway weir on the east face (x = -16.12) cascading 0.61 m into Main Basin!
+    buildPoolWall(0.24, wfTopY - wfBotY - 0.03, wd - 0.56, wx1 - 0.12, (wfTopY + wfBotY) / 2 - 0.015, wcz, wetBasaltWeirMat);
+    addPoolRect(wx0 + 0.28, wz0 + 0.28, wx1 - 0.24, wz1 - 0.28, wfWaterY, wfBotY + 0.01);
+    // Shimmering animated waterfall sheet dropping from +22.5' NW basin into +20.5' main pool
+    const dropH = wfWaterY - poolWaterY + 0.08;
+    const wfSheet = new THREE.Mesh(new THREE.PlaneGeometry(wd - 0.60, dropH), weirShaderMat);
+    wfSheet.rotation.y = Math.PI / 2;
+    wfSheet.position.set(wx1 + 0.02, poolWaterY + dropH / 2 - 0.04, wcz);
+    poolGroup.add(wfSheet);
+    // Crisp lacy white foam splash line where the NW waterfall enters the main pool
+    const wfFoam = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.26, wd - 0.64).rotateX(-Math.PI / 2),
+      new THREE.MeshStandardMaterial({ color: 0xf2fbff, roughness: 0.35, transparent: true, opacity: 0.68, depthWrite: false })
+    );
+    wfFoam.position.set(wx1 + 0.14, poolWaterY + 0.012, wcz);
+    poolGroup.add(wfFoam);
+  }
+
+  // ---- F. Flush A003 East-Deck Spa (+21.8' = 2.225 m, 8' x 9', x = 8.40..11.40, z = -15.08..-11.42) ----
+  {
+    const spaTopY = LEVELS.MAIN - 0.01;
+    const spaWaterY = 2.225; // +21.8' exact A003
+    const spaBotY = spaWaterY - 0.92;
+    const sx0 = 8.40, sx1 = 11.40, sz0 = -15.08, sz1 = -11.42;
+    const sw = sx1 - sx0, sd = sz1 - sz0, scx = (sx0 + sx1) / 2, scz = (sz0 + sz1) / 2;
+    // Honed coral-stone spa shell flush with East Sun Deck
+    buildPoolWall(sw, spaBotY, sd, scx, spaBotY / 2, scz, mats.coralStone);
+    buildPoolWall(sw, spaTopY - spaBotY, 0.24, scx, (spaTopY + spaBotY) / 2, sz0 + 0.12, mats.coralStone);
+    buildPoolWall(sw, spaTopY - spaBotY, 0.24, scx, (spaTopY + spaBotY) / 2, sz1 - 0.12, mats.coralStone);
+    buildPoolWall(0.32, spaTopY - spaBotY, sd, sx1 - 0.16, (spaTopY + spaBotY) / 2, scz, mats.coralStone);
+    // West spillover weir wall cascading into the East Arm at x = 8.40
+    buildPoolWall(0.20, spaWaterY - spaBotY + 0.01, sd - 0.48, sx0 + 0.10, (spaWaterY + spaBotY) / 2, scz, wetBasaltWeirMat);
+    addPoolRect(sx0 + 0.20, sz0 + 0.24, sx1 - 0.32, sz1 - 0.24, spaWaterY, spaBotY + 0.01);
+    const spaDropH = spaWaterY - poolWaterY + 0.06;
+    const spaSpill = new THREE.Mesh(new THREE.PlaneGeometry(sd - 0.56, spaDropH), weirShaderMat);
+    spaSpill.rotation.y = -Math.PI / 2;
+    spaSpill.position.set(sx0 - 0.02, poolWaterY + spaDropH / 2 - 0.03, scz);
+    poolGroup.add(spaSpill);
+  }
+
   scene.add(poolGroup);
 
   // Photographic Pupukea / Ko'olau Volcanic Ridgeline with Eroded Pali Flutes, Strata & Atmospheric Depth Haze
@@ -4331,10 +4433,10 @@ export function buildEnvironment(
   const coconutMat = new THREE.MeshStandardMaterial({ color: 0x5c3e20, roughness: 0.76 });
 
   const palmSpecs: [number, number, number, number, number, number][] = [
-    [-16.5, -18.2, 9.6, -1.6, -1.8, 1],
-    [-12.2, -19.0, 11.4, 1.1, -2.2, 2],
-    [-8.8, -17.6, 8.8, -1.2, -1.4, 3],
-    [-5.2, -19.4, 10.6, -0.8, -2.3, 4],
+    [-21.4, -21.6, 9.6, -1.6, -1.8, 1],
+    [-12.6, -21.4, 11.4, 1.1, -2.2, 2],
+    [-8.8, -21.2, 8.8, -1.2, -1.4, 3],
+    [-4.8, -21.5, 10.6, -0.8, -2.3, 4],
     [2.6, -19.8, 9.8, 1.4, -1.9, 5],
     [7.4, -18.8, 12.0, 1.8, -2.1, 6],
     [13.4, -19.2, 10.4, 0.9, -1.8, 7],
@@ -4394,9 +4496,9 @@ export function buildEnvironment(
   rockGeo.computeVertexNormals();
 
   const boulderCoords: [number, number, number, number][] = [
-    [-9.2, 0.35, -15.6, 0.92],
-    [-8.3, 0.25, -16.1, 0.58],
-    [-10.1, 0.22, -16.2, 0.46],
+    [-9.2, 0.35, -21.6, 0.92],
+    [-8.3, 0.25, -22.1, 0.58],
+    [-10.1, 0.22, -22.2, 0.46],
     [4.4, 0.35, -15.8, 0.82],
     [5.3, 0.22, -16.3, 0.48],
     [15.8, 0.34, -16.6, 0.78],
@@ -4479,11 +4581,29 @@ export function buildEnvironment(
     });
   }
 
+  // Round 27: Permit A001 True North (27.8° off +X toward -Z sea) solar azimuth & Pupukea (21.65° N) ocean-sunset math
+  function computeTrueNorthSunVec(solarHour: number, out: THREE.Vector3) {
+    const NORTH = (27.8 * Math.PI) / 180;
+    const NX = Math.cos(NORTH), NZ = -Math.sin(NORTH);
+    const EX = Math.sin(NORTH), EZ = Math.cos(NORTH);
+    const LAT = (21.65 * Math.PI) / 180;
+    const DECL = (18.0 * Math.PI) / 180;
+    const NOON = 12.4;
+    const H = ((solarHour - NOON) * 15 * Math.PI) / 180;
+    const sinAlt = Math.sin(LAT) * Math.sin(DECL) + Math.cos(LAT) * Math.cos(DECL) * Math.cos(H);
+    const alt = Math.asin(Math.max(-1, Math.min(1, sinAlt)));
+    const az = Math.atan2(
+      -Math.cos(DECL) * Math.sin(H),
+      Math.cos(LAT) * Math.sin(DECL) - Math.sin(LAT) * Math.cos(DECL) * Math.cos(H)
+    );
+    const n = Math.cos(az) * Math.cos(alt);
+    const e = Math.sin(az) * Math.cos(alt);
+    out.set(NX * n + EX * e, Math.sin(alt), NZ * n + EZ * e).normalize();
+  }
+
   function applyTimePreset(preset: TimePreset) {
     const cfg = TIME_CONFIGS[preset];
-    const phi = THREE.MathUtils.degToRad(90 - cfg.elevation);
-    const theta = THREE.MathUtils.degToRad(cfg.azimuth);
-    sunVec.setFromSphericalCoords(1, phi, theta);
+    computeTrueNorthSunVec(cfg.solarHour, sunVec);
 
     skyUniforms.uZenith.value.setRGB(...cfg.skyZenith);
     skyUniforms.uHorizon.value.setRGB(...cfg.skyHorizon);

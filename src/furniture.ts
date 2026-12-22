@@ -4846,30 +4846,37 @@ export function buildFurniture(scene: THREE.Scene, mats: MaterialLibrary): Furni
   addFurnAO(4.85, F, -8.25, 1.62, 1.62, 0.34);
   addFurnAO(4.02, F, -8.42, 0.84, 0.84, 0.68);
   addFurnAO(4.02, F, -8.42, 1.28, 1.28, 0.34);
-  // All 4 Hero Lanai wheel-thrown stoneware planters (foreground terracotta at x = 0.52 + east lanai planters)
-  for (const px of [0.52, 6.68, 12.78, 17.65]) {
-    addFurnAO(px, F, -9.75, 0.78, 0.78, 0.72);
-    addFurnAO(px, F, -9.75, 1.32, 1.32, 0.36);
+  // Round 27: All 4 Hero Lanai wheel-thrown stoneware planters (re-grounded for Lower Terrace +20.67' & open 2-column lanai!)
+  const TERRACE_Y = 1.881;
+  const heroPlanterAO: [number, number, number][] = [
+    [0.52, F, -9.12],
+    [6.68, TERRACE_Y, -10.55],
+    [12.78, F, -9.75],
+    [17.65, F, -9.75],
+  ];
+  for (const [px, py, pz] of heroPlanterAO) {
+    addFurnAO(px, py, pz, 0.78, 0.78, 0.72);
+    addFurnAO(px, py, pz, 1.32, 1.32, 0.36);
   }
   addFurnAO(14.5, F, -8.55, 3.25, 2.15, 0.50);
   for (let i = 0; i < 4; i++) {
-    addFurnAO(6.2 + i * 1.85, F, -13.15, 1.15, 2.25, 0.44);
+    addFurnAO(12.15 + i * 1.55, F, -13.25, 1.15, 2.25, 0.44);
   }
 
   // =========================================================================
   // 9. OCEANFRONT LANAI, POOL DECK LOUNGERS, OUTDOOR DINING & PLANTERS
   // =========================================================================
-  // 4 Teak lounge chaises with warm-sand Sunbrella cushions & draped Turkish linen towels along east infinity pool deck
+  // 4 Teak lounge chaises with warm-sand Sunbrella cushions & draped Turkish linen towels cleanly grounded on East Sun Deck beside flush Spa
   for (let i = 0; i < 4; i++) {
     const lounger = createSunLounger(mats, acc, i);
-    lounger.position.set(6.2 + i * 1.85, F, -13.15);
+    lounger.position.set(12.15 + i * 1.55, F, -13.25);
     lounger.rotation.y = Math.PI;
     root.add(lounger);
   }
   // Compact sculpted slatted Hawaiian teak poolside drink tables between lounger pairs
-  for (const stx of [7.12, 10.82]) {
+  for (const stx of [12.92, 16.02]) {
     const stg = new THREE.Group();
-    stg.position.set(stx, F, -13.05);
+    stg.position.set(stx, F, -13.15);
     const stPlinth = new THREE.Mesh(new THREE.CylinderGeometry(0.185, 0.195, 0.026, 18), mats.bronzeMetal);
     stPlinth.position.y = 0.013;
     stg.add(stPlinth);
@@ -4961,15 +4968,15 @@ export function buildFurniture(scene: THREE.Scene, mats: MaterialLibrary): Furni
   root.add(lanTblGroup);
 
   // Round 18: Architectural wheel-thrown ribbed stoneware planters with sculptural White Bird-of-Paradise & Monstera
-  const planterPos: [number, number, 'terracotta' | 'charcoal' | 'sandstone'][] = [
-    [0.52, -9.75, 'terracotta'],
-    [6.68, -9.75, 'charcoal'],
-    [12.78, -9.75, 'sandstone'],
-    [17.65, -9.75, 'terracotta'],
+  const planterPos: [number, number, number, 'terracotta' | 'charcoal' | 'sandstone'][] = [
+    [0.52, F, -9.12, 'terracotta'],
+    [6.68, TERRACE_Y, -10.55, 'charcoal'],
+    [12.78, F, -9.75, 'sandstone'],
+    [17.65, F, -9.75, 'terracotta'],
   ];
-  for (const [px, pz, style] of planterPos) {
+  for (const [px, py, pz, style] of planterPos) {
     const planter = createHeroLanaiPlanter(acc, style, 1.08);
-    planter.position.set(px, F, pz);
+    planter.position.set(px, py, pz);
     root.add(planter);
   }
 
