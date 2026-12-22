@@ -252,16 +252,33 @@ function buildHippedRoof(
     group.add(tailInst);
   }
 
-  // 16 oz Copper standing-seam ridge & 4 hip caps (A005)
-  const addCap = (a: THREE.Vector3, b: THREE.Vector3, r = 0.055) => {
+  // Architectural 16 oz Patinated-Copper Stepped Ridge & 4 Hip Cap Flashings (A005, proud of ribs with zero z-fighting)
+  const addCap = (a: THREE.Vector3, b: THREE.Vector3, r = 0.068, isRidge = false) => {
     const dir = b.clone().sub(a);
     const len = dir.length();
     if (len < 0.05) return;
-    const cap = new THREE.Mesh(new THREE.BoxGeometry(r * 2.1, r * 1.15, len), mats.copperRoof);
-    cap.position.copy(a).add(b).multiplyScalar(0.5);
-    cap.position.y += 0.03;
-    cap.lookAt(b.clone().add(new THREE.Vector3(0, 0.03, 0)));
-    group.add(cap);
+    const mid = a.clone().add(b).multiplyScalar(0.5);
+    const yOff = isRidge ? 0.056 : 0.046;
+    const capGroup = new THREE.Group();
+    capGroup.position.copy(mid);
+    capGroup.position.y += yOff;
+    capGroup.lookAt(b.clone().add(new THREE.Vector3(0, yOff, 0)));
+    // Lower patinated-copper hemmed apron flashing skirting over the standing-seam rib ends
+    const apron = new THREE.Mesh(new THREE.BoxGeometry(r * 2.85, r * 0.42, len + 0.04), mats.copperSeamRib);
+    apron.position.y = -r * 0.22;
+    apron.castShadow = true;
+    apron.receiveShadow = true;
+    capGroup.add(apron);
+    // Raised crisp architectural standing-seam crest cap catching sunlit highlights
+    const crest = new THREE.Mesh(new THREE.BoxGeometry(r * 1.65, r * 0.72, len + 0.02), mats.copperRoof);
+    crest.position.y = r * 0.14;
+    crest.castShadow = true;
+    capGroup.add(crest);
+    // Fine dark-bronze center batten seam along top of ridge/hip cap
+    const seam = new THREE.Mesh(new THREE.BoxGeometry(r * 0.34, r * 0.32, len + 0.02), mats.bronzeMetal);
+    seam.position.y = r * 0.56;
+    capGroup.add(seam);
+    group.add(capGroup);
   };
   const c0 = new THREE.Vector3(-hw, 0, -hd);
   const c1 = new THREE.Vector3(hw, 0, -hd);
@@ -271,14 +288,30 @@ function buildHippedRoof(
   const r1 = new THREE.Vector3(hrX, ridgeH, -hrZ);
   const r2 = new THREE.Vector3(hrX, ridgeH, hrZ);
   const r3 = new THREE.Vector3(-hrX, ridgeH, hrZ);
-  addCap(c0, r0);
-  addCap(c1, r1);
-  addCap(c2, r2);
-  addCap(c3, r3);
+  addCap(c0, r0, 0.068, false);
+  addCap(c1, r1, 0.068, false);
+  addCap(c2, r2, 0.068, false);
+  addCap(c3, r3, 0.068, false);
   if (w >= d) {
-    addCap(new THREE.Vector3(-hrX, ridgeH, 0), new THREE.Vector3(hrX, ridgeH, 0), 0.065);
+    addCap(new THREE.Vector3(-hrX - 0.03, ridgeH, 0), new THREE.Vector3(hrX + 0.03, ridgeH, 0), 0.082, true);
   } else {
-    addCap(new THREE.Vector3(0, ridgeH, -hrZ), new THREE.Vector3(0, ridgeH, hrZ), 0.065);
+    addCap(new THREE.Vector3(0, ridgeH, -hrZ - 0.03), new THREE.Vector3(0, ridgeH, hrZ + 0.03), 0.082, true);
+  }
+  // Mitered patinated-copper hip-to-ridge saddle finials & corner hip end-caps
+  const ridgeEnds = w >= d
+    ? [new THREE.Vector3(-hrX, ridgeH + 0.072, 0), new THREE.Vector3(hrX, ridgeH + 0.072, 0)]
+    : [new THREE.Vector3(0, ridgeH + 0.072, -hrZ), new THREE.Vector3(0, ridgeH + 0.072, hrZ)];
+  for (const re of ridgeEnds) {
+    const finial = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.095, 0.24), mats.copperSeamRib);
+    finial.position.copy(re);
+    finial.rotation.y = Math.PI / 4;
+    group.add(finial);
+  }
+  for (const corner of [c0, c1, c2, c3]) {
+    const endCap = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.065, 0.16), mats.bronzeMetal);
+    endCap.position.set(corner.x * 0.992, 0.045, corner.z * 0.992);
+    endCap.rotation.y = Math.PI / 4;
+    group.add(endCap);
   }
 
   // Physical 3D standing-seam copper roof ribs (19" / 0.48 m architectural module, proud of slope to prevent z-fighting)
@@ -1946,9 +1979,27 @@ export function buildHouse(scene: THREE.Scene, mats: MaterialLibrary): HouseSyst
   // Coffered Koa Hardwood Ceiling Beams inside Living 22, Dining 12 & Library 21 (A013 Detail 5)
   for (const bx of [2.0, 4.0, 8.1, 10.1, 14.2, 16.2]) {
     addBox(root, 0.16, 0.22, 5.6, bx, mainCeilY - 0.11, -3.0, mats.curlyKoa, false, false);
+    // Dark-bronze architectural U-stirrup rafter hanger clips where secondary rafters tie into the ocean & inland glulam beams
+    for (const hz of [-5.88, -0.14]) {
+      addBox(root, 0.195, 0.18, 0.065, bx, mainCeilY - 0.12, hz, mats.bronzeMetal, false, false);
+      addBox(root, 0.245, 0.16, 0.018, bx, mainCeilY - 0.11, hz + (hz < -3 ? -0.032 : 0.032), mats.bronzeMetal, false, false);
+      for (const side of [-1, 1]) {
+        addBox(root, 0.018, 0.018, 0.016, bx + side * 0.105, mainCeilY - 0.11, hz + (hz < -3 ? -0.042 : 0.042), mats.brushedBrass, false, false);
+      }
+    }
   }
   for (const bz of [-4.0, -2.0]) {
     addBox(root, 18.0, 0.2, 0.16, 9.1, mainCeilY - 0.1, bz, mats.curlyKoa, false, false);
+    // Dark-bronze saddle hanger clips where longitudinal koa rafters cross the 4 primary Douglas-Fir glulam beams
+    for (const gx of [0.0, 6.096, 12.192, 18.29]) {
+      for (const side of [-1, 1]) {
+        if ((gx === 0.0 && side === -1) || (gx === 18.29 && side === 1)) continue;
+        addBox(root, 0.065, 0.175, 0.192, gx + side * 0.175, mainCeilY - 0.11, bz, mats.bronzeMetal, false, false);
+        addBox(root, 0.018, 0.155, 0.24, gx + side * 0.148, mainCeilY - 0.105, bz, mats.bronzeMetal, false, false);
+        addBox(root, 0.016, 0.018, 0.018, gx + side * 0.156, mainCeilY - 0.105, bz - 0.10, mats.brushedBrass, false, false);
+        addBox(root, 0.016, 0.018, 0.018, gx + side * 0.156, mainCeilY - 0.105, bz + 0.10, mats.brushedBrass, false, false);
+      }
+    }
   }
 
   // Tongue-and-groove cedar lanai soffit & recessed bronze-bezel LED downlights
@@ -2184,11 +2235,15 @@ export function buildHouse(scene: THREE.Scene, mats: MaterialLibrary): HouseSyst
   buildSlidingDoor(root, sliders, 9.15, U, -6.096, 5.2, 2.35, 3, 'x', -1, mats, true, 0.45);
   buildSlidingDoor(root, sliders, 15.2, U, -6.096, 5.2, 2.35, 3, 'x', 1, mats, true, 0.45);
 
-  // Upper South Inland Wall (z = 6.12) with W23 4-light window group in WIC/Laundry 34!
-  addBox(root, 12.6, 0.95, 0.28, 12.4, U + 0.475, 6.12, mats.coralStone);
-  addBox(root, 12.6, 0.62, 0.28, 12.4, U + 2.64, 6.12, mats.coralStone);
-  addBox(root, 3.2, 1.45, 0.28, 17.2, U + 1.675, 6.12, mats.coralStone); // solid behind Bath 31 backlit mirrors
+  // Upper South Inland Wall (z = 6.12) — WIC/Laundry 34 spandrels (x = 6.10..15.85) cleanly separated from Bath 31
+  addBox(root, 9.75, 0.95, 0.28, 10.975, U + 0.475, 6.12, mats.coralStone);
+  addBox(root, 9.75, 0.55, 0.28, 10.975, U + 2.675, 6.12, mats.coralStone);
   buildWindowUnit(root, 11.4, U + 0.95, 6.12, 4.4, 1.45, 'x', 4, mats, false);
+  // Primary Bath 31 South Vanity Feature Wall (x = 15.85..18.70): continuous honed coral-stone wall (zero UV seam/overlap),
+  // capped by a crisp flush dark-bronze architectural reveal shadow line & smooth warm plaster upper clerestory frieze
+  addBox(root, 2.85, 2.36, 0.28, 17.275, U + 1.18, 6.12, mats.coralStone);
+  addBox(root, 2.85, 0.024, 0.296, 17.275, U + 2.372, 6.118, mats.bronzeMetal, false, true);
+  addBox(root, 2.85, 0.566, 0.28, 17.275, U + 2.667, 6.12, mats.plasterWhite);
 
   // Interior partition & doors between Study 32, Gallery 28, WIC/Laundry 34, and Master 33 (D31/D33)
   addBox(root, 0.2, 2.95, 5.8, 12.192, U + 1.475, 3.1, mats.plasterWhite);

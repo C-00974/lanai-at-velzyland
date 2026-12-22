@@ -2420,18 +2420,25 @@ const OCEAN_FRAG = [
   '  vec3 L = normalize(uSunDir);',
   '  float NdotV = max(dot(N, V), 0.0);',
   '  float fresnel = 0.025 + 0.975 * pow(1.0 - NdotV, 4.4);',
-  '  float shallowT = smoothstep(0.0, 14.5, distFromShore);',
-  '  float midTurqT = smoothstep(3.5, 22.0, distFromShore);',
-  '  float deepT = smoothstep(14.0, 68.0, distFromShore);',
-  '  vec3 sandTint = mix(vec3(0.76, 0.72, 0.58), uShallowColor * vec3(1.02, 1.12, 0.96), smoothstep(0.0, 4.2, distFromShore));',
-  '  vec3 emeraldTint = uShallowColor * vec3(0.78, 1.06, 0.96);',
+  '  float shallowT = smoothstep(0.0, 12.5, distFromShore);',
+  '  float midTurqT = smoothstep(3.0, 20.0, distFromShore);',
+  '  float deepT = smoothstep(12.0, 56.0, distFromShore);',
+  '  float cobaltT = smoothstep(28.0, 96.0, distFromShore);',
+  '  vec3 sandTint = mix(vec3(0.78, 0.73, 0.58), uShallowColor * vec3(1.00, 1.14, 0.98), smoothstep(0.0, 3.8, distFromShore));',
+  '  vec3 emeraldTint = uShallowColor * vec3(0.72, 1.08, 0.98);',
   '  vec3 waterCol = mix(sandTint, emeraldTint, shallowT);',
-  '  waterCol = mix(waterCol, uShallowColor * vec3(0.84, 0.98, 1.08), midTurqT * 0.55);',
-  '  waterCol = mix(waterCol, uDeepColor, deepT);',
-  '  float reefN = noise(uv * 0.032 + vec2(1.4, -0.7)) * 0.60 + noise(uv * 0.088) * 0.40;',
-  '  float reefBand = smoothstep(3.5, 13.0, distFromShore) * (1.0 - smoothstep(36.0, 85.0, distFromShore));',
-  '  float reefMask = smoothstep(0.40, 0.68, reefN) * reefBand;',
-  '  waterCol = mix(waterCol, uReefColor * vec3(0.72, 0.88, 0.92), reefMask * 0.82);',
+  '  waterCol = mix(waterCol, uShallowColor * vec3(0.72, 0.94, 1.10), midTurqT * 0.62);',
+  '  waterCol = mix(waterCol, uDeepColor * vec3(0.88, 0.96, 1.08), deepT);',
+  '  waterCol = mix(waterCol, uDeepColor * vec3(0.54, 0.74, 1.12), cobaltT * 0.76);',
+  '  // Multi-scale Velzyland volcanic coral-reef bathymetry & turquoise sand channels',
+  '  float reefMacro = fbm(uv * 0.026 + vec2(1.4, -0.7));',
+  '  float reefMicro = noise(uv * 0.088 + vec2(-2.1, 3.4));',
+  '  float reefN = reefMacro * 0.64 + reefMicro * 0.36;',
+  '  float reefBand = smoothstep(4.2, 14.0, distFromShore) * (1.0 - smoothstep(42.0, 98.0, distFromShore));',
+  '  float reefMask = smoothstep(0.38, 0.64, reefN) * reefBand;',
+  '  float sandChannel = smoothstep(0.56, 0.76, 1.0 - reefN) * smoothstep(3.0, 10.0, distFromShore) * (1.0 - smoothstep(22.0, 44.0, distFromShore));',
+  '  waterCol = mix(waterCol, uReefColor * vec3(0.56, 0.76, 0.90), reefMask * 0.88);',
+  '  waterCol = mix(waterCol, uShallowColor * vec3(0.96, 1.14, 1.08), sandChannel * 0.48);',
   '  float sss = pow(max(dot(V, -L + N * 0.45), 0.0), 3.0) * max(0.0, vWaveH + 0.14) * 1.4;',
   '  waterCol += uShallowColor * sss * (0.4 + 0.6 * (1.0 - deepT));',
   '  vec3 R = reflect(-V, N);',
@@ -2454,16 +2461,21 @@ const OCEAN_FRAG = [
   '  float outerCrest = smoothstep(0.76, 0.99, sin(outerPhase)) * smoothstep(74.0, 46.0, distFromShore) * smoothstep(26.0, 40.0, distFromShore) * setBreak1;',
   '  float midPhase = distFromShore * 0.37 + uTime * 1.38 + warp * 1.15 + 1.2;',
   '  float midCrest = smoothstep(0.68, 0.98, sin(midPhase)) * smoothstep(34.0, 12.0, distFromShore) * smoothstep(3.0, 9.5, distFromShore) * setBreak2;',
-  '  float midTrail = smoothstep(0.32, 0.84, sin(midPhase - 0.85)) * smoothstep(30.0, 8.0, distFromShore) * smoothstep(2.0, 8.0, distFromShore) * setBreak2 * 0.48;',
+  '  float outerTrail = smoothstep(0.34, 0.86, sin(outerPhase - 0.95)) * smoothstep(68.0, 34.0, distFromShore) * smoothstep(22.0, 36.0, distFromShore) * setBreak1 * 0.44;',
+  '  float midTrail = smoothstep(0.28, 0.84, sin(midPhase - 0.90)) * smoothstep(34.0, 7.0, distFromShore) * smoothstep(2.0, 7.5, distFromShore) * setBreak2 * 0.58;',
   '  float innerPhase = distFromShore * 0.64 + uTime * 1.62 + warp * 0.85;',
-  '  float innerCrest = smoothstep(0.66, 0.97, sin(innerPhase)) * smoothstep(13.5, 3.8, distFromShore) * smoothstep(0.4, 3.2, distFromShore) * (0.45 + 0.55 * setBreak1);',
+  '  float innerCrest = smoothstep(0.64, 0.97, sin(innerPhase)) * smoothstep(14.0, 3.6, distFromShore) * smoothstep(0.4, 3.0, distFromShore) * (0.48 + 0.52 * setBreak1);',
+  '  float innerTrail = smoothstep(0.30, 0.82, sin(innerPhase - 0.80)) * smoothstep(12.0, 2.2, distFromShore) * smoothstep(0.4, 2.4, distFromShore) * 0.46;',
   '  float swashPush = sin(uv.x * 0.09 + uTime * 0.78) * 2.1 + fbm(vec2(uv.x * 0.18, uTime * 0.25)) * 2.6 - 1.2;',
-  '  float swashBand = smoothstep(5.4, 0.0, distFromShore + swashPush);',
-  '  float swashLace = swashBand * smoothstep(0.30, 0.72, foamLace + (1.0 - distFromShore * 0.22) * 0.35);',
-  '  float curlFoam = outerCrest * smoothstep(0.24, 0.68, foamLace + 0.14)',
-  '                 + midCrest * smoothstep(0.22, 0.66, foamLace + 0.18)',
-  '                 + midTrail * smoothstep(0.44, 0.82, foamLace)',
-  '                 + innerCrest * smoothstep(0.24, 0.68, foamLace + 0.15);',
+  '  float swashBand = smoothstep(5.8, 0.0, distFromShore + swashPush);',
+  '  float swashLace = swashBand * smoothstep(0.28, 0.68, foamLace + (1.0 - distFromShore * 0.20) * 0.38);',
+  '  float webLace = smoothstep(0.40, 0.76, laceFine * 0.65 + laceCoarse * 0.35);',
+  '  float curlFoam = outerCrest * smoothstep(0.22, 0.64, foamLace + 0.18)',
+  '                 + outerTrail * webLace',
+  '                 + midCrest * smoothstep(0.20, 0.62, foamLace + 0.20)',
+  '                 + midTrail * webLace',
+  '                 + innerCrest * smoothstep(0.22, 0.64, foamLace + 0.18)',
+  '                 + innerTrail * webLace;',
   '  // Subtle aerated turquoise-mint glow under breaking whitewater',
   '  col = mix(col, uShallowColor * vec3(1.18, 1.24, 1.20), clamp((midCrest + innerCrest + midTrail) * 0.42, 0.0, 0.55));',
   '  float foam = clamp(curlFoam * 0.95 + swashLace * 0.88, 0.0, 1.0);',
@@ -2768,9 +2780,9 @@ export function buildEnvironment(
   addArchLight(11.1, LEVELS.MAIN + 2.55, 2.4, 0xffca7a, 5.0, 10.0);
   addArchLight(6.1, LEVELS.MAIN + 2.75, 0.0, 0xffc672, 3.2, 7.5);
   addArchLight(12.2, LEVELS.MAIN + 2.75, 0.0, 0xffc672, 3.2, 7.5);
-  // Primary Bath 31 floating curly-koa vanity under-glow & backlit oval mirror wash
+  // Primary Bath 31 floating curly-koa vanity under-glow & softly elevated ceiling vanity wash (avoids direct mirror glare)
   addArchLight(16.95, LEVELS.UPPER + 0.10, 5.42, 0xffc472, 3.4, 5.5);
-  addArchLight(16.95, LEVELS.UPPER + 1.65, 5.1, 0xffd59c, 3.8, 6.5);
+  addArchLight(16.95, LEVELS.UPPER + 2.42, 4.15, 0xffd59c, 2.8, 7.5);
   // Cedar lanai soffit recessed downlight pools
   addArchLight(3.0, LEVELS.MAIN + 2.85, -8.8, 0xffcb80, 4.4, 10.5);
   addArchLight(9.2, LEVELS.MAIN + 2.85, -8.8, 0xffcb80, 4.4, 10.5);
@@ -2919,6 +2931,116 @@ export function buildEnvironment(
   drive.position.set(-3.2, 0.018, 14.5);
   drive.receiveShadow = true;
   scene.add(drive);
+
+  // Subtle instanced olive-emerald zoysia grass tufts peeking organically between the honed sandstone forecourt slabs
+  {
+    const tuftGeos: THREE.BufferGeometry[] = [];
+    for (let b = 0; b < 5; b++) {
+      const ang = (b / 5) * Math.PI * 2 + 0.25;
+      const blade = new THREE.PlaneGeometry(0.032, 0.068, 1, 2);
+      const bp = blade.attributes.position;
+      for (let i = 0; i < bp.count; i++) {
+        const t = (bp.getY(i) + 0.034) / 0.068; // 0 at root, 1 at tip
+        bp.setX(i, bp.getX(i) * (1.0 - t * 0.78));
+        bp.setY(i, t * 0.068);
+        bp.setZ(i, t * t * 0.026);
+      }
+      blade.rotateX(0.18 + (b % 2) * 0.14);
+      blade.rotateY(ang);
+      blade.computeVertexNormals();
+      tuftGeos.push(blade);
+    }
+    // Merge the 5 blades into one lightweight tuft BufferGeometry
+    const posArr: number[] = [];
+    const normArr: number[] = [];
+    const idxArr: number[] = [];
+    let vOff = 0;
+    for (const bg of tuftGeos) {
+      const p = bg.attributes.position;
+      const n = bg.attributes.normal;
+      for (let i = 0; i < p.count; i++) {
+        posArr.push(p.getX(i), p.getY(i), p.getZ(i));
+        normArr.push(n.getX(i), n.getY(i), n.getZ(i));
+      }
+      const idx = bg.index;
+      if (idx) {
+        for (let i = 0; i < idx.count; i++) idxArr.push(idx.getX(i) + vOff);
+      }
+      vOff += p.count;
+      bg.dispose();
+    }
+    const tuftGeo = new THREE.BufferGeometry();
+    tuftGeo.setAttribute('position', new THREE.Float32BufferAttribute(posArr, 3));
+    tuftGeo.setAttribute('normal', new THREE.Float32BufferAttribute(normArr, 3));
+    tuftGeo.setIndex(idxArr);
+
+    const tuftMat = new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      roughness: 0.86,
+      metalness: 0.0,
+      side: THREE.DoubleSide,
+    });
+
+    // Place tufts along the forecourt's recurring zoysia grass-joint ribbons (matching 2.5 x 2.0 texture tiling over 18 x 14 m)
+    const tuftCoords: [number, number, number, number][] = [];
+    const tileW = 18.0 / 2.5; // 7.2 m
+    const tileH = 14.0 / 2.0; // 7.0 m
+    // Approximate grass-joint U/V corridors between the organic slabs in createSteppingStonePBR
+    const jointUVs: [number, number][] = [
+      [0.03, 0.20], [0.27, 0.19], [0.56, 0.20], [0.85, 0.19],
+      [0.21, 0.39], [0.46, 0.39], [0.75, 0.39], [0.96, 0.39],
+      [0.05, 0.59], [0.33, 0.59], [0.63, 0.58], [0.88, 0.59],
+      [0.25, 0.78], [0.53, 0.78], [0.81, 0.78], [0.97, 0.79],
+      [0.04, 0.96], [0.32, 0.96], [0.62, 0.96], [0.90, 0.97],
+      [0.26, 0.10], [0.57, 0.10], [0.85, 0.10],
+      [0.20, 0.29], [0.47, 0.29], [0.76, 0.30],
+      [0.33, 0.49], [0.63, 0.49], [0.91, 0.49],
+      [0.25, 0.69], [0.53, 0.68], [0.82, 0.69],
+      [0.32, 0.88], [0.62, 0.88], [0.90, 0.88],
+    ];
+    let seedT = 4173;
+    const randT = () => {
+      seedT = (seedT * 1664525 + 1013904223) >>> 0;
+      return seedT / 4294967296;
+    };
+    for (let tx = 0; tx < 3; tx++) {
+      for (let tz = 0; tz < 2; tz++) {
+        for (const [ju, jv] of jointUVs) {
+          const wx = -12.2 + (tx + ju) * tileW + (randT() - 0.5) * 0.26;
+          const wz = 7.5 + (tz + jv) * tileH + (randT() - 0.5) * 0.26;
+          // Stay cleanly inside the visible stepping-stone forecourt & clear of Garden Stair / cascade / retaining walls
+          if (wx < -10.8 || wx > 5.4 || wz < 11.7 || wz > 20.9) continue;
+          if (wx > -2.35 && wx < 0.75 && wz < 13.8) continue; // Garden Stair lower landing
+          tuftCoords.push([wx, wz, 0.78 + randT() * 0.62, randT() * Math.PI * 2]);
+          // Pair a second smaller sister tuft nearby for organic grass-ribbon clustering
+          if (randT() > 0.35) {
+            const wx2 = wx + (randT() - 0.5) * 0.32;
+            const wz2 = wz + (randT() - 0.5) * 0.32;
+            if (wx2 >= -10.8 && wx2 <= 5.4 && wz2 >= 11.7 && wz2 <= 20.9) {
+              tuftCoords.push([wx2, wz2, 0.62 + randT() * 0.45, randT() * Math.PI * 2]);
+            }
+          }
+        }
+      }
+    }
+    const tuftInst = new THREE.InstancedMesh(tuftGeo, tuftMat, tuftCoords.length);
+    const dummy = new THREE.Object3D();
+    const tCol = new THREE.Color();
+    for (let i = 0; i < tuftCoords.length; i++) {
+      const [wx, wz, sc, rot] = tuftCoords[i];
+      dummy.position.set(wx, 0.017, wz);
+      dummy.rotation.set(0, rot, 0);
+      dummy.scale.set(sc * 1.15, sc * 0.85, sc * 1.15);
+      dummy.updateMatrix();
+      tuftInst.setMatrixAt(i, dummy.matrix);
+      tCol.setHSL(0.245 + (randT() - 0.5) * 0.035, 0.48 + randT() * 0.14, 0.22 + randT() * 0.09);
+      tuftInst.setColorAt(i, tCol);
+    }
+    tuftInst.instanceMatrix.needsUpdate = true;
+    if (tuftInst.instanceColor) tuftInst.instanceColor.needsUpdate = true;
+    tuftInst.receiveShadow = true;
+    scene.add(tuftInst);
+  }
 
   // Organic weathered coral/lava-stone motor-court border, dark volcanic lava-mulch beds & staggered stepping pavers (entry4.jpg)
   const weatheredCobbleMat = new THREE.MeshStandardMaterial({ color: 0x6f685e, roughness: 0.89, metalness: 0.02 });

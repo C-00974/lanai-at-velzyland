@@ -59,9 +59,11 @@ function createAccentPalette(mats: MaterialLibrary): AccentPalette {
     frostedGlass: new THREE.MeshPhysicalMaterial({
       color: 0xfff6e8,
       emissive: 0xffd48f,
-      emissiveIntensity: 0.42,
-      roughness: 0.25,
-      transmission: 0.25,
+      emissiveIntensity: 0.46,
+      roughness: 0.26,
+      transmission: 0.36,
+      transparent: true,
+      opacity: 0.78,
     }),
     duvetCream: new THREE.MeshStandardMaterial({ color: 0xe8e0d2, roughness: 0.92 }),
     throwAqua: new THREE.MeshStandardMaterial({ color: 0x4b939b, roughness: 0.92 }),
@@ -441,6 +443,10 @@ function createPendantLight(
     const globe = new THREE.Mesh(new THREE.SphereGeometry(0.105, 16, 14), acc.frostedGlass);
     globe.position.y = -dropLen - 0.095;
     g.add(globe);
+    // Warm frosted-bulb Edison filament core tied to dynamic time-of-day mats.coveGlow
+    const filamentCore = new THREE.Mesh(new THREE.SphereGeometry(0.036, 10, 8), mats.coveGlow);
+    filamentCore.position.y = -dropLen - 0.095;
+    g.add(filamentCore);
   } else {
     // Architectural brass socket neck & stepped collar
     const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.036, 0.06, 14), mats.brushedBrass);
@@ -455,7 +461,7 @@ function createPendantLight(
     rim.rotation.x = Math.PI / 2;
     rim.position.y = -dropLen - 0.176;
     g.add(rim);
-    // Translucent frosted-glass diffuser dome + warm glowing inner core
+    // Translucent frosted-glass diffuser dome + warm glowing inner Edison bulb & filament loop
     const diffuser = new THREE.Mesh(
       new THREE.SphereGeometry(0.118, 16, 12, 0, Math.PI * 2, Math.PI * 0.46, Math.PI * 0.54),
       acc.frostedGlass
@@ -465,6 +471,13 @@ function createPendantLight(
     const innerGlow = new THREE.Mesh(new THREE.CylinderGeometry(0.105, 0.112, 0.016, 16), mats.coveGlow);
     innerGlow.position.y = -dropLen - 0.152;
     g.add(innerGlow);
+    const bulbCore = new THREE.Mesh(new THREE.SphereGeometry(0.042, 12, 10), mats.coveGlow);
+    bulbCore.scale.set(0.88, 1.18, 0.88);
+    bulbCore.position.y = -dropLen - 0.195;
+    g.add(bulbCore);
+    const filamentLoop = new THREE.Mesh(new THREE.TorusGeometry(0.018, 0.004, 6, 12), mats.coveGlow);
+    filamentLoop.position.y = -dropLen - 0.198;
+    g.add(filamentLoop);
   }
   return g;
 }
@@ -791,20 +804,64 @@ function createPopulatedBookcase(
       const xStart = -width / 2 + thick + b * (bayW + thick) + 0.03;
       const xEnd = xStart + bayW - 0.06;
 
-      // Occasional curated architectural ceramic display niche
-      if ((s + b) % 4 === 1 && rand() > 0.35) {
-        const vase = createCeramicVase(ceramicPool[Math.floor(rand() * ceramicPool.length)], 0.62 + rand() * 0.25);
-        vase.position.set((xStart + xEnd) / 2 - 0.08, sy + 0.016, 0.02);
-        g.add(vase);
-        // Horizontal stack of 2 art books beside the vase
-        for (let k = 0; k < 2; k++) {
-          const hb = new THREE.Mesh(
-            new THREE.BoxGeometry(0.24, 0.032, 0.19),
-            acc.bookMats[Math.floor(rand() * acc.bookMats.length)]
-          );
-          hb.position.set((xStart + xEnd) / 2 + 0.14, sy + 0.032 + k * 0.034, 0.01);
-          hb.rotation.y = (rand() - 0.5) * 0.18;
-          g.add(hb);
+      // Curated editorial display niches: coastal ceramic vessels, matte-white coral sculptures & art-book stacks
+      const bayMid = (xStart + xEnd) / 2;
+      const nicheKind = (s * 3 + b * 2 + seed) % 7;
+      if (nicheKind === 1 || nicheKind === 4 || (openBack && nicheKind === 6)) {
+        if (nicheKind === 4) {
+          // Matte-white branching Hawaiian coral sculpture on a thin dark-bronze plinth beside an art-book stack
+          const plinth = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.018, 0.12), mats.bronzeMetal);
+          plinth.position.set(bayMid - 0.12, sy + 0.025, 0.02);
+          g.add(plinth);
+          const coral = new THREE.Group();
+          coral.position.set(bayMid - 0.12, sy + 0.034, 0.02);
+          const coralStem = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.026, 0.07, 8), mats.plasterWhite);
+          coralStem.position.y = 0.035;
+          coral.add(coralStem);
+          for (let br = 0; br < 6; br++) {
+            const ba = (br / 6) * Math.PI * 2 + 0.3;
+            const branch = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.015, 0.11 + (br % 2) * 0.035, 7), mats.plasterWhite);
+            branch.position.set(Math.cos(ba) * 0.032, 0.095 + (br % 2) * 0.015, Math.sin(ba) * 0.026);
+            branch.rotation.z = -Math.cos(ba) * 0.48;
+            branch.rotation.x = Math.sin(ba) * 0.36;
+            coral.add(branch);
+            const tip = new THREE.Mesh(new THREE.SphereGeometry(0.011, 7, 6), mats.plasterWhite);
+            tip.position.set(Math.cos(ba) * 0.058, 0.145 + (br % 2) * 0.022, Math.sin(ba) * 0.044);
+            coral.add(tip);
+          }
+          g.add(coral);
+          // Stack of 3 large-format coastal architecture folio books + brass accent orb
+          for (let k = 0; k < 3; k++) {
+            const hb = new THREE.Mesh(
+              new THREE.BoxGeometry(0.26 - k * 0.018, 0.03, 0.20),
+              acc.bookMats[Math.floor(rand() * acc.bookMats.length)]
+            );
+            hb.position.set(bayMid + 0.12, sy + 0.031 + k * 0.031, 0.01);
+            hb.rotation.y = (rand() - 0.5) * 0.14;
+            g.add(hb);
+          }
+          const brassOrb = new THREE.Mesh(new THREE.SphereGeometry(0.036, 12, 10), mats.brushedBrass);
+          brassOrb.position.set(bayMid + 0.12, sy + 0.142, 0.02);
+          g.add(brassOrb);
+        } else {
+          // Paired coastal ceramic vessels (tall stoneware vase + low wide sculptural bowl) & art-book stack
+          const vase = createCeramicVase(ceramicPool[Math.floor(rand() * ceramicPool.length)], 0.72 + rand() * 0.24);
+          vase.position.set(bayMid - 0.13, sy + 0.016, 0.02);
+          g.add(vase);
+          const bowlMat = ceramicPool[(Math.floor(rand() * ceramicPool.length) + 1) % ceramicPool.length];
+          const bowl = new THREE.Mesh(new THREE.SphereGeometry(0.082, 14, 10, 0, Math.PI * 2, Math.PI * 0.45, Math.PI * 0.55), bowlMat);
+          bowl.scale.set(1.25, 0.75, 1.15);
+          bowl.position.set(bayMid + 0.03, sy + 0.068, 0.03);
+          g.add(bowl);
+          for (let k = 0; k < 2; k++) {
+            const hb = new THREE.Mesh(
+              new THREE.BoxGeometry(0.23, 0.032, 0.19),
+              acc.bookMats[Math.floor(rand() * acc.bookMats.length)]
+            );
+            hb.position.set(bayMid + 0.15, sy + 0.032 + k * 0.034, 0.0);
+            hb.rotation.y = (rand() - 0.5) * 0.16;
+            g.add(hb);
+          }
         }
         continue;
       }
@@ -1988,8 +2045,18 @@ export function buildFurniture(scene: THREE.Scene, mats: MaterialLibrary): Furni
   pendGlow.position.set(9.2, F + 2.125, -3.28);
   root.add(pendGlow);
   for (let i = 0; i < 5; i++) {
-    const orb = new THREE.Mesh(new THREE.SphereGeometry(0.085, 14, 12), acc.frostedGlass);
-    orb.position.set(8.2 + i * 0.5, F + 2.04, -3.28 + (i % 2 === 0 ? 0.06 : -0.06));
+    const ox = 8.2 + i * 0.5;
+    const oz = -3.28 + (i % 2 === 0 ? 0.06 : -0.06);
+    const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.026, 0.042, 10), mats.brushedBrass);
+    collar.position.set(ox, F + 2.13, oz);
+    root.add(collar);
+    // Warm inner frosted-bulb filament core (dynamically warms at Golden Hour & Twilight via mats.coveGlow)
+    const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.036, 10, 8), mats.coveGlow);
+    bulb.scale.set(0.85, 1.15, 0.85);
+    bulb.position.set(ox, F + 2.045, oz);
+    root.add(bulb);
+    const orb = new THREE.Mesh(new THREE.SphereGeometry(0.088, 16, 14), acc.frostedGlass);
+    orb.position.set(ox, F + 2.04, oz);
     root.add(orb);
   }
   for (const sx of [8.35, 10.05]) {

@@ -1410,13 +1410,14 @@ function createSteppingStonePBR(aniso: number): PBRMaps {
     [1012, 888, 106, 84, -0.05],
   ];
 
-  // Warm buff-coral & honed Oahu sandstone mineral palette (matching entry4.jpg warmth)
+  // Richer warm buff-coral, toasted ochre & honed Oahu sandstone mineral palette (matching entry4.jpg warmth)
   const palette: [number, number, number][] = [
-    [198, 176, 140], // warm Oahu honey sandstone
-    [186, 163, 128], // honed coral-buff slab
-    [206, 186, 150], // sunlit golden travertine
-    [176, 153, 120], // toasted sandstone ochre
-    [192, 168, 132], // natural coastal limestone
+    [204, 180, 142], // sunlit Oahu honey sandstone
+    [184, 158, 120], // honed coral-buff slab
+    [212, 192, 156], // pale golden coastal travertine
+    [172, 145, 110], // toasted volcanic-ochre sandstone
+    [195, 171, 134], // natural island limestone
+    [190, 158, 126], // warm coral-rose sandstone
   ];
 
   const drawSlab = (
@@ -1483,18 +1484,42 @@ function createSteppingStonePBR(aniso: number): PBRMaps {
         aCtx.ellipse(sx, sy, 10 + sRand() * 28, 4 + sRand() * 12, sRand() * 0.6 - 0.3, 0, Math.PI * 2);
         aCtx.fill();
       }
-      aCtx.strokeStyle = 'rgba(104, 88, 66, 0.46)';
-      aCtx.lineWidth = 3.2;
+      // Crisp chiseled stone bevel highlight & perimeter undercut shadow for 3D relief
+      aCtx.strokeStyle = 'rgba(246, 234, 212, 0.34)';
+      aCtx.lineWidth = 6.5;
+      traceOrganic(aCtx, ox - 1.5, oy - 1.5);
+      aCtx.stroke();
+      aCtx.strokeStyle = 'rgba(84, 68, 48, 0.62)';
+      aCtx.lineWidth = 4.2;
       traceOrganic(aCtx, ox, oy);
       aCtx.stroke();
       aCtx.restore();
 
+      // Multi-stepped height bevel so sandstone slabs sit physically proud above the zoysia turf
       hCtx.save();
       traceOrganic(hCtx, ox, oy);
-      hCtx.fillStyle = '#dedede';
+      hCtx.fillStyle = '#ececec';
       hCtx.fill();
-      hCtx.strokeStyle = '#686868';
-      hCtx.lineWidth = 7;
+      hCtx.clip();
+      const hRand = mulberry32(seedOff + 31);
+      for (let m = 0; m < 28; m++) {
+        const mx = cx + ox + (hRand() - 0.5) * rx * 1.9;
+        const my = cy + oy + (hRand() - 0.5) * ry * 1.9;
+        hCtx.fillStyle = m % 2 === 0 ? 'rgba(255,255,255,0.14)' : 'rgba(170,170,170,0.16)';
+        hCtx.beginPath();
+        hCtx.ellipse(mx, my, 12 + hRand() * 24, 6 + hRand() * 14, hRand() * Math.PI, 0, Math.PI * 2);
+        hCtx.fill();
+      }
+      hCtx.strokeStyle = '#b6b6b6';
+      hCtx.lineWidth = 11;
+      traceOrganic(hCtx, ox, oy);
+      hCtx.stroke();
+      hCtx.restore();
+
+      hCtx.save();
+      traceOrganic(hCtx, ox, oy);
+      hCtx.strokeStyle = '#4a4a4a';
+      hCtx.lineWidth = 8.5;
       hCtx.stroke();
       hCtx.restore();
 
@@ -1526,7 +1551,7 @@ function createSteppingStonePBR(aniso: number): PBRMaps {
     drawSlab(cx, cy, rx, ry, poly, pr, pg, pb, warm, 7100 + idx * 97);
   }
 
-  const normal = heightToNormalCanvas(height, 2.6);
+  const normal = heightToNormalCanvas(height, 3.85);
   return {
     map: finalizeTexture(albedo, aniso, true, 2.5, 2.0),
     normalMap: finalizeTexture(normal, aniso, false, 2.5, 2.0),
@@ -2783,11 +2808,11 @@ export function createMaterialLibrary(renderer: THREE.WebGLRenderer): MaterialLi
     steppingDrive: new THREE.MeshStandardMaterial({
       map: stepping.map,
       normalMap: stepping.normalMap,
-      normalScale: new THREE.Vector2(1.05, 1.05),
+      normalScale: new THREE.Vector2(1.55, 1.55),
       roughnessMap: stepping.roughnessMap,
-      roughness: 0.9,
+      roughness: 0.88,
       metalness: 0.02,
-      envMapIntensity: 0.32,
+      envMapIntensity: 0.34,
     }),
     bronzeMetal: new THREE.MeshStandardMaterial({
       color: new THREE.Color('#342a24'),
@@ -2842,11 +2867,11 @@ export function createMaterialLibrary(renderer: THREE.WebGLRenderer): MaterialLi
     mirrorGlass: new THREE.MeshPhysicalMaterial({
       map: mirrorReflTex,
       color: new THREE.Color('#f4efe8'),
-      roughness: 0.07,
-      metalness: 0.58,
-      clearcoat: 1.0,
-      clearcoatRoughness: 0.04,
-      envMapIntensity: 0.95,
+      roughness: 0.14,
+      metalness: 0.54,
+      clearcoat: 0.48,
+      clearcoatRoughness: 0.18,
+      envMapIntensity: 0.84,
     }),
     plasterWhite: new THREE.MeshStandardMaterial({
       color: new THREE.Color('#f3ede2'),
