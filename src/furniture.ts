@@ -208,6 +208,20 @@ function createSculptedChair(
   seat.receiveShadow = true;
   g.add(seat);
 
+  // Crisp dark-taupe tailored welt-piping seam around upholstered chair/stool cushion perimeter
+  const chairWeltMat = new THREE.MeshStandardMaterial({ color: 0x8f806e, roughness: 0.92 });
+  const weltY = seatH + 0.056;
+  for (const wz of [-0.214, 0.214]) {
+    const wBar = new THREE.Mesh(new THREE.CylinderGeometry(0.0055, 0.0055, 0.41, 8).rotateZ(Math.PI / 2), chairWeltMat);
+    wBar.position.set(0, weltY, wz);
+    g.add(wBar);
+  }
+  for (const wx of [-0.219, 0.219]) {
+    const wBar = new THREE.Mesh(new THREE.CylinderGeometry(0.0055, 0.0055, 0.40, 8).rotateX(Math.PI / 2), chairWeltMat);
+    wBar.position.set(wx, weltY, 0);
+    g.add(wBar);
+  }
+
   // Steam-bent curved teak crest rail + lower rail framing a woven-rattan cane backrest panel
   const backH = seatH > 0.55 ? 0.24 : 0.30;
   const topRail = new THREE.Mesh(new THREE.TorusGeometry(0.222, 0.021, 10, 22, Math.PI * 0.94), woodMat);
@@ -1841,18 +1855,42 @@ export function buildFurniture(scene: THREE.Scene, mats: MaterialLibrary): Furni
   base2.castShadow = true;
   sofa.add(base2);
 
+  const sofaWeltMat = new THREE.MeshStandardMaterial({ color: 0x8e7f6d, roughness: 0.92 });
+  const addCushionWelt = (parent: THREE.Object3D, cx: number, cy: number, cz: number, w: number, h: number, d: number, rx = 0) => {
+    const wg = new THREE.Group();
+    wg.position.set(cx, cy, cz);
+    wg.rotation.x = rx;
+    const hw = w / 2 - 0.014;
+    const hd = d / 2 - 0.014;
+    const topY = h / 2 - 0.014;
+    for (const wz of [-hd, hd]) {
+      const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.007, 0.007, w - 0.06, 8).rotateZ(Math.PI / 2), sofaWeltMat);
+      bar.position.set(0, topY, wz);
+      wg.add(bar);
+    }
+    for (const wx of [-hw, hw]) {
+      const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.007, 0.007, d - 0.06, 8).rotateX(Math.PI / 2), sofaWeltMat);
+      bar.position.set(wx, topY, 0);
+      wg.add(bar);
+    }
+    parent.add(wg);
+  };
+
   for (let i = 0; i < 3; i++) {
+    const cx = -1.12 + i * 1.12;
     const c = new THREE.Mesh(new RoundedBoxGeometry(1.06, 0.22, 0.94, 4, 0.06), mats.boucleLinen);
-    c.position.set(-1.12 + i * 1.12, 0.34, 0.63);
+    c.position.set(cx, 0.34, 0.63);
     c.castShadow = true;
     c.receiveShadow = true;
     sofa.add(c);
+    addCushionWelt(sofa, cx, 0.34, 0.63, 1.06, 0.22, 0.94);
   }
   const chaiseCush = new THREE.Mesh(new RoundedBoxGeometry(0.94, 0.22, 1.55, 4, 0.06), mats.boucleLinen);
   chaiseCush.position.set(-1.22, 0.34, -0.68);
   chaiseCush.castShadow = true;
   chaiseCush.receiveShadow = true;
   sofa.add(chaiseCush);
+  addCushionWelt(sofa, -1.22, 0.34, -0.68, 0.94, 0.22, 1.55);
 
   // Casually draped woven throw blanket over chaise foot
   const sofaThrowTop = new THREE.Mesh(new RoundedBoxGeometry(0.96, 0.04, 0.56, 3, 0.015), acc.throwAqua);
@@ -1868,11 +1906,16 @@ export function buildFurniture(scene: THREE.Scene, mats: MaterialLibrary): Furni
   backFrame.castShadow = true;
   sofa.add(backFrame);
   for (let i = 0; i < 3; i++) {
+    const bx = -1.1 + i * 1.1;
     const bc = new THREE.Mesh(new RoundedBoxGeometry(1.02, 0.42, 0.22, 4, 0.08), mats.boucleLinen);
-    bc.position.set(-1.1 + i * 1.1, 0.64, 0.88);
+    bc.position.set(bx, 0.64, 0.88);
     bc.rotation.x = -0.14;
     bc.castShadow = true;
     sofa.add(bc);
+    // Tailored dark-taupe top & side welt seam on each back cushion
+    const bw = new THREE.Mesh(new THREE.CylinderGeometry(0.007, 0.007, 0.92, 8).rotateZ(Math.PI / 2), sofaWeltMat);
+    bw.position.set(bx, 0.835, 0.845);
+    sofa.add(bw);
   }
 
   const pillowPos: [number, number, number, number, number][] = [
@@ -1921,8 +1964,8 @@ export function buildFurniture(scene: THREE.Scene, mats: MaterialLibrary): Furni
   }
   root.add(sofa);
 
-  // Live-Edge Curly-Koa Coffee Table + Ceramic Vessels & Art Books
-  const coffeeTop = new THREE.Mesh(new RoundedBoxGeometry(1.62, 0.085, 0.94, 4, 0.03), mats.curlyKoa);
+  // Live-Edge Hawaiian Monkeypod Coffee Table + Curated Coastal Vignette
+  const coffeeTop = new THREE.Mesh(new RoundedBoxGeometry(1.62, 0.085, 0.94, 4, 0.03), mats.monkeypodSlab);
   coffeeTop.position.set(3.25, F + 0.38, -3.15);
   coffeeTop.castShadow = true;
   coffeeTop.receiveShadow = true;
@@ -1933,40 +1976,76 @@ export function buildFurniture(scene: THREE.Scene, mats: MaterialLibrary): Furni
     leg.castShadow = true;
     root.add(leg);
   }
-  // Sculpted honed travertine / coral centerpiece bowl on coffee table
-  const coffeeBowl = new THREE.Mesh(BOWL_GEO, mats.coralStone);
-  coffeeBowl.scale.set(0.92, 0.82, 0.92);
-  coffeeBowl.position.set(2.88, F + 0.424, -3.16);
-  coffeeBowl.castShadow = true;
-  root.add(coffeeBowl);
-  // Clear glass water carafe & pair of tumblers on a travertine coaster tray
-  const coasterTray = new THREE.Mesh(new RoundedBoxGeometry(0.34, 0.014, 0.24, 2, 0.004), mats.coralStone);
-  coasterTray.position.set(3.26, F + 0.43, -2.92);
-  root.add(coasterTray);
-  const carafe = new THREE.Mesh(new THREE.CylinderGeometry(0.034, 0.052, 0.21, 16), mats.balustradeGlass);
-  carafe.position.set(3.18, F + 0.54, -2.92);
-  root.add(carafe);
-  for (const [tx, tz] of [[3.31, -2.97], [3.34, -2.86]]) {
-    const tumbler = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.024, 0.088, 12), mats.balustradeGlass);
-    tumbler.position.set(tx, F + 0.48, tz);
-    root.add(tumbler);
+  const tableTopY = F + 0.422;
+  // Sculptural matte stoneware tray with raised perimeter rim
+  const stonewareMat = new THREE.MeshStandardMaterial({ color: 0xd9d0c1, roughness: 0.78 });
+  const trayGroup = new THREE.Group();
+  trayGroup.position.set(2.96, tableTopY, -3.10);
+  trayGroup.rotation.y = -0.08;
+  const trayBase = new THREE.Mesh(new RoundedBoxGeometry(0.56, 0.016, 0.38, 2, 0.005), stonewareMat);
+  trayBase.position.y = 0.008;
+  trayBase.castShadow = true;
+  trayGroup.add(trayBase);
+  for (const rz of [-0.182, 0.182]) {
+    const rim = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.026, 0.016), stonewareMat);
+    rim.position.set(0, 0.022, rz);
+    trayGroup.add(rim);
   }
-  // Stacked hardcover architecture books + brass decorative sphere
-  const coffeeBook1 = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.036, 0.28), acc.bookMats[1]);
-  coffeeBook1.position.set(3.64, F + 0.44, -3.20);
-  coffeeBook1.rotation.y = 0.16;
-  root.add(coffeeBook1);
-  const coffeeBook2 = new THREE.Mesh(new THREE.BoxGeometry(0.33, 0.032, 0.24), acc.bookMats[5]);
-  coffeeBook2.position.set(3.65, F + 0.474, -3.19);
-  coffeeBook2.rotation.y = 0.05;
-  root.add(coffeeBook2);
-  const coffeeBook3 = new THREE.Mesh(new THREE.BoxGeometry(0.27, 0.024, 0.20), acc.bookMats[9]);
-  coffeeBook3.position.set(3.64, F + 0.502, -3.18);
-  coffeeBook3.rotation.y = -0.06;
-  root.add(coffeeBook3);
-  const brassOrb = new THREE.Mesh(new THREE.SphereGeometry(0.038, 14, 12), mats.brushedBrass);
-  brassOrb.position.set(3.64, F + 0.55, -3.18);
-  root.add(brassOrb);
+  for (const rx of [-0.272, 0.272]) {
+    const rim = new THREE.Mesh(new THREE.BoxGeometry(0.016, 0.026, 0.38), stonewareMat);
+    rim.position.set(rx, 0.022, 0);
+    trayGroup.add(rim);
+  }
+  // Low glazed ceramic bowl nestled inside stoneware tray
+  const coffeeBowl = new THREE.Mesh(BOWL_GEO, acc.ceramicTeal);
+  coffeeBowl.scale.set(0.74, 0.56, 0.74);
+  coffeeBowl.position.set(-0.11, 0.016, -0.01);
+  coffeeBowl.castShadow = true;
+  trayGroup.add(coffeeBowl);
+  // Sculpted natural branching cream-coral specimen beside the bowl
+  const coralSpecMat = new THREE.MeshStandardMaterial({ color: 0xf1e9db, roughness: 0.88 });
+  const coralGroup = new THREE.Group();
+  coralGroup.position.set(0.14, 0.022, 0.02);
+  for (const [angX, angZ, h, r] of [
+    [0.0, 0.0, 0.11, 0.018],
+    [0.42, 0.35, 0.095, 0.013],
+    [-0.38, 0.45, 0.088, 0.012],
+    [0.32, -0.46, 0.092, 0.013],
+    [-0.44, -0.34, 0.082, 0.011],
+  ]) {
+    const branch = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.55, r, h, 8), coralSpecMat);
+    branch.position.set(Math.sin(angZ) * h * 0.35, h * 0.48, Math.sin(angX) * h * 0.35);
+    branch.rotation.set(angX, 0, -angZ);
+    branch.castShadow = true;
+    coralGroup.add(branch);
+  }
+  trayGroup.add(coralGroup);
+  root.add(trayGroup);
+
+  // Two linen-bound surf & coastal architecture monographs with crisp cream page blocks
+  const sandLinenBookMat = new THREE.MeshStandardMaterial({ color: 0xcabca6, roughness: 0.88 });
+  const slateLinenBookMat = new THREE.MeshStandardMaterial({ color: 0x5c727e, roughness: 0.86 });
+  const pageBlockMat = new THREE.MeshStandardMaterial({ color: 0xf5efe4, roughness: 0.92 });
+  const addMonograph = (x: number, y: number, z: number, w: number, h: number, d: number, ry: number, coverMat: THREE.Material) => {
+    const bg = new THREE.Group();
+    bg.position.set(x, y, z);
+    bg.rotation.y = ry;
+    const pages = new THREE.Mesh(new THREE.BoxGeometry(w - 0.014, h - 0.008, d - 0.014), pageBlockMat);
+    bg.add(pages);
+    const cover = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), coverMat);
+    cover.scale.set(1, 0.24, 1);
+    cover.position.y = h * 0.42;
+    bg.add(cover);
+    const backCov = cover.clone();
+    backCov.position.y = -h * 0.42;
+    bg.add(backCov);
+    const spine = new THREE.Mesh(new THREE.BoxGeometry(0.014, h, d), coverMat);
+    spine.position.x = -w / 2 + 0.006;
+    bg.add(spine);
+    root.add(bg);
+  };
+  addMonograph(3.62, tableTopY + 0.020, -3.20, 0.39, 0.040, 0.29, 0.14, sandLinenBookMat);
+  addMonograph(3.63, tableTopY + 0.056, -3.19, 0.33, 0.032, 0.25, 0.04, slateLinenBookMat);
 
   // Sculpted leather & teak accent lounge chair on east side of Living 22
   const livChair = createLoungeChair(mats, acc.leather, mats.interiorWood);
@@ -2053,6 +2132,12 @@ export function buildFurniture(scene: THREE.Scene, mats: MaterialLibrary): Furni
   const isl1Kick = new THREE.Mesh(new THREE.BoxGeometry(3.72, 0.1, 1.04), mats.bronzeMetal);
   isl1Kick.position.set(9.85, F + 0.05, 1.35);
   isl1.add(isl1Kick);
+  // Warm 2700K recessed LED toe-kick glow strips tucked cleanly beneath Island 1 curly-koa overhang
+  for (const kz of [1.35 - 0.535, 1.35 + 0.535]) {
+    const ledStrip = new THREE.Mesh(new THREE.BoxGeometry(3.68, 0.018, 0.022), mats.coveGlow);
+    ledStrip.position.set(9.85, F + 0.095, kz);
+    isl1.add(ledStrip);
+  }
   const isl1Body = new THREE.Mesh(new RoundedBoxGeometry(3.85, counterH - 0.14, 1.16, 2, 0.01), mats.curlyKoa);
   isl1Body.position.set(9.85, F + 0.1 + (counterH - 0.14) / 2, 1.35);
   isl1Body.castShadow = true;
@@ -2176,6 +2261,12 @@ export function buildFurniture(scene: THREE.Scene, mats: MaterialLibrary): Furni
   const isl2Kick = new THREE.Mesh(new THREE.BoxGeometry(3.98, 0.1, 1.02), mats.bronzeMetal);
   isl2Kick.position.set(11.65, F + 0.05, 3.25);
   isl2.add(isl2Kick);
+  // Warm 2700K recessed LED toe-kick glow strips tucked cleanly beneath Island 2 curly-koa overhang
+  for (const kz of [3.25 - 0.525, 3.25 + 0.525]) {
+    const ledStrip = new THREE.Mesh(new THREE.BoxGeometry(3.94, 0.018, 0.022), mats.coveGlow);
+    ledStrip.position.set(11.65, F + 0.095, kz);
+    isl2.add(ledStrip);
+  }
   const isl2Body = new THREE.Mesh(new RoundedBoxGeometry(4.1, counterH - 0.14, 1.15, 2, 0.01), mats.curlyKoa);
   isl2Body.position.set(11.65, F + 0.1 + (counterH - 0.14) / 2, 3.25);
   isl2Body.castShadow = true;

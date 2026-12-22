@@ -674,18 +674,19 @@ function createConcretePBR(aniso: number, repeatX = 1, repeatY = 2): PBRMaps {
   const bandHeightOffset = new Float32Array(bands);
   const bandGrainFreq = new Float32Array(bands);
   for (let i = 0; i < bands; i++) {
-    bandShift[i] = (rand() - 0.5) * 20;
+    bandShift[i] = (rand() - 0.5) * 28;
     bandPhase[i] = rand() * 32;
-    bandHeightOffset[i] = (rand() - 0.5) * 22;
-    bandGrainFreq[i] = 16.0 + rand() * 10.0;
+    bandHeightOffset[i] = (rand() - 0.5) * 32;
+    bandGrainFreq[i] = 15.0 + rand() * 11.0;
   }
 
   for (let y = 0; y < S; y++) {
     const bIdx = Math.min(bands - 1, Math.floor(y / bh));
     const localY = y - bIdx * bh;
-    const isPourLift = (bIdx === 0 || bIdx === 5) && localY < 4.5;
-    const isSeam = localY < 3.0;
-    const isFin = localY >= 3.0 && localY < 6.0;
+    const isPourLift = (bIdx === 0 || bIdx === 5) && localY < 5.0;
+    const isLiftShadow = (bIdx === 0 || bIdx === 5) && localY >= 5.0 && localY < 11.0;
+    const isSeam = localY < 3.4;
+    const isFin = localY >= 3.4 && localY < 6.6;
     const bShift = bandShift[bIdx];
     const bPhase = bandPhase[bIdx];
     const bHOff = bandHeightOffset[bIdx];
@@ -710,35 +711,41 @@ function createConcretePBR(aniso: number, repeatX = 1, repeatY = 2): PBRMaps {
       const bughole = aggregate < 0.065 ? (0.065 - aggregate) * 8.5 : 0;
 
       let base =
-        180 +
+        176 +
         bShift +
-        (mottle - 0.5) * 28 +
-        (hydration - 0.5) * 18 +
-        (woodGrain - 0.5) * 24 -
-        bughole * 48;
+        (mottle - 0.5) * 32 +
+        (hydration - 0.5) * 20 +
+        (woodGrain - 0.5) * 38 -
+        bughole * 56;
       let hv =
-        172 +
+        170 +
         bHOff +
-        (woodGrain - 0.5) * 52 +
-        (aggregate - 0.5) * 14 -
-        bughole * 96;
-      let rv = 186 + (1 - mottle) * 38 + (1 - woodGrain) * 16 + bughole * 48;
+        (woodGrain - 0.5) * 78 +
+        (aggregate - 0.5) * 16 -
+        bughole * 108;
+      let rv = 184 + (1 - mottle) * 40 + (1 - woodGrain) * 22 + bughole * 52;
 
       if (isPourLift) {
-        // Deeper horizontal pour-lift cold joint with slight dark laitance shadow
+        // Deep horizontal pour-lift cold joint with dark laitance recess
+        base -= 58;
+        hv = 22;
+        rv = 248;
+      } else if (isLiftShadow) {
+        // Soft hydration shadow & mortar bleed directly beneath pour-lift line
+        const fade = 1 - (localY - 5.0) / 6.0;
+        base -= fade * 16;
+        hv -= fade * 18;
+        rv += fade * 12;
+      } else if (isSeam) {
+        // Crisp recessed cedar form-board joint groove
         base -= 44;
         hv = 42;
-        rv = 246;
-      } else if (isSeam) {
-        // Crisp recessed form-board joint groove
-        base -= 32;
-        hv = 66;
-        rv = 238;
+        rv = 242;
       } else if (isFin) {
-        // Subtle proud cement-paste fin squeezed between cedar form boards
-        base += 10;
-        hv = 224;
-        rv -= 14;
+        // Proud cement-paste fin squeezed between cedar form boards
+        base += 14;
+        hv = 234;
+        rv -= 16;
       }
 
       const idx = (y * S + x) * 4;
@@ -779,26 +786,26 @@ function createConcretePBR(aniso: number, repeatX = 1, repeatY = 2): PBRMaps {
       aCtx.arc(cx, cy, 18, 0, Math.PI * 2);
       aCtx.fill();
 
-      // Recessed dark beveled tie-rod cone interior (offset slight upper-left shadow)
-      const aGrad = aCtx.createRadialGradient(cx - 2.2, cy - 2.2, 1.5, cx, cy, 12.5);
-      aGrad.addColorStop(0, 'rgba(38, 36, 33, 0.94)');
-      aGrad.addColorStop(0.55, 'rgba(84, 80, 75, 0.80)');
-      aGrad.addColorStop(0.85, 'rgba(148, 144, 136, 0.45)');
-      aGrad.addColorStop(1, 'rgba(180, 176, 168, 0)');
+      // Recessed dark beveled snap-tie cone dimple (crisp upper-left shadow, subtle sun-catch lower rim)
+      const aGrad = aCtx.createRadialGradient(cx - 2.8, cy - 2.8, 1.8, cx, cy, 14.5);
+      aGrad.addColorStop(0, 'rgba(22, 20, 18, 0.97)');
+      aGrad.addColorStop(0.52, 'rgba(64, 60, 56, 0.86)');
+      aGrad.addColorStop(0.82, 'rgba(136, 132, 124, 0.52)');
+      aGrad.addColorStop(1, 'rgba(176, 172, 164, 0)');
       aCtx.fillStyle = aGrad;
       aCtx.beginPath();
-      aCtx.arc(cx, cy, 12.5, 0, Math.PI * 2);
+      aCtx.arc(cx, cy, 14.5, 0, Math.PI * 2);
       aCtx.fill();
 
       // Deep conical recess in height map for crisp normal-map shading
-      const hGrad = hCtx.createRadialGradient(cx, cy, 1.5, cx, cy, 13.0);
-      hGrad.addColorStop(0, '#0c0c0c');
-      hGrad.addColorStop(0.55, '#464646');
-      hGrad.addColorStop(0.88, '#9e9e9e');
-      hGrad.addColorStop(1, 'rgba(176,176,176,0)');
+      const hGrad = hCtx.createRadialGradient(cx, cy, 1.5, cx, cy, 15.0);
+      hGrad.addColorStop(0, '#050505');
+      hGrad.addColorStop(0.52, '#343434');
+      hGrad.addColorStop(0.86, '#969696');
+      hGrad.addColorStop(1, 'rgba(172,172,172,0)');
       hCtx.fillStyle = hGrad;
       hCtx.beginPath();
-      hCtx.arc(cx, cy, 13.0, 0, Math.PI * 2);
+      hCtx.arc(cx, cy, 15.0, 0, Math.PI * 2);
       hCtx.fill();
 
       // Matte interior roughness inside cone
@@ -1262,15 +1269,15 @@ function createLinenPBR(aniso: number): PBRMaps {
         : weftProfile * 0.78 + warpProfile * 0.22;
       const valley = 1.0 - crown;
 
-      // Subtle bouclé nubs where slub peaks
-      const nub = slub > 0.68 ? (slub - 0.68) * 34 : 0;
+      // Tactile warm oatmeal-linen bouclé weave with pronounced thread contrast
+      const nub = slub > 0.66 ? (slub - 0.66) * 40 : 0;
       const threadTint = overWarp ? warpTone[tx] : weftTone[ty];
-      const shade = (crown - 0.5) * 20 - valley * 14 + threadTint * 0.55 + (slub - 0.5) * 10 + nub * 0.4 + micro;
+      const shade = (crown - 0.5) * 30 - valley * 22 + threadTint * 0.82 + (slub - 0.5) * 14 + nub * 0.48 + micro;
 
       const idx = (y * S + x) * 4;
-      aImg.data[idx] = clamp255(234 + shade);
-      aImg.data[idx + 1] = clamp255(226 + shade * 0.96);
-      aImg.data[idx + 2] = clamp255(211 + shade * 0.90);
+      aImg.data[idx] = clamp255(215 + shade);
+      aImg.data[idx + 1] = clamp255(202 + shade * 0.96);
+      aImg.data[idx + 2] = clamp255(182 + shade * 0.90);
       aImg.data[idx + 3] = 255;
 
       const hv = clamp255(78 + crown * 126 + nub * 1.4 + micro * 1.2);
@@ -1747,6 +1754,59 @@ function createPoolWeirMosaicPBR(aniso: number): PBRMaps {
     map: finalizeTexture(albedo, aniso, true, 9, 2.2),
     normalMap: finalizeTexture(normal, aniso, false, 9, 2.2),
     roughnessMap: finalizeTexture(rough, aniso, false, 9, 2.2),
+  };
+}
+
+// 13d-2. Iridescent Cobalt-Turquoise 1"x1" Glass Mosaic Waterline Tile (6-inch pool perimeter band)
+function createWaterlineMosaicPBR(aniso: number): PBRMaps {
+  const S = 512;
+  const [albedo, aCtx] = makeCanvas(S);
+  const [height, hCtx] = makeCanvas(S);
+  const [rough, rCtx] = makeCanvas(S);
+  const rand = mulberry32(2619);
+
+  // Crisp light slate-aqua grout lines
+  aCtx.fillStyle = '#9dbbc6';
+  aCtx.fillRect(0, 0, S, S);
+  hCtx.fillStyle = '#484848';
+  hCtx.fillRect(0, 0, S, S);
+  rCtx.fillStyle = '#cfcfcf';
+  rCtx.fillRect(0, 0, S, S);
+
+  // 4 rows of 1.5" iridescent glass tesserae per 6-inch (0.15 m) waterline band
+  const step = 64;
+  const palette: [number, number, number][] = [
+    [12, 74, 134],   // deep cobalt glass
+    [16, 102, 152],  // cerulean-teal glass
+    [22, 138, 166],  // iridescent turquoise
+    [10, 88, 128],   // ocean sapphire
+    [34, 162, 184],  // sunlit aqua highlight tile
+    [14, 62, 116],   // midnight cobalt accent
+  ];
+  for (let y = 0; y < S; y += step) {
+    for (let x = 0; x < S; x += step) {
+      const [pr, pg, pb] = palette[Math.floor(rand() * palette.length)];
+      const shimmer = (rand() - 0.5) * 26;
+      const g = aCtx.createLinearGradient(x, y, x + step, y + step);
+      g.addColorStop(0, `rgb(${clamp255(pr + shimmer + 16)},${clamp255(pg + shimmer + 20)},${clamp255(pb + shimmer + 22)})`);
+      g.addColorStop(1, `rgb(${clamp255(pr + shimmer - 10)},${clamp255(pg + shimmer - 8)},${clamp255(pb + shimmer - 6)})`);
+      aCtx.fillStyle = g;
+      aCtx.fillRect(x + 3, y + 3, step - 6, step - 6);
+      // Subtle specular glass bevel edge
+      aCtx.strokeStyle = 'rgba(180, 238, 250, 0.28)';
+      aCtx.lineWidth = 1.5;
+      aCtx.strokeRect(x + 4, y + 4, step - 8, step - 8);
+      hCtx.fillStyle = '#e6e6e6';
+      hCtx.fillRect(x + 3, y + 3, step - 6, step - 6);
+      rCtx.fillStyle = '#1d1d1d';
+      rCtx.fillRect(x + 3, y + 3, step - 6, step - 6);
+    }
+  }
+  const normal = heightToNormalCanvas(height, 2.2);
+  return {
+    map: finalizeTexture(albedo, aniso, true, 16, 1),
+    normalMap: finalizeTexture(normal, aniso, false, 16, 1),
+    roughnessMap: finalizeTexture(rough, aniso, false, 16, 1),
   };
 }
 
@@ -2549,6 +2609,7 @@ export interface MaterialLibrary {
   tropicalLawn: THREE.MeshStandardMaterial;
   mossRock: THREE.MeshStandardMaterial;
   poolWeirMosaic: THREE.MeshPhysicalMaterial;
+  waterlineMosaic: THREE.MeshPhysicalMaterial;
   aoShadow: THREE.MeshBasicMaterial;
 }
 
@@ -2600,6 +2661,7 @@ export function createMaterialLibrary(renderer: THREE.WebGLRenderer): MaterialLi
   const tropicalGrass = createTropicalGrassPBR(aniso, 32, 12);
   const mossRock = createMossRockPBR(aniso, 4.5, 1.1);
   const poolWeir = createPoolWeirMosaicPBR(aniso);
+  const waterlinePBR = createWaterlineMosaicPBR(aniso);
   const mtnPBR = createMountainCanopyPBR(aniso);
   const courtPBR = createMotorCourtPBR(aniso);
   const monkeypodPBR = createMonkeypodSlabPBR(aniso);
@@ -2698,11 +2760,11 @@ export function createMaterialLibrary(renderer: THREE.WebGLRenderer): MaterialLi
     concrete: new THREE.MeshStandardMaterial({
       map: conc.map,
       normalMap: conc.normalMap,
-      normalScale: new THREE.Vector2(1.38, 1.38),
+      normalScale: new THREE.Vector2(1.82, 1.82),
       roughnessMap: conc.roughnessMap,
-      roughness: 0.88,
+      roughness: 0.89,
       metalness: 0.02,
-      envMapIntensity: 0.56,
+      envMapIntensity: 0.50,
     }),
     cedarTG: new THREE.MeshStandardMaterial({
       map: cedar.map,
@@ -2790,11 +2852,11 @@ export function createMaterialLibrary(renderer: THREE.WebGLRenderer): MaterialLi
     boucleLinen: new THREE.MeshStandardMaterial({
       map: linen.map,
       normalMap: linen.normalMap,
-      normalScale: new THREE.Vector2(1.22, 1.22),
+      normalScale: new THREE.Vector2(1.55, 1.55),
       roughnessMap: linen.roughnessMap,
-      roughness: 0.90,
+      roughness: 0.92,
       metalness: 0.0,
-      envMapIntensity: 0.42,
+      envMapIntensity: 0.28,
     }),
     sand: new THREE.MeshStandardMaterial({
       map: sand.map,
@@ -2866,12 +2928,12 @@ export function createMaterialLibrary(renderer: THREE.WebGLRenderer): MaterialLi
     }),
     mirrorGlass: new THREE.MeshPhysicalMaterial({
       map: mirrorReflTex,
-      color: new THREE.Color('#f4efe8'),
-      roughness: 0.14,
-      metalness: 0.54,
-      clearcoat: 0.48,
-      clearcoatRoughness: 0.18,
-      envMapIntensity: 0.84,
+      color: new THREE.Color('#ebe5dc'),
+      roughness: 0.24,
+      metalness: 0.40,
+      clearcoat: 0.14,
+      clearcoatRoughness: 0.36,
+      envMapIntensity: 0.46,
     }),
     plasterWhite: new THREE.MeshStandardMaterial({
       color: new THREE.Color('#f3ede2'),
@@ -2962,6 +3024,17 @@ export function createMaterialLibrary(renderer: THREE.WebGLRenderer): MaterialLi
       roughness: 0.9,
       metalness: 0.02,
       envMapIntensity: 0.28,
+    }),
+    waterlineMosaic: new THREE.MeshPhysicalMaterial({
+      map: waterlinePBR.map,
+      normalMap: waterlinePBR.normalMap,
+      normalScale: new THREE.Vector2(1.05, 1.05),
+      roughnessMap: waterlinePBR.roughnessMap,
+      roughness: 0.12,
+      metalness: 0.18,
+      clearcoat: 1.0,
+      clearcoatRoughness: 0.06,
+      envMapIntensity: 1.45,
     }),
     poolWeirMosaic: new THREE.MeshPhysicalMaterial({
       map: poolWeir.map,

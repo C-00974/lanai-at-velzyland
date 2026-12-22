@@ -2908,7 +2908,7 @@ export function buildEnvironment(
   addBounceLight(3.2, LEVELS.MAIN + 1.35, -1.6, 0xffd59c, 2.5, 11);
   addBounceLight(9.8, LEVELS.MAIN + 1.55, 1.2, 0xffcf8e, 2.6, 12);
   addBounceLight(1.6, LEVELS.MAIN + 1.8, 2.6, 0xffd699, 2.3, 11);
-  addBounceLight(16.8, LEVELS.UPPER + 1.4, 2.6, 0xffe0b5, 2.1, 9);
+  addBounceLight(16.4, LEVELS.UPPER + 2.38, 2.8, 0xffe0b5, 1.8, 9);
 
   // Dedicated 2700K architectural accent light pools (subtle at midday, warm inviting pools at Golden Hour & Twilight)
   const archLights: { light: THREE.PointLight; baseIntensity: number }[] = [];
@@ -2921,8 +2921,10 @@ export function buildEnvironment(
   // A007/A008 Y-stair handrail LED & mezzanine fascia wash
   addArchLight(2.1, LEVELS.MAIN + 1.55, 2.85, 0xffc980, 3.8, 8.5);
   addArchLight(5.1, LEVELS.UPPER - 0.35, 4.1, 0xffc575, 4.2, 9.0);
-  // Kitchen 18 backlit ceiling coffer glow & coral column-top cove pools
+  // Kitchen 18 backlit ceiling coffer glow, dual island 2700K toe-kick floor wash & coral column-top cove pools
   addArchLight(11.1, LEVELS.MAIN + 2.55, 2.4, 0xffca7a, 5.0, 10.0);
+  addArchLight(9.85, LEVELS.MAIN + 0.14, 0.72, 0xffc26c, 2.4, 5.5);
+  addArchLight(11.65, LEVELS.MAIN + 0.14, 2.62, 0xffc26c, 2.2, 5.5);
   addArchLight(6.1, LEVELS.MAIN + 2.75, 0.0, 0xffc672, 3.2, 7.5);
   addArchLight(12.2, LEVELS.MAIN + 2.75, 0.0, 0xffc672, 3.2, 7.5);
   // Primary Bath 31 floating curly-koa vanity under-glow & softly elevated ceiling vanity wash (avoids direct mirror glare)
@@ -3839,11 +3841,12 @@ export function buildEnvironment(
   const copingMat = mats.coralStone;
   const groutMat = new THREE.MeshStandardMaterial({ color: 0x6f685d, roughness: 0.9 });
   const wetStoneMat = new THREE.MeshPhysicalMaterial({
-    color: 0xa89f8e,
-    roughness: 0.16,
+    color: 0x8b8170,
+    roughness: 0.13,
     metalness: 0.02,
-    clearcoat: 0.72,
-    clearcoatRoughness: 0.14,
+    clearcoat: 0.92,
+    clearcoatRoughness: 0.10,
+    envMapIntensity: 1.05,
   });
   const nSegs = 13;
   const segLenN = (pw + 0.14) / nSegs;
@@ -3872,10 +3875,15 @@ export function buildEnvironment(
       poolGroup.add(slab);
     }
   }
-  // Glossy darkened wet-stone inner edge lip + infinity weir crest sheen
-  const wetLipS = new THREE.Mesh(new THREE.BoxGeometry(pw - 0.28, 0.036, 0.07), wetStoneMat);
-  wetLipS.position.set(px, poolTopY + 0.002, pz + pd / 2 - 0.165);
+  // Glossy darkened wet-stone inner edge lip along South, East & West honed coral coping + infinity weir crest sheen
+  const wetLipS = new THREE.Mesh(new THREE.BoxGeometry(pw - 0.26, 0.038, 0.085), wetStoneMat);
+  wetLipS.position.set(px, poolTopY + 0.012, pz + pd / 2 - 0.155);
   poolGroup.add(wetLipS);
+  for (const sideSign of [-1, 1]) {
+    const wetLipSide = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.038, pd - 0.26), wetStoneMat);
+    wetLipSide.position.set(px + sideSign * (pw / 2 - 0.155), poolTopY + 0.012, pz);
+    poolGroup.add(wetLipSide);
+  }
   const wetWeirCrest = new THREE.Mesh(new THREE.BoxGeometry(pw - 0.16, 0.026, 0.24), wetStoneMat);
   wetWeirCrest.position.set(px, poolTopY - 0.048, pz - pd / 2);
   poolGroup.add(wetWeirCrest);
@@ -3894,13 +3902,40 @@ export function buildEnvironment(
   poolFloor.position.set(px, poolTopY - poolDepth, pz);
   poolGroup.add(poolFloor);
 
-  const innerN = new THREE.Mesh(new THREE.PlaneGeometry(pw - 0.5, poolDepth), mats.poolTile);
-  innerN.position.set(px, poolTopY - poolDepth / 2, pz - pd / 2 + 0.16);
+  const innerN = new THREE.Mesh(new THREE.PlaneGeometry(pw - 0.28, poolDepth), mats.poolTile);
+  innerN.position.set(px, poolTopY - poolDepth / 2, pz - pd / 2 + 0.148);
   poolGroup.add(innerN);
-  const innerS = new THREE.Mesh(new THREE.PlaneGeometry(pw - 0.5, poolDepth), mats.poolTile);
+  const innerS = new THREE.Mesh(new THREE.PlaneGeometry(pw - 0.28, poolDepth), mats.poolTile);
   innerS.rotation.y = Math.PI;
-  innerS.position.set(px, poolTopY - poolDepth / 2, pz + pd / 2 - 0.16);
+  innerS.position.set(px, poolTopY - poolDepth / 2, pz + pd / 2 - 0.148);
   poolGroup.add(innerS);
+  const innerW = new THREE.Mesh(new THREE.PlaneGeometry(pd - 0.28, poolDepth), mats.poolTile);
+  innerW.rotation.y = Math.PI / 2;
+  innerW.position.set(px - pw / 2 + 0.148, poolTopY - poolDepth / 2, pz);
+  poolGroup.add(innerW);
+  const innerE = new THREE.Mesh(new THREE.PlaneGeometry(pd - 0.28, poolDepth), mats.poolTile);
+  innerE.rotation.y = -Math.PI / 2;
+  innerE.position.set(px + pw / 2 - 0.148, poolTopY - poolDepth / 2, pz);
+  poolGroup.add(innerE);
+
+  // Crisp 6-inch (0.15 m) iridescent cobalt-turquoise glass mosaic waterline tile band around all 4 inner pool walls
+  const wlH = 0.15;
+  const wlY = poolTopY - 0.095;
+  const wlN = new THREE.Mesh(new THREE.PlaneGeometry(pw - 0.29, wlH), mats.waterlineMosaic);
+  wlN.position.set(px, wlY - 0.025, pz - pd / 2 + 0.154);
+  poolGroup.add(wlN);
+  const wlS = new THREE.Mesh(new THREE.PlaneGeometry(pw - 0.29, wlH), mats.waterlineMosaic);
+  wlS.rotation.y = Math.PI;
+  wlS.position.set(px, wlY, pz + pd / 2 - 0.154);
+  poolGroup.add(wlS);
+  const wlW = new THREE.Mesh(new THREE.PlaneGeometry(pd - 0.29, wlH), mats.waterlineMosaic);
+  wlW.rotation.y = Math.PI / 2;
+  wlW.position.set(px - pw / 2 + 0.154, wlY, pz);
+  poolGroup.add(wlW);
+  const wlE = new THREE.Mesh(new THREE.PlaneGeometry(pd - 0.29, wlH), mats.waterlineMosaic);
+  wlE.rotation.y = -Math.PI / 2;
+  wlE.position.set(px + pw / 2 - 0.154, wlY, pz);
+  poolGroup.add(wlE);
 
   // Submerged Turquoise Mosaic Entry Steps (east-south corner inside pool) & Ocean-Facing Baja Swim-Out Bench
   const subStepMat = mats.poolTile;

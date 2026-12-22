@@ -1694,41 +1694,134 @@ export function buildHouse(scene: THREE.Scene, mats: MaterialLibrary): HouseSyst
   addBox(root, 9.35, 0.016, 0.022, -8.1, 1.012, 11.39, mats.coveGlow, false, false);
   addBox(root, 10.55, 0.016, 0.022, 4.9, 1.012, 11.39, mats.coveGlow, false, false);
 
-  // 3-Tier Architectural Dark Basalt / Blue-Stone Cascading Entry Water Feature beside Garden Stair (entry4.jpg!)
+  // 3-Tier Architectural Wet Volcanic-Basalt Cascading Entry Water Feature beside Garden Stair (entry4.jpg!)
   const cascadeBaseX = -4.25;
   const cascadeBaseZ = 11.65;
-  addBox(root, 2.78, 0.16, 1.92, cascadeBaseX, 0.08, cascadeBaseZ - 0.16, mats.basaltRock);
-  addBox(root, 2.54, 0.04, 1.68, cascadeBaseX, 0.165, cascadeBaseZ - 0.16, mats.poolWeirMosaic, false, false);
-  const cascadeFoamMat = new THREE.MeshStandardMaterial({
-    color: 0xeaf6f9,
-    emissive: 0x8ad2de,
-    emissiveIntensity: 0.12,
-    roughness: 0.28,
-    transparent: true,
-    opacity: 0.82,
+  const wetBasaltMat = new THREE.MeshPhysicalMaterial({
+    color: new THREE.Color('#23262a'),
+    normalMap: mats.basaltRock.normalMap,
+    normalScale: new THREE.Vector2(1.15, 1.15),
+    roughness: 0.22,
+    metalness: 0.05,
+    clearcoat: 0.88,
+    clearcoatRoughness: 0.14,
+    envMapIntensity: 0.95,
   });
+  const pebbleBedMat = new THREE.MeshPhysicalMaterial({
+    color: new THREE.Color('#1c1f22'),
+    roughness: 0.28,
+    metalness: 0.04,
+    clearcoat: 0.65,
+    clearcoatRoughness: 0.22,
+  });
+  const deepCascadeWaterMat = new THREE.MeshPhysicalMaterial({
+    color: new THREE.Color('#0c4f58'),
+    roughness: 0.08,
+    metalness: 0.06,
+    clearcoat: 1.0,
+    clearcoatRoughness: 0.05,
+    transparent: true,
+    opacity: 0.74,
+    envMapIntensity: 1.15,
+  });
+  const waterCurtainMat = new THREE.MeshPhysicalMaterial({
+    color: new THREE.Color('#6ec0ca'),
+    roughness: 0.10,
+    metalness: 0.04,
+    clearcoat: 1.0,
+    clearcoatRoughness: 0.06,
+    transparent: true,
+    opacity: 0.44,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+    envMapIntensity: 1.25,
+  });
+  const cascadeFoamMat = new THREE.MeshStandardMaterial({
+    color: new THREE.Color('#edf5f7'),
+    roughness: 0.42,
+    metalness: 0.0,
+    transparent: true,
+    opacity: 0.78,
+  });
+
+  // Recessed dark river-pebble catch basin at bottom of cascade (outer basalt curb + recessed pebble bed + translucent teal water)
+  addBox(root, 2.86, 0.11, 2.02, cascadeBaseX, 0.055, cascadeBaseZ - 0.14, wetBasaltMat);
+  // Raised perimeter basalt coping walls framing the recessed catch pool
+  addBox(root, 2.86, 0.13, 0.16, cascadeBaseX, 0.155, cascadeBaseZ + 0.79, wetBasaltMat);
+  addBox(root, 0.16, 0.13, 1.86, cascadeBaseX - 1.35, 0.155, cascadeBaseZ - 0.14, wetBasaltMat);
+  addBox(root, 0.16, 0.13, 1.86, cascadeBaseX + 1.35, 0.155, cascadeBaseZ - 0.14, wetBasaltMat);
+  // Recessed dark river-pebble catch basin floor + smooth wet volcanic cobbles
+  addBox(root, 2.54, 0.025, 1.66, cascadeBaseX, 0.118, cascadeBaseZ - 0.10, pebbleBedMat, false, true);
+  const cobbleGeo = new THREE.SphereGeometry(0.058, 10, 7);
+  for (let p = 0; p < 44; p++) {
+    const px = cascadeBaseX + (((p * 73) % 100) / 100 - 0.5) * 2.34;
+    const pz = cascadeBaseZ + 0.18 + (((p * 41) % 100) / 100) * 0.48;
+    const cob = new THREE.Mesh(cobbleGeo, pebbleBedMat);
+    const sx = 0.75 + ((p * 29) % 10) * 0.06;
+    const sz = 0.70 + ((p * 17) % 10) * 0.055;
+    cob.scale.set(sx, 0.36, sz);
+    cob.position.set(px, 0.136, pz);
+    cob.rotation.y = p * 0.9;
+    root.add(cob);
+  }
+  // Deep translucent teal-emerald water surface over the pebble catch basin
+  const catchWater = new THREE.Mesh(new THREE.PlaneGeometry(2.54, 1.68).rotateX(-Math.PI / 2), deepCascadeWaterMat);
+  catchWater.position.set(cascadeBaseX, 0.182, cascadeBaseZ - 0.10);
+  root.add(catchWater);
+
   for (let t = 0; t < 3; t++) {
     const tierW = 2.48 - t * 0.20;
     const tierH = 0.44 + (2 - t) * 0.35;
     const tierZ = cascadeBaseZ - (2 - t) * 0.46;
-    // Crisp dark blue-stone / basalt weir riser & overhanging stone spill ledge
-    addBox(root, tierW, tierH, 0.48, cascadeBaseX, tierH / 2, tierZ, mats.basaltRock);
-    addBox(root, tierW + 0.10, 0.055, 0.54, cascadeBaseX, tierH + 0.028, tierZ, mats.basaltRock);
-    // Shimmering turquoise pool basin atop each tier
-    addBox(root, tierW - 0.16, 0.022, 0.36, cascadeBaseX, tierH + 0.056, tierZ, mats.poolWeirMosaic, false, false);
-    // Falling translucent water sheet + aerated foam lip at base of each spill
-    const waterLip = new THREE.Mesh(
-      new THREE.PlaneGeometry(tierW - 0.22, 0.36),
-      mats.poolWeirMosaic
+    // Wet volcanic-basalt weir riser & overhanging bullnose spillway ledge
+    addBox(root, tierW, tierH, 0.48, cascadeBaseX, tierH / 2, tierZ, wetBasaltMat);
+    addBox(root, tierW + 0.12, 0.058, 0.56, cascadeBaseX, tierH + 0.029, tierZ + 0.01, wetBasaltMat);
+    // Low side basalt cheek curbs flanking each spillway basin
+    addBox(root, 0.09, 0.036, 0.44, cascadeBaseX - tierW / 2 - 0.01, tierH + 0.068, tierZ - 0.02, wetBasaltMat);
+    addBox(root, 0.09, 0.036, 0.44, cascadeBaseX + tierW / 2 + 0.01, tierH + 0.068, tierZ - 0.02, wetBasaltMat);
+    // Dark submerged river-pebble basin bed + deep translucent teal-emerald water atop each tier
+    addBox(root, tierW - 0.14, 0.014, 0.38, cascadeBaseX, tierH + 0.058, tierZ - 0.01, pebbleBedMat, false, true);
+    const tierWater = new THREE.Mesh(
+      new THREE.PlaneGeometry(tierW - 0.14, 0.40).rotateX(-Math.PI / 2),
+      deepCascadeWaterMat
     );
-    waterLip.position.set(cascadeBaseX, tierH - 0.15, tierZ + 0.265);
-    root.add(waterLip);
-    const foamLip = new THREE.Mesh(
-      new THREE.BoxGeometry(tierW - 0.24, 0.028, 0.06),
+    tierWater.position.set(cascadeBaseX, tierH + 0.072, tierZ + 0.01);
+    root.add(tierWater);
+
+    // Crisp lacy white-foam crest lip right at the overhanging basalt weir edge
+    const crestFoam = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.016, 0.018, tierW - 0.20, 10).rotateZ(Math.PI / 2),
       cascadeFoamMat
     );
-    foamLip.position.set(cascadeBaseX, tierH - 0.33, tierZ + 0.285);
-    root.add(foamLip);
+    crestFoam.scale.set(1, 0.55, 1.15);
+    crestFoam.position.set(cascadeBaseX, tierH + 0.062, tierZ + 0.278);
+    root.add(crestFoam);
+
+    // Angled shimmering translucent falling water-curtain sheet over the wet spillway face
+    const dropH = t === 2 ? tierH - 0.12 : 0.36;
+    const waterCurtain = new THREE.Mesh(new THREE.PlaneGeometry(tierW - 0.22, dropH), waterCurtainMat);
+    waterCurtain.position.set(cascadeBaseX, tierH + 0.055 - dropH / 2, tierZ + 0.295);
+    waterCurtain.rotation.x = -0.11;
+    root.add(waterCurtain);
+
+    // Delicate vertical water-ribbon shimmer streaks & lacy aerated foam plunge collar at base of each drop
+    const splashY = t === 2 ? 0.192 : tierH - 0.278;
+    const splashZ = tierZ + 0.315;
+    for (let s = 0; s < 9; s++) {
+      const fx = cascadeBaseX + ((s / 8) - 0.5) * (tierW - 0.36);
+      const streak = new THREE.Mesh(
+        new THREE.PlaneGeometry(0.028 + (s % 3) * 0.012, dropH * 0.94),
+        cascadeFoamMat
+      );
+      streak.position.set(fx, tierH + 0.05 - dropH / 2, tierZ + 0.302);
+      streak.rotation.x = -0.11;
+      root.add(streak);
+
+      const foamPuff = new THREE.Mesh(new THREE.SphereGeometry(0.032 + (s % 2) * 0.014, 8, 6), cascadeFoamMat);
+      foamPuff.scale.set(2.2, 0.35, 1.15);
+      foamPuff.position.set(fx, splashY, splashZ + (s % 2) * 0.018);
+      root.add(foamPuff);
+    }
   }
 
   // Subtle architectural contact-AO shadow decals grounding key interior piers & Y-stair base at midday
@@ -2295,9 +2388,15 @@ export function buildHouse(scene: THREE.Scene, mats: MaterialLibrary): HouseSyst
   // 3-Leaf Slider D27 (186" x 88" = 4.724 x 2.235 m) centered at (17.961, 3.6562) running along Z!
   buildSlidingDoor(root, sliders, 17.961, U, 3.6562, 4.724, 2.235, 3, 'z', -1, mats, false, 0.48);
   addBox(root, 1.38, 0.24, 6.2, 18.72, U - 0.12, 3.0, mats.coralStone);
-  // Weathered honey-teak D27 balcony threshold curb & perimeter decking trim matching coastal decks
-  addBox(root, 0.28, 0.065, 6.2, 18.18, U + 0.025, 3.0, mats.teakDeck);
-  addBox(root, 0.16, 0.055, 6.2, 19.32, U + 0.02, 3.0, mats.teakDeck);
+  // Crisp flush dark-bronze recessed multi-rail slider sill pan, drainage channels & teak-to-coral balcony threshold trim
+  addBox(root, 0.036, 0.020, 4.96, 17.822, U + 0.008, 3.6562, mats.bronzeMetal, false, true); // interior hardwood-to-track transition nosing
+  addBox(root, 0.255, 0.018, 4.96, 17.961, U + 0.009, 3.6562, mats.bronzeMetal, false, true); // recessed bronze sill pan
+  for (const dx of [-0.028, 0.028]) {
+    addBox(root, 0.014, 0.008, 4.86, 17.961 + dx, U + 0.019, 3.6562, mats.darkSteel, false, false); // weep/drainage channel slots
+  }
+  addBox(root, 0.21, 0.026, 6.2, 18.195, U + 0.004, 3.0, mats.teakDeck); // flush honey-teak balcony threshold plank
+  addBox(root, 0.018, 0.028, 6.2, 18.308, U + 0.005, 3.0, mats.bronzeMetal, false, true); // crisp bronze L-angle teak-to-coral reveal
+  addBox(root, 0.16, 0.026, 6.2, 19.32, U + 0.004, 3.0, mats.teakDeck); // flush outer balcony teak edge trim
   buildCableRailing(root, 19.32, 0.0, 19.32, 6.0, U, mats);
 
   // EXACT A019 W18: 4-Panel Sliding Window on Primary Bedroom 33 East Wall (x = 18.241)
