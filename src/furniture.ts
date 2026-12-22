@@ -1198,8 +1198,13 @@ export function buildFurniture(scene: THREE.Scene, mats: MaterialLibrary): Furni
   // =========================================================================
   // 1. LIVING 22 (x = 0.6..5.8, z = -5.4..-0.8 on F)
   // =========================================================================
-  const livingRug = new THREE.Mesh(new RoundedBoxGeometry(4.6, 0.022, 3.6, 2, 0.008), mats.seagrassRug);
-  livingRug.position.set(3.05, F + 0.011, -3.1);
+  // Stitched cream-cotton woven border backing beneath the seagrass/jute field
+  const livingRugBorder = new THREE.Mesh(new RoundedBoxGeometry(4.78, 0.018, 3.78, 2, 0.006), mats.boucleLinen);
+  livingRugBorder.position.set(3.05, F + 0.009, -3.1);
+  livingRugBorder.receiveShadow = true;
+  root.add(livingRugBorder);
+  const livingRug = new THREE.Mesh(new RoundedBoxGeometry(4.56, 0.024, 3.56, 2, 0.008), mats.seagrassRug);
+  livingRug.position.set(3.05, F + 0.012, -3.1);
   livingRug.receiveShadow = true;
   root.add(livingRug);
 
@@ -1278,21 +1283,40 @@ export function buildFurniture(scene: THREE.Scene, mats: MaterialLibrary): Furni
     leg.castShadow = true;
     root.add(leg);
   }
-  const vase1 = createCeramicVase(acc.ceramicIvory, 0.85);
-  vase1.position.set(2.86, F + 0.425, -3.18);
-  root.add(vase1);
-  const vase2 = createCeramicVase(acc.ceramicTeal, 0.62);
-  vase2.position.set(3.1, F + 0.425, -3.0);
-  root.add(vase2);
-  // Stacked hardcover architecture books
-  const coffeeBook1 = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.036, 0.27), acc.bookMats[1]);
-  coffeeBook1.position.set(3.62, F + 0.44, -3.16);
-  coffeeBook1.rotation.y = 0.18;
+  // Sculpted honed travertine / coral centerpiece bowl on coffee table
+  const coffeeBowl = new THREE.Mesh(BOWL_GEO, mats.coralStone);
+  coffeeBowl.scale.set(0.92, 0.82, 0.92);
+  coffeeBowl.position.set(2.88, F + 0.424, -3.16);
+  coffeeBowl.castShadow = true;
+  root.add(coffeeBowl);
+  // Clear glass water carafe & pair of tumblers on a travertine coaster tray
+  const coasterTray = new THREE.Mesh(new RoundedBoxGeometry(0.34, 0.014, 0.24, 2, 0.004), mats.coralStone);
+  coasterTray.position.set(3.26, F + 0.43, -2.92);
+  root.add(coasterTray);
+  const carafe = new THREE.Mesh(new THREE.CylinderGeometry(0.034, 0.052, 0.21, 16), mats.balustradeGlass);
+  carafe.position.set(3.18, F + 0.54, -2.92);
+  root.add(carafe);
+  for (const [tx, tz] of [[3.31, -2.97], [3.34, -2.86]]) {
+    const tumbler = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.024, 0.088, 12), mats.balustradeGlass);
+    tumbler.position.set(tx, F + 0.48, tz);
+    root.add(tumbler);
+  }
+  // Stacked hardcover architecture books + brass decorative sphere
+  const coffeeBook1 = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.036, 0.28), acc.bookMats[1]);
+  coffeeBook1.position.set(3.64, F + 0.44, -3.20);
+  coffeeBook1.rotation.y = 0.16;
   root.add(coffeeBook1);
-  const coffeeBook2 = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.03, 0.23), acc.bookMats[5]);
-  coffeeBook2.position.set(3.63, F + 0.473, -3.15);
-  coffeeBook2.rotation.y = 0.06;
+  const coffeeBook2 = new THREE.Mesh(new THREE.BoxGeometry(0.33, 0.032, 0.24), acc.bookMats[5]);
+  coffeeBook2.position.set(3.65, F + 0.474, -3.19);
+  coffeeBook2.rotation.y = 0.05;
   root.add(coffeeBook2);
+  const coffeeBook3 = new THREE.Mesh(new THREE.BoxGeometry(0.27, 0.024, 0.20), acc.bookMats[9]);
+  coffeeBook3.position.set(3.64, F + 0.502, -3.18);
+  coffeeBook3.rotation.y = -0.06;
+  root.add(coffeeBook3);
+  const brassOrb = new THREE.Mesh(new THREE.SphereGeometry(0.038, 14, 12), mats.brushedBrass);
+  brassOrb.position.set(3.64, F + 0.55, -3.18);
+  root.add(brassOrb);
 
   // Sculpted leather & teak accent lounge chair on east side of Living 22
   const livChair = createLoungeChair(mats, acc.leather, mats.interiorWood);
@@ -1585,12 +1609,30 @@ export function buildFurniture(scene: THREE.Scene, mats: MaterialLibrary): Furni
   stretcher.position.set(9.2, F + 0.24, -3.28);
   root.add(stretcher);
 
-  // Centerpiece bowl & brass taper holders on dining table
+  // Low ceramic centerpiece vessel with delicate tropical greenery & ivory orchid stems + brass taper holders
   const dinBowl = new THREE.Mesh(BOWL_GEO, acc.ceramicIvory);
-  dinBowl.scale.setScalar(1.15);
+  dinBowl.scale.set(1.18, 0.96, 1.18);
   dinBowl.position.set(9.2, F + 0.805, -3.28);
+  dinBowl.castShadow = true;
   root.add(dinBowl);
-  for (const cx of [8.75, 9.65]) {
+  const dinBot = getPlanterBotanicalAssets();
+  for (let i = 0; i < 4; i++) {
+    const ang = (i / 4) * Math.PI * 2 + 0.4;
+    const sprig = new THREE.Mesh(dinBot.sprigGeo, dinBot.sprigMat);
+    sprig.scale.setScalar(0.85);
+    sprig.position.set(9.2 + Math.cos(ang) * 0.05, F + 0.92, -3.28 + Math.sin(ang) * 0.05);
+    sprig.rotation.order = 'YXZ';
+    sprig.rotation.y = ang;
+    sprig.rotation.x = 0.42;
+    root.add(sprig);
+  }
+  for (const [ox, oy, oz] of [[9.16, F + 1.07, -3.25], [9.25, F + 1.10, -3.31], [9.20, F + 1.03, -3.34]]) {
+    const bloom = new THREE.Mesh(new THREE.SphereGeometry(0.028, 10, 8), acc.ceramicIvory);
+    bloom.scale.set(1.25, 0.72, 1.0);
+    bloom.position.set(ox, oy, oz);
+    root.add(bloom);
+  }
+  for (const cx of [8.72, 9.68]) {
     const holder = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.042, 0.14, 12), mats.brushedBrass);
     holder.position.set(cx, F + 0.87, -3.28);
     root.add(holder);
@@ -2254,17 +2296,56 @@ export function buildFurniture(scene: THREE.Scene, mats: MaterialLibrary): Furni
   }
   root.add(bathStool);
 
-  // Ceramic soap dispensers, stone trays & botanical sprig on Primary Bath 31 dual vanities (y = U + 0.89, z = 5.62)
+  // Ceramic soap dispensers, amber apothecary bottles & stone trays on Primary Bath 31 dual vanities (y = U + 0.89, z = 5.62)
+  const amberGlassMat = new THREE.MeshPhysicalMaterial({
+    color: 0x7c461a,
+    roughness: 0.14,
+    metalness: 0.05,
+    clearcoat: 0.9,
+    transparent: true,
+    opacity: 0.88,
+  });
   for (const vx of [16.08, 17.82]) {
-    const vTray = new THREE.Mesh(new RoundedBoxGeometry(0.22, 0.016, 0.14, 2, 0.005), mats.coralStone);
+    const vTray = new THREE.Mesh(new RoundedBoxGeometry(0.24, 0.016, 0.15, 2, 0.005), mats.coralStone);
     vTray.position.set(vx, U + 0.898, 5.62);
     root.add(vTray);
-    const soap = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.035, 0.13, 12), acc.ceramicIvory);
-    soap.position.set(vx, U + 0.968, 5.62);
+    const soap = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.032, 0.13, 12), acc.ceramicIvory);
+    soap.position.set(vx - 0.04, U + 0.968, 5.62);
     root.add(soap);
     const pump = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.035, 8), mats.brushedBrass);
-    pump.position.set(vx, U + 1.045, 5.62);
+    pump.position.set(vx - 0.04, U + 1.045, 5.62);
     root.add(pump);
+    const bottle = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.025, 0.105, 12), amberGlassMat);
+    bottle.position.set(vx + 0.05, U + 0.956, 5.60);
+    root.add(bottle);
+    const bCap = new THREE.Mesh(new THREE.CylinderGeometry(0.013, 0.013, 0.02, 10), mats.brushedBrass);
+    bCap.position.set(vx + 0.05, U + 1.018, 5.60);
+    root.add(bCap);
+  }
+  // Brushed-brass towel bar with draped folded cream-linen bath towel & robe hooks on Bath 31 west partition wall (x = 15.97)
+  const towelBar = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.011, 0.72, 12), mats.brushedBrass);
+  towelBar.rotation.x = Math.PI / 2;
+  towelBar.position.set(16.03, U + 1.12, 3.85);
+  root.add(towelBar);
+  for (const bz of [3.52, 4.18]) {
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.018, 0.07, 10), mats.brushedBrass);
+    post.rotation.z = Math.PI / 2;
+    post.position.set(15.995, U + 1.12, bz);
+    root.add(post);
+  }
+  const hungTowel = new THREE.Mesh(new RoundedBoxGeometry(0.048, 0.56, 0.44, 3, 0.016), acc.towelCream);
+  hungTowel.position.set(16.035, U + 0.86, 3.85);
+  hungTowel.castShadow = true;
+  root.add(hungTowel);
+  for (const hz of [2.95, 3.22]) {
+    const hBase = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.018, 12), mats.brushedBrass);
+    hBase.rotation.z = Math.PI / 2;
+    hBase.position.set(15.97, U + 1.56, hz);
+    root.add(hBase);
+    const hPeg = new THREE.Mesh(new THREE.CylinderGeometry(0.010, 0.010, 0.065, 10), mats.brushedBrass);
+    hPeg.rotation.z = Math.PI / 2;
+    hPeg.position.set(16.005, U + 1.56, hz);
+    root.add(hPeg);
   }
   // Center botanical ceramic bud vase between dual basins
   const bathVase = createCeramicVase(acc.ceramicTeal, 0.52);
@@ -2314,6 +2395,14 @@ export function buildFurniture(scene: THREE.Scene, mats: MaterialLibrary): Furni
   addFurnAO(17.008, U, 1.89, 2.35, 1.38, 0.62, THREE.MathUtils.degToRad(30));
   addFurnAO(17.42, U, 2.92, 0.65, 0.65, 0.48);
   addFurnAO(16.95, U, 5.55, 2.75, 1.05, 0.60);
+  // Oceanfront Lanai & Pool Deck: subtle coastal grounding shadows under lounge chairs, outdoor dining & chaises
+  addFurnAO(3.2, F, -8.25, 1.35, 1.35, 0.48);
+  addFurnAO(4.85, F, -8.25, 1.35, 1.35, 0.48);
+  addFurnAO(4.02, F, -8.42, 0.95, 0.95, 0.42);
+  addFurnAO(14.5, F, -8.55, 3.25, 2.15, 0.50);
+  for (let i = 0; i < 4; i++) {
+    addFurnAO(6.2 + i * 1.85, F, -13.15, 1.15, 2.25, 0.44);
+  }
 
   // =========================================================================
   // 9. OCEANFRONT LANAI, POOL DECK LOUNGERS, OUTDOOR DINING & PLANTERS

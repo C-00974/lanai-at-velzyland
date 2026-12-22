@@ -1287,24 +1287,41 @@ export function buildHouse(scene: THREE.Scene, mats: MaterialLibrary): HouseSyst
   addBox(root, 10.8, 1.02, 1.55, 4.9, 0.51, 10.6, mats.mossRock);
   addBox(root, 10.92, 0.07, 1.66, 4.9, 1.055, 10.6, mats.coralStone);
 
-  // 3-Tier Architectural Stepped Cascading Entry Water Feature beside Garden Stair (entry4.jpg!)
+  // 3-Tier Architectural Dark Basalt / Blue-Stone Cascading Entry Water Feature beside Garden Stair (entry4.jpg!)
   const cascadeBaseX = -4.25;
   const cascadeBaseZ = 11.65;
-  addBox(root, 2.75, 0.14, 1.85, cascadeBaseX, 0.07, cascadeBaseZ - 0.18, mats.mossRock);
-  addBox(root, 2.52, 0.05, 1.62, cascadeBaseX, 0.145, cascadeBaseZ - 0.18, mats.poolWeirMosaic, false, false);
+  addBox(root, 2.78, 0.16, 1.92, cascadeBaseX, 0.08, cascadeBaseZ - 0.16, mats.basaltRock);
+  addBox(root, 2.54, 0.04, 1.68, cascadeBaseX, 0.165, cascadeBaseZ - 0.16, mats.poolWeirMosaic, false, false);
+  const cascadeFoamMat = new THREE.MeshStandardMaterial({
+    color: 0xeaf6f9,
+    emissive: 0x8ad2de,
+    emissiveIntensity: 0.12,
+    roughness: 0.28,
+    transparent: true,
+    opacity: 0.82,
+  });
   for (let t = 0; t < 3; t++) {
-    const tierW = 2.48 - t * 0.18;
-    const tierH = 0.46 + (2 - t) * 0.36;
-    const tierZ = cascadeBaseZ - (2 - t) * 0.48;
-    addBox(root, tierW, tierH, 0.50, cascadeBaseX, tierH / 2, tierZ, mats.mossRock);
-    addBox(root, tierW + 0.08, 0.05, 0.54, cascadeBaseX, tierH + 0.025, tierZ, mats.coralStone);
-    addBox(root, tierW - 0.16, 0.02, 0.38, cascadeBaseX, tierH + 0.048, tierZ, mats.poolWeirMosaic, false, false);
+    const tierW = 2.48 - t * 0.20;
+    const tierH = 0.44 + (2 - t) * 0.35;
+    const tierZ = cascadeBaseZ - (2 - t) * 0.46;
+    // Crisp dark blue-stone / basalt weir riser & overhanging stone spill ledge
+    addBox(root, tierW, tierH, 0.48, cascadeBaseX, tierH / 2, tierZ, mats.basaltRock);
+    addBox(root, tierW + 0.10, 0.055, 0.54, cascadeBaseX, tierH + 0.028, tierZ, mats.basaltRock);
+    // Shimmering turquoise pool basin atop each tier
+    addBox(root, tierW - 0.16, 0.022, 0.36, cascadeBaseX, tierH + 0.056, tierZ, mats.poolWeirMosaic, false, false);
+    // Falling translucent water sheet + aerated foam lip at base of each spill
     const waterLip = new THREE.Mesh(
-      new THREE.PlaneGeometry(tierW - 0.20, 0.38),
+      new THREE.PlaneGeometry(tierW - 0.22, 0.36),
       mats.poolWeirMosaic
     );
-    waterLip.position.set(cascadeBaseX, tierH - 0.16, tierZ + 0.26);
+    waterLip.position.set(cascadeBaseX, tierH - 0.15, tierZ + 0.265);
     root.add(waterLip);
+    const foamLip = new THREE.Mesh(
+      new THREE.BoxGeometry(tierW - 0.24, 0.028, 0.06),
+      cascadeFoamMat
+    );
+    foamLip.position.set(cascadeBaseX, tierH - 0.33, tierZ + 0.285);
+    root.add(foamLip);
   }
 
   // Subtle architectural contact-AO shadow decals grounding key interior piers & Y-stair base at midday
@@ -1327,11 +1344,35 @@ export function buildHouse(scene: THREE.Scene, mats: MaterialLibrary): HouseSyst
     const y = ((i + 1) / 15) * F;
     const z = 13.94 - (i / 14) * 4.84;
     addBox(root, 2.04, 0.16, 0.36, -1.97, y - 0.08, z, mats.coralStone);
+    // Warm recessed architectural LED step-lights along inner cheek walls every 3rd rise
+    if (i % 3 === 1) {
+      for (const sx of [-2.96, -0.98]) {
+        addBox(root, 0.025, 0.048, 0.13, sx, y + 0.04, z - 0.02, mats.bronzeMetal, false, false);
+        addBox(root, 0.032, 0.026, 0.10, sx + (sx < -2 ? 0.008 : -0.008), y + 0.038, z - 0.02, mats.coveGlow, false, false);
+      }
+    }
   }
-  addBox(root, 0.34, 1.45, 5.1, -3.15, 0.725, 11.5, mats.coralStone);
-  addBox(root, 0.34, 1.45, 5.1, -0.78, 0.725, 11.5, mats.coralStone);
-  // Arrival landing deck at top of Garden Stair
+  // Stepped Hawaiian moss-rock entry stair cheek walls with overhanging honed coral-stone coping caps (entry4.jpg!)
+  const cheekTiers: [number, number, number][] = [
+    [13.45, 1.25, 0.72],
+    [12.20, 1.28, 1.18],
+    [10.95, 1.28, 1.66],
+    [9.68, 1.32, 2.16],
+  ];
+  for (const cx of [-3.16, -0.78]) {
+    for (const [tz, td, th] of cheekTiers) {
+      addBox(root, 0.36, th, td, cx, th / 2, tz, mats.mossRock);
+      addBox(root, 0.44, 0.065, td + 0.06, cx, th + 0.032, tz, mats.coralStone);
+    }
+  }
+  // Arrival landing deck at top of Garden Stair + warm horizontal cedar fascia band (entry4.jpg!)
   addBox(root, 5.4, 0.24, 3.2, -1.1, F - 0.12, 7.65, mats.teakDeck);
+  addBox(root, 5.48, 0.34, 0.10, -1.1, F - 0.15, 9.26, mats.cedarTG);
+  // Warm horizontal cedar fascia beam band wrapping Study 26 / Library 20 arrival pavilion (entry4.jpg!)
+  addBox(root, 10.6, 0.32, 0.14, 4.2, F - 0.14, 9.32, mats.cedarTG);
+  addBox(root, 11.4, 0.34, 0.26, 3.8, F + 3.46, 9.75, mats.cedarTG);
+  addBox(root, 0.24, 0.34, 5.2, -1.8, F + 3.46, 7.2, mats.cedarTG);
+  addBox(root, 0.24, 0.34, 5.2, 9.4, F + 3.46, 7.2, mats.cedarTG);
   buildCableRailing(root, -3.75, 9.2, -3.05, 9.2, F, mats);
   buildCableRailing(root, -0.88, 9.2, 1.55, 9.2, F, mats);
 
@@ -1374,7 +1415,10 @@ export function buildHouse(scene: THREE.Scene, mats: MaterialLibrary): HouseSyst
 
   // Deep Cantilevered Douglas-Fir Glulam Beams + Bolted Dark-Steel Knife-Plate Connectors (A013/A014)
   for (const x of [0.0, 6.096, 12.192, 18.29]) {
-    addBox(root, 0.28, 0.46, 18.6, x, mainCeilY + 0.22, -2.5, mats.glulam);
+    // Keep x=18.29 beam top flush beneath Bath 31 D27 balcony level (U) so raw glulam never pokes through the balcony slab
+    const bH = x === 18.29 ? 0.30 : 0.46;
+    const bY = x === 18.29 ? mainCeilY - 0.02 : mainCeilY + 0.22;
+    addBox(root, 0.28, bH, 18.6, x, bY, -2.5, mats.glulam);
     buildKnifePlateJoint(root, x, mainCeilY + 0.04, -10.35, mats);
     buildKnifePlateJoint(root, x, mainCeilY + 0.04, -6.096, mats);
     buildKnifePlateJoint(root, x, mainCeilY + 0.04, 0.0, mats);
@@ -1551,7 +1595,11 @@ export function buildHouse(scene: THREE.Scene, mats: MaterialLibrary): HouseSyst
     addBox(root, 0.44, G, 0.44, gx, G / 2, -7.8, mats.coralStone);
   }
   addBox(root, 20.4, 0.22, 2.6, -12.3, G - 0.11, 7.35, mats.teakDeck);
-  addBox(root, 20.45, 0.28, 0.1, -12.3, G - 0.14, 8.65, mats.cedarTG);
+  // Prominent horizontal Western Red Cedar deck fascia & soffit return above the 3 garage bays (entry4.jpg!)
+  addBox(root, 20.55, 0.44, 0.14, -12.3, G - 0.20, 8.66, mats.cedarTG);
+  addBox(root, 20.55, 0.08, 0.34, -12.3, G - 0.42, 8.54, mats.cedarTG);
+  // Warm horizontal cedar upper eave fascia band along Guest Wing south parapet
+  addBox(root, 21.8, 0.32, 0.18, -12.3, G + 3.06, 8.15, mats.cedarTG);
   buildCableRailing(root, -22.4, -8.1, -2.4, -8.1, G, mats);
   buildCableRailing(root, -22.4, 8.6, -3.8, 8.6, G, mats);
   buildCableRailing(root, -22.4, -8.1, -22.4, 8.6, G, mats);
@@ -1638,7 +1686,10 @@ export function buildHouse(scene: THREE.Scene, mats: MaterialLibrary): HouseSyst
   // EXACT A004 PRIMARY BATH 31 EAST WALL (x = 17.961):
   // 3-Leaf Slider D27 (186" x 88" = 4.724 x 2.235 m) centered at (17.961, 3.6562) running along Z!
   buildSlidingDoor(root, sliders, 17.961, U, 3.6562, 4.724, 2.235, 3, 'z', -1, mats, false, 0.48);
-  addBox(root, 1.35, 0.35, 6.2, 18.7, U - 0.05, 3.0, mats.coralStone);
+  addBox(root, 1.38, 0.24, 6.2, 18.72, U - 0.12, 3.0, mats.coralStone);
+  // Weathered honey-teak D27 balcony threshold curb & perimeter decking trim matching coastal decks
+  addBox(root, 0.28, 0.065, 6.2, 18.18, U + 0.025, 3.0, mats.teakDeck);
+  addBox(root, 0.16, 0.055, 6.2, 19.32, U + 0.02, 3.0, mats.teakDeck);
   buildCableRailing(root, 19.32, 0.0, 19.32, 6.0, U, mats);
 
   // EXACT A019 W18: 4-Panel Sliding Window on Primary Bedroom 33 East Wall (x = 18.241)
@@ -1685,6 +1736,19 @@ export function buildHouse(scene: THREE.Scene, mats: MaterialLibrary): HouseSyst
     mirror.scale.set(1, 1.355, 1);
     mirror.position.set(vx, U + 1.65, 5.926);
     root.add(mirror);
+  }
+  // Slim brushed-brass & warm frosted-glass architectural vanity sconces flanking the oval mirrors
+  for (const sx of [15.98, 16.95, 17.92]) {
+    addBox(root, 0.045, 0.14, 0.022, sx, U + 1.65, 5.96, mats.brushedBrass, false, false);
+    addBox(root, 0.022, 0.022, 0.075, sx, U + 1.65, 5.915, mats.brushedBrass, false, false);
+    const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, 0.38, 14), mats.coveGlow);
+    tube.position.set(sx, U + 1.65, 5.875);
+    root.add(tube);
+    for (const cy of [U + 1.845, U + 1.455]) {
+      const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.027, 0.027, 0.022, 14), mats.brushedBrass);
+      cap.position.set(sx, cy, 5.875);
+      root.add(cap);
+    }
   }
 
   // Primary Bath 31: Frameless Glass Walk-In Rain Shower w/ Brushed-Brass Hardware & Stone Bench

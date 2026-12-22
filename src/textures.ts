@@ -881,47 +881,169 @@ function createQuartzitePBR(aniso: number): PBRMaps {
   };
 }
 
-// 10. Woven Seagrass Rug (512x512)
+// 10. Woven Seagrass & Jute Rug (1024x1024) — multi-strand basketweave warp/weft with natural fiber variation
 function createSeagrassPBR(aniso: number): PBRMaps {
-  const S = 512;
+  const S = 1024;
   const [albedo, aCtx] = makeCanvas(S);
   const [height, hCtx] = makeCanvas(S);
   const [rough, rCtx] = makeCanvas(S);
   const rand = mulberry32(1010);
 
-  const cell = 16;
-  for (let y = 0; y < S; y += cell) {
-    for (let x = 0; x < S; x += cell) {
-      const horiz = ((x / cell + y / cell) & 1) === 0;
-      const d = (rand() - 0.5) * 18;
-      aCtx.fillStyle = 'rgb(' + ((198 + d) | 0) + ',' + ((178 + d) | 0) + ',' + ((138 + d) | 0) + ')';
-      aCtx.fillRect(x, y, cell, cell);
-      hCtx.fillStyle = horiz ? '#c8c8c8' : '#9c9c9c';
-      hCtx.fillRect(x + 1, y + 1, cell - 2, cell - 2);
-      rCtx.fillStyle = '#dcdcdc';
-      rCtx.fillRect(x, y, cell, cell);
+  aCtx.fillStyle = '#b49b72';
+  aCtx.fillRect(0, 0, S, S);
+  hCtx.fillStyle = '#565656';
+  hCtx.fillRect(0, 0, S, S);
+  rCtx.fillStyle = '#e6e6e6';
+  rCtx.fillRect(0, 0, S, S);
 
-      aCtx.strokeStyle = 'rgba(110, 92, 62, 0.32)';
-      aCtx.lineWidth = 1.5;
-      for (let k = 3; k < cell; k += 4) {
-        aCtx.beginPath();
+  const cell = 32;
+  for (let gy = 0; gy < S / cell; gy++) {
+    for (let gx = 0; gx < S / cell; gx++) {
+      const x = gx * cell;
+      const y = gy * cell;
+      const horiz = ((gx + gy) & 1) === 0;
+      const cellTint = (rand() - 0.5) * 16;
+
+      // 4 braided fiber strands per basketweave block
+      const strands = 4;
+      const sw = (cell - 4) / strands;
+      for (let s = 0; s < strands; s++) {
+        const st = cellTint + (rand() - 0.5) * 20;
+        const r = Math.min(235, Math.max(145, Math.round(196 + st)));
+        const g = Math.min(215, Math.max(128, Math.round(174 + st * 0.92)));
+        const b = Math.min(176, Math.max(92, Math.round(132 + st * 0.78)));
+
         if (horiz) {
-          aCtx.moveTo(x, y + k);
-          aCtx.lineTo(x + cell, y + k);
+          const sy = y + 2 + s * sw;
+          const grad = aCtx.createLinearGradient(x, sy, x + cell, sy);
+          grad.addColorStop(0.0, 'rgb(' + ((r * 0.74) | 0) + ',' + ((g * 0.74) | 0) + ',' + ((b * 0.72) | 0) + ')');
+          grad.addColorStop(0.22, 'rgb(' + r + ',' + g + ',' + b + ')');
+          grad.addColorStop(0.5, 'rgb(' + Math.min(242, (r * 1.07) | 0) + ',' + Math.min(224, (g * 1.06) | 0) + ',' + Math.min(186, (b * 1.05) | 0) + ')');
+          grad.addColorStop(0.78, 'rgb(' + r + ',' + g + ',' + b + ')');
+          grad.addColorStop(1.0, 'rgb(' + ((r * 0.72) | 0) + ',' + ((g * 0.72) | 0) + ',' + ((b * 0.70) | 0) + ')');
+          aCtx.fillStyle = grad;
+          aCtx.fillRect(x + 1, sy + 0.5, cell - 2, sw - 1.2);
+
+          const hGrad = hCtx.createLinearGradient(x, sy, x + cell, sy);
+          hGrad.addColorStop(0.0, '#626262');
+          hGrad.addColorStop(0.5, '#dcdcdc');
+          hGrad.addColorStop(1.0, '#626262');
+          hCtx.fillStyle = hGrad;
+          hCtx.fillRect(x + 1, sy + 0.5, cell - 2, sw - 1.2);
+
+          // Subtle diagonal rope twist ticks along strand
+          aCtx.strokeStyle = 'rgba(92, 74, 48, 0.24)';
+          aCtx.lineWidth = 1;
+          for (let tx = x + 4; tx < x + cell - 2; tx += 6) {
+            aCtx.beginPath();
+            aCtx.moveTo(tx, sy + 0.5);
+            aCtx.lineTo(tx + 2.5, sy + sw - 1.0);
+            aCtx.stroke();
+          }
         } else {
-          aCtx.moveTo(x + k, y);
-          aCtx.lineTo(x + k, y + cell);
+          const sx = x + 2 + s * sw;
+          const grad = aCtx.createLinearGradient(sx, y, sx, y + cell);
+          grad.addColorStop(0.0, 'rgb(' + ((r * 0.72) | 0) + ',' + ((g * 0.72) | 0) + ',' + ((b * 0.70) | 0) + ')');
+          grad.addColorStop(0.24, 'rgb(' + ((r * 0.96) | 0) + ',' + ((g * 0.96) | 0) + ',' + ((b * 0.95) | 0) + ')');
+          grad.addColorStop(0.5, 'rgb(' + Math.min(238, (r * 1.04) | 0) + ',' + Math.min(220, (g * 1.03) | 0) + ',' + Math.min(182, (b * 1.02) | 0) + ')');
+          grad.addColorStop(0.76, 'rgb(' + ((r * 0.96) | 0) + ',' + ((g * 0.96) | 0) + ',' + ((b * 0.95) | 0) + ')');
+          grad.addColorStop(1.0, 'rgb(' + ((r * 0.70) | 0) + ',' + ((g * 0.70) | 0) + ',' + ((b * 0.68) | 0) + ')');
+          aCtx.fillStyle = grad;
+          aCtx.fillRect(sx + 0.5, y + 1, sw - 1.2, cell - 2);
+
+          const hGrad = hCtx.createLinearGradient(sx, y, sx, y + cell);
+          hGrad.addColorStop(0.0, '#5a5a5a');
+          hGrad.addColorStop(0.5, '#c6c6c6');
+          hGrad.addColorStop(1.0, '#5a5a5a');
+          hCtx.fillStyle = hGrad;
+          hCtx.fillRect(sx + 0.5, y + 1, sw - 1.2, cell - 2);
+
+          aCtx.strokeStyle = 'rgba(92, 74, 48, 0.24)';
+          aCtx.lineWidth = 1;
+          for (let ty = y + 4; ty < y + cell - 2; ty += 6) {
+            aCtx.beginPath();
+            aCtx.moveTo(sx + 0.5, ty);
+            aCtx.lineTo(sx + sw - 1.0, ty + 2.5);
+            aCtx.stroke();
+          }
         }
-        aCtx.stroke();
       }
+
+      // Roughness variation per weave cell (matte natural grass fiber)
+      const rv = Math.round(218 + (rand() - 0.5) * 26);
+      rCtx.fillStyle = 'rgb(' + rv + ',' + rv + ',' + rv + ')';
+      rCtx.fillRect(x, y, cell, cell);
     }
   }
 
+  // Organic fine dry-grass speckles across the weave
+  for (let i = 0; i < 4200; i++) {
+    const px = rand() * S;
+    const py = rand() * S;
+    const dark = rand() > 0.45;
+    aCtx.fillStyle = dark ? 'rgba(95, 74, 44, 0.16)' : 'rgba(236, 224, 198, 0.18)';
+    aCtx.fillRect(px, py, 2 + rand() * 3, 1.5);
+  }
+
   return {
-    map: finalizeTexture(albedo, aniso, true, 5, 4),
-    normalMap: finalizeTexture(heightToNormalCanvas(height, 2.4), aniso, false, 5, 4),
-    roughnessMap: finalizeTexture(rough, aniso, false, 5, 4),
+    map: finalizeTexture(albedo, aniso, true, 4.5, 3.6),
+    normalMap: finalizeTexture(heightToNormalCanvas(height, 3.4), aniso, false, 4.5, 3.6),
+    roughnessMap: finalizeTexture(rough, aniso, false, 4.5, 3.6),
   };
+}
+
+// 10b. Architectural Interior Mirror Reflection Map (512x512) — warm cedar/travertine interior depth + beveled silvered edge
+function createMirrorReflectionTex(aniso: number): THREE.CanvasTexture {
+  const S = 512;
+  const [c, ctx] = makeCanvas(S);
+
+  // Subtle warm-interior & coastal daylight reflection gradient (avoids flat pale-blue disc look)
+  const bg = ctx.createLinearGradient(0, 0, S * 0.25, S);
+  bg.addColorStop(0.0, '#c8b8a2');  // warm reflected cedar soffit / travertine upper wall
+  bg.addColorStop(0.24, '#ddd5c7'); // sunlit warm plaster & coastal daylight
+  bg.addColorStop(0.52, '#cfd9dc'); // soft ocean/foliage daylight horizon hint
+  bg.addColorStop(0.76, '#b8b3a8'); // reflected bath stone / teak lower interior
+  bg.addColorStop(1.0, '#8d8274');  // grounded lower interior shadow
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, S, S);
+
+  // Soft hint of reflected tropical palm greenery on left edge (from D27 garden view)
+  const palmGlow = ctx.createRadialGradient(S * 0.18, S * 0.48, 12, S * 0.22, S * 0.50, S * 0.34);
+  palmGlow.addColorStop(0.0, 'rgba(92, 126, 94, 0.26)');
+  palmGlow.addColorStop(0.6, 'rgba(116, 146, 118, 0.10)');
+  palmGlow.addColorStop(1.0, 'rgba(116, 146, 118, 0.0)');
+  ctx.fillStyle = palmGlow;
+  ctx.fillRect(0, 0, S, S);
+
+  // Crisp diagonal architectural glass sheen streaks
+  ctx.save();
+  ctx.translate(S * 0.5, S * 0.5);
+  ctx.rotate(-0.48);
+  const sheen1 = ctx.createLinearGradient(-S * 0.4, 0, S * 0.4, 0);
+  sheen1.addColorStop(0.0, 'rgba(255, 252, 245, 0.0)');
+  sheen1.addColorStop(0.32, 'rgba(255, 252, 245, 0.0)');
+  sheen1.addColorStop(0.41, 'rgba(255, 252, 245, 0.26)');
+  sheen1.addColorStop(0.47, 'rgba(255, 252, 245, 0.04)');
+  sheen1.addColorStop(0.62, 'rgba(255, 250, 242, 0.14)');
+  sheen1.addColorStop(0.70, 'rgba(255, 252, 245, 0.0)');
+  sheen1.addColorStop(1.0, 'rgba(255, 252, 245, 0.0)');
+  ctx.fillStyle = sheen1;
+  ctx.fillRect(-S, -S, S * 2, S * 2);
+  ctx.restore();
+
+  // Subtle beveled silvered glass vignette around perimeter
+  const edge = ctx.createRadialGradient(S * 0.5, S * 0.5, S * 0.36, S * 0.5, S * 0.5, S * 0.52);
+  edge.addColorStop(0.0, 'rgba(255, 255, 255, 0.0)');
+  edge.addColorStop(0.82, 'rgba(248, 245, 238, 0.18)');
+  edge.addColorStop(0.94, 'rgba(130, 125, 118, 0.32)');
+  edge.addColorStop(1.0, 'rgba(90, 86, 80, 0.42)');
+  ctx.fillStyle = edge;
+  ctx.fillRect(0, 0, S, S);
+
+  const tex = finalizeTexture(c, aniso, true, 1, 1);
+  tex.wrapS = THREE.ClampToEdgeWrapping;
+  tex.wrapT = THREE.ClampToEdgeWrapping;
+  return tex;
 }
 
 // 11. Bouclé Cream Linen Fabric (512x512)
@@ -1680,6 +1802,7 @@ export function createMaterialLibrary(renderer: THREE.WebGLRenderer): MaterialLi
   const slate = createSlateRoofPBR(aniso, 4, 4);
   const quartz = createQuartzitePBR(aniso);
   const seagrass = createSeagrassPBR(aniso);
+  const mirrorReflTex = createMirrorReflectionTex(aniso);
   const linen = createLinenPBR(aniso);
   const sand = createSandPBR(aniso);
   const stepping = createSteppingStonePBR(aniso);
@@ -1704,21 +1827,23 @@ export function createMaterialLibrary(renderer: THREE.WebGLRenderer): MaterialLi
   return {
     teakDeck: new THREE.MeshStandardMaterial({
       map: teak.map,
+      color: new THREE.Color('#f7efe3'),
       normalMap: teak.normalMap,
-      normalScale: new THREE.Vector2(0.95, 0.95),
+      normalScale: new THREE.Vector2(1.18, 1.18),
       roughnessMap: teak.roughnessMap,
-      roughness: 0.72,
+      roughness: 0.70,
       metalness: 0.04,
-      envMapIntensity: 0.48,
+      envMapIntensity: 0.45,
     }),
     teakDeckDiag: new THREE.MeshStandardMaterial({
       map: teakDiagMap,
+      color: new THREE.Color('#f5ece0'),
       normalMap: teakDiagNorm,
-      normalScale: new THREE.Vector2(0.95, 0.95),
+      normalScale: new THREE.Vector2(1.22, 1.22),
       roughnessMap: teakDiagRough,
-      roughness: 0.68,
+      roughness: 0.66,
       metalness: 0.04,
-      envMapIntensity: 0.5,
+      envMapIntensity: 0.46,
     }),
     interiorWood: new THREE.MeshStandardMaterial({
       map: intWood.map,
@@ -1923,11 +2048,13 @@ export function createMaterialLibrary(renderer: THREE.WebGLRenderer): MaterialLi
       depthWrite: false,
     }),
     mirrorGlass: new THREE.MeshPhysicalMaterial({
-      color: new THREE.Color('#e8eff2'),
-      roughness: 0.04,
-      metalness: 0.96,
+      map: mirrorReflTex,
+      color: new THREE.Color('#f4efe8'),
+      roughness: 0.07,
+      metalness: 0.58,
       clearcoat: 1.0,
-      envMapIntensity: 1.8,
+      clearcoatRoughness: 0.04,
+      envMapIntensity: 0.95,
     }),
     plasterWhite: new THREE.MeshStandardMaterial({
       color: new THREE.Color('#f3ede2'),
