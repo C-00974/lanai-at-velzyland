@@ -265,6 +265,86 @@ function createSculptedChair(
   return g;
 }
 
+// Procedural coastal-stripe woven lumbar fabric (warm sand/linen with muted ocean-slate horizontal bands)
+let cachedCoastalStripeTex: THREE.CanvasTexture | null = null;
+function getCoastalStripeTexture(): THREE.CanvasTexture {
+  if (cachedCoastalStripeTex) return cachedCoastalStripeTex;
+  const c = document.createElement('canvas');
+  c.width = 256;
+  c.height = 256;
+  const ctx = c.getContext('2d')!;
+  ctx.fillStyle = '#ddd1be';
+  ctx.fillRect(0, 0, 256, 256);
+  // Muted ocean-slate & driftwood horizontal woven bands
+  const bands: [number, number, string][] = [
+    [28, 22, '#4f6d78'],
+    [56, 7, '#6f878f'],
+    [98, 52, '#46616c'],
+    [156, 7, '#6f878f'],
+    [194, 22, '#4f6d78'],
+    [224, 6, '#9c8a73'],
+  ];
+  for (const [y, h, col] of bands) {
+    ctx.fillStyle = col;
+    ctx.fillRect(0, y, 256, h);
+  }
+  // Fine woven slub crosshatch texture
+  for (let y = 0; y < 256; y += 3) {
+    ctx.fillStyle = y % 6 === 0 ? 'rgba(255,248,236,0.12)' : 'rgba(55,45,35,0.08)';
+    ctx.fillRect(0, y, 256, 1);
+  }
+  for (let x = 0; x < 256; x += 4) {
+    ctx.fillStyle = x % 8 === 0 ? 'rgba(255,248,236,0.09)' : 'rgba(40,35,30,0.07)';
+    ctx.fillRect(x, 0, 1, 256);
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  cachedCoastalStripeTex = tex;
+  return tex;
+}
+
+// Procedural coastal-striped Turkish linen pool towel texture (warm cream with muted indigo-slate & sand stripes)
+let cachedTurkishTowelTex: THREE.CanvasTexture | null = null;
+function getTurkishTowelTexture(): THREE.CanvasTexture {
+  if (cachedTurkishTowelTex) return cachedTurkishTowelTex;
+  const c = document.createElement('canvas');
+  c.width = 256;
+  c.height = 512;
+  const ctx = c.getContext('2d')!;
+  ctx.fillStyle = '#efe7d8';
+  ctx.fillRect(0, 0, 256, 512);
+  // Subtle Turkish peshtemal end-stripe bands in muted coastal indigo & warm driftwood sand
+  const stripes: [number, number, string][] = [
+    [34, 8, '#9b8b74'],
+    [50, 26, '#3d586e'],
+    [82, 8, '#5f7a8f'],
+    [98, 6, '#3d586e'],
+    [408, 6, '#3d586e'],
+    [422, 8, '#5f7a8f'],
+    [436, 26, '#3d586e'],
+    [470, 8, '#9b8b74'],
+  ];
+  for (const [y, h, col] of stripes) {
+    ctx.fillStyle = col;
+    ctx.fillRect(0, y, 256, h);
+  }
+  // Subtle herringbone/linen weave micro-grain
+  for (let y = 0; y < 512; y += 3) {
+    ctx.fillStyle = y % 6 === 0 ? 'rgba(255,252,244,0.14)' : 'rgba(90,78,62,0.06)';
+    ctx.fillRect(0, y, 256, 1);
+  }
+  for (let x = 0; x < 256; x += 5) {
+    ctx.fillStyle = x % 10 === 0 ? 'rgba(85,74,58,0.05)' : 'rgba(255,250,242,0.08)';
+    ctx.fillRect(x, 0, 1, 512);
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = tex.wrapT = THREE.ClampToEdgeWrapping;
+  cachedTurkishTowelTex = tex;
+  return tex;
+}
+
 // Sculpted Hawaiian teak & leather (or linen) lounge / club chair
 function createLoungeChair(
   mats: MaterialLibrary,
@@ -311,9 +391,14 @@ function createLoungeChair(
     rearPost.rotation.x = -0.14;
     g.add(rearPost);
   }
+  const isOutdoorSunbrella = cushionMat === mats.outdoorSunbrella;
   const baseCol = (cushionMat as THREE.MeshStandardMaterial).color;
-  const weltColor = baseCol ? baseCol.clone().multiplyScalar(0.84) : new THREE.Color(0xd8cfc0);
-  const weltMat = new THREE.MeshStandardMaterial({ color: weltColor, roughness: 0.88, metalness: 0.0 });
+  const weltColor = isOutdoorSunbrella
+    ? new THREE.Color(0x887662)
+    : baseCol && baseCol.getHex() !== 0xffffff
+      ? baseCol.clone().multiplyScalar(0.84)
+      : new THREE.Color(0x9a8c7b);
+  const weltMat = new THREE.MeshStandardMaterial({ color: weltColor, roughness: 0.92, metalness: 0.0 });
   // Deep seat cushion with tailored stitched linen welt piping
   const seatGroup = new THREE.Group();
   seatGroup.position.set(0, 0.385, 0.02);
@@ -357,8 +442,18 @@ function createLoungeChair(
     stretcher.position.set(sx, 0.31, 0.0);
     g.add(stretcher);
   }
-  const lumbarMat = new THREE.MeshStandardMaterial({ color: 0x457c84, roughness: 0.88 });
-  const lumbarWeltMat = new THREE.MeshStandardMaterial({ color: 0x35646b, roughness: 0.90 });
+  const lumbarMat = isOutdoorSunbrella
+    ? new THREE.MeshStandardMaterial({
+        map: getCoastalStripeTexture(),
+        roughness: 0.93,
+        metalness: 0.0,
+        envMapIntensity: 0.22,
+      })
+    : new THREE.MeshStandardMaterial({ color: 0x4f727a, roughness: 0.91, envMapIntensity: 0.25 });
+  const lumbarWeltMat = new THREE.MeshStandardMaterial({
+    color: isOutdoorSunbrella ? 0x5c6e75 : 0x3a5860,
+    roughness: 0.92,
+  });
   const lumbarGroup = new THREE.Group();
   lumbarGroup.position.set(0, 0.54, -0.14);
   lumbarGroup.rotation.x = -0.18;
@@ -1671,8 +1766,8 @@ function createHeroLanaiPlanter(
   return g;
 }
 
-// Teak poolside sun lounger with plush cushion and rolled aqua towel
-function createSunLounger(mats: MaterialLibrary, acc: AccentPalette): THREE.Group {
+// Teak poolside sun lounger with warm-sand Sunbrella cushion, driftwood piping & casually draped Turkish linen towel
+function createSunLounger(mats: MaterialLibrary, _acc: AccentPalette, variant = 0): THREE.Group {
   const g = new THREE.Group();
   const frame = new THREE.Mesh(new RoundedBoxGeometry(0.76, 0.08, 2.02, 2, 0.015), mats.teakDeck);
   frame.position.y = 0.32;
@@ -1692,24 +1787,73 @@ function createSunLounger(mats: MaterialLibrary, acc: AccentPalette): THREE.Grou
     g.add(leg);
   }
 
-  const cush1 = new THREE.Mesh(new RoundedBoxGeometry(0.7, 0.09, 1.24, 3, 0.03), mats.boucleLinen);
+  const weltMat = new THREE.MeshStandardMaterial({ color: 0x887662, roughness: 0.92 });
+  const cush1 = new THREE.Mesh(new RoundedBoxGeometry(0.7, 0.09, 1.24, 3, 0.03), mats.outdoorSunbrella);
   cush1.position.set(0, 0.4, 0.34);
   cush1.castShadow = true;
+  cush1.receiveShadow = true;
   g.add(cush1);
+  // Subtle driftwood welt seam along seat perimeter
+  for (const wx of [-0.342, 0.342]) {
+    const sw = new THREE.Mesh(new THREE.CapsuleGeometry(0.005, 1.18, 4, 8).rotateX(Math.PI / 2), weltMat);
+    sw.position.set(wx, 0.438, 0.34);
+    g.add(sw);
+  }
 
-  const cush2 = new THREE.Mesh(new RoundedBoxGeometry(0.7, 0.09, 0.72, 3, 0.03), mats.boucleLinen);
+  const cush2 = new THREE.Mesh(new RoundedBoxGeometry(0.7, 0.09, 0.72, 3, 0.03), mats.outdoorSunbrella);
   cush2.position.set(0, 0.57, -0.58);
   cush2.rotation.x = 0.48;
   cush2.castShadow = true;
+  cush2.receiveShadow = true;
   g.add(cush2);
 
-  const towel = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.065, 0.065, 0.54, 14).rotateZ(Math.PI / 2),
-    acc.towelAqua
+  // Tailored coastal-stripe headrest bolster
+  const bolsterMat = new THREE.MeshStandardMaterial({
+    map: getCoastalStripeTexture(),
+    roughness: 0.92,
+    envMapIntensity: 0.22,
+  });
+  const bolster = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.052, 0.052, 0.44, 14).rotateZ(Math.PI / 2),
+    bolsterMat
   );
-  towel.position.set(0, 0.5, 0.74);
-  towel.castShadow = true;
-  g.add(towel);
+  bolster.position.set(0, 0.69, -0.68);
+  bolster.castShadow = true;
+  g.add(bolster);
+
+  // Casually draped coastal-striped Turkish linen peshtemal towel (drapes across lower lounger & cascades slightly off one side)
+  const towelMat = new THREE.MeshStandardMaterial({
+    map: getTurkishTowelTexture(),
+    roughness: 0.94,
+    metalness: 0.0,
+    envMapIntensity: 0.2,
+    side: THREE.DoubleSide,
+  });
+  const drapeSide = variant % 2 === 0 ? 1 : -1;
+  const towelGroup = new THREE.Group();
+  towelGroup.position.set(0, 0.452, 0.52 + (variant % 2) * 0.08);
+  towelGroup.rotation.y = drapeSide * 0.06;
+
+  // Main folded/draped towel body resting cleanly over the warm-sand cushion
+  const towelTop = new THREE.Mesh(new RoundedBoxGeometry(0.68, 0.018, 0.54, 2, 0.008), towelMat);
+  towelTop.castShadow = true;
+  towelTop.receiveShadow = true;
+  towelGroup.add(towelTop);
+
+  // Softly cascading corner drape hanging over the side of the teak frame (clear of legs & deck)
+  const towelDrop = new THREE.Mesh(new RoundedBoxGeometry(0.016, 0.24, 0.48, 2, 0.006), towelMat);
+  towelDrop.position.set(drapeSide * 0.352, -0.115, 0.01);
+  towelDrop.rotation.z = drapeSide * 0.08;
+  towelDrop.castShadow = true;
+  towelGroup.add(towelDrop);
+
+  // Delicate cream cotton fringe tassel trim along cascading lower edge
+  const fringeMat = new THREE.MeshStandardMaterial({ color: 0xebe3d3, roughness: 0.96 });
+  const fringe = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.032, 0.46), fringeMat);
+  fringe.position.set(drapeSide * 0.362, -0.245, 0.01);
+  towelGroup.add(fringe);
+
+  g.add(towelGroup);
 
   return g;
 }
@@ -1736,36 +1880,50 @@ function createCeilingFan(mats: MaterialLibrary, x: number, y: number, z: number
 }
 
 // Gallery Shadow-Box Framed Oahu Coastal & Botanical Artwork with Archival Linen Mat
+// When galleryMode=true (Y-Stair Atrium hero piece), uses a recessed dark-bronze shadow-gap frame + overhead brushed-bronze picture light bar
 function createFramedArt(
   mats: MaterialLibrary,
   variant: number,
   w: number,
-  h: number
+  h: number,
+  galleryMode = false
 ): THREE.Group {
   const g = new THREE.Group();
-  const frameW = 0.042;
-  const frameD = 0.056;
+  const frameW = galleryMode ? 0.034 : 0.042;
+  const frameD = galleryMode ? 0.068 : 0.056;
+  const shadowGap = galleryMode ? 0.014 : 0.0;
   const matBorder = Math.min(0.085, Math.min(w, h) * 0.09);
+
+  // Recessed dark-charcoal shadow-gap backing recess (galleryMode)
+  if (galleryMode) {
+    const gapBack = new THREE.Mesh(
+      new THREE.BoxGeometry(w + (matBorder + shadowGap) * 2, h + (matBorder + shadowGap) * 2, 0.014),
+      new THREE.MeshStandardMaterial({ color: 0x1a1715, roughness: 0.96, metalness: 0.1 })
+    );
+    gapBack.position.z = 0.008;
+    g.add(gapBack);
+  }
 
   // Warm archival cream-linen mat backing board
   const matBoard = new THREE.Mesh(
-    new THREE.BoxGeometry(w + matBorder * 2, h + matBorder * 2, 0.016),
-    new THREE.MeshStandardMaterial({ color: 0xf4eee2, roughness: 0.92 })
+    new THREE.BoxGeometry(w + matBorder * 2, h + matBorder * 2, 0.018),
+    new THREE.MeshStandardMaterial({ color: 0xf1eadc, roughness: 0.92, envMapIntensity: 0.25 })
   );
-  matBoard.position.z = 0.014;
+  matBoard.position.z = galleryMode ? 0.022 : 0.014;
   g.add(matBoard);
 
-  // 4 mitered warm walnut / curly-koa shadow-box perimeter rails
-  const outerW = w + matBorder * 2 + frameW * 2;
-  const outerH = h + matBorder * 2 + frameW * 2;
-  const topRail = new THREE.Mesh(new THREE.BoxGeometry(outerW, frameW, frameD), mats.curlyKoa);
+  // 4 mitered perimeter rails (crisp dark-bronze gallery casing in galleryMode, curly-koa otherwise)
+  const railMat = galleryMode ? mats.bronzeMetal : mats.curlyKoa;
+  const outerW = w + (matBorder + shadowGap) * 2 + frameW * 2;
+  const outerH = h + (matBorder + shadowGap) * 2 + frameW * 2;
+  const topRail = new THREE.Mesh(new THREE.BoxGeometry(outerW, frameW, frameD), railMat);
   topRail.position.set(0, outerH / 2 - frameW / 2, frameD / 2);
   topRail.castShadow = true;
   g.add(topRail);
   const botRail = topRail.clone();
   botRail.position.y = -(outerH / 2 - frameW / 2);
   g.add(botRail);
-  const leftRail = new THREE.Mesh(new THREE.BoxGeometry(frameW, outerH - frameW * 2, frameD), mats.curlyKoa);
+  const leftRail = new THREE.Mesh(new THREE.BoxGeometry(frameW, outerH - frameW * 2, frameD), railMat);
   leftRail.position.set(-(outerW / 2 - frameW / 2), 0, frameD / 2);
   leftRail.castShadow = true;
   g.add(leftRail);
@@ -1776,10 +1934,71 @@ function createFramedArt(
   // Inset painterly Oahu canvas artwork
   const canvas = new THREE.Mesh(
     new THREE.BoxGeometry(w, h, 0.014),
-    new THREE.MeshStandardMaterial({ map: createCoastalArtTexture(variant), roughness: 0.68, metalness: 0.02 })
+    new THREE.MeshStandardMaterial({
+      map: createCoastalArtTexture(variant),
+      roughness: 0.72,
+      metalness: 0.02,
+      envMapIntensity: 0.25,
+    })
   );
-  canvas.position.z = 0.026;
+  canvas.position.z = galleryMode ? 0.036 : 0.026;
   g.add(canvas);
+
+  // Slim brushed-bronze overhead gallery picture light bar + subtle 2700K downward canvas wash
+  if (galleryMode) {
+    const lightY = outerH / 2 + 0.095;
+    const barW = Math.min(0.68, w * 0.52);
+    const armOut = 0.21;
+
+    // Wall escutcheon backplate & twin slim curved bronze gooseneck arms
+    const plate = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.044, 0.018), mats.bronzeMetal);
+    plate.position.set(0, lightY - 0.02, 0.009);
+    g.add(plate);
+    for (const ax of [-0.055, 0.055]) {
+      const armCurve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(ax, lightY - 0.02, 0.016),
+        new THREE.Vector3(ax * 1.45, lightY + 0.045, armOut * 0.52),
+        new THREE.Vector3(ax * 1.85, lightY + 0.015, armOut),
+      ]);
+      const arm = new THREE.Mesh(new THREE.TubeGeometry(armCurve, 12, 0.0065, 8, false), mats.bronzeMetal);
+      g.add(arm);
+    }
+
+    // Slim brushed-bronze tubular picture light shade tilted 22° toward the canvas
+    const shadeGroup = new THREE.Group();
+    shadeGroup.position.set(0, lightY + 0.01, armOut);
+    shadeGroup.rotation.x = 0.36;
+    const shade = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.018, 0.021, barW, 14, 1, false, 0, Math.PI * 1.35).rotateZ(Math.PI / 2),
+      mats.bronzeMetal
+    );
+    shadeGroup.add(shade);
+    // Warm brushed-brass end-cap finials
+    for (const sx of [-barW / 2, barW / 2]) {
+      const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.019, 0.019, 0.012, 12).rotateZ(Math.PI / 2), mats.brushedBrass);
+      cap.position.x = sx;
+      shadeGroup.add(cap);
+    }
+    // Warm 2700K downward LED diffuser lens
+    const diffuser = new THREE.Mesh(
+      new THREE.BoxGeometry(barW - 0.03, 0.007, 0.014),
+      new THREE.MeshStandardMaterial({
+        color: 0xfff0d2,
+        emissive: 0xffc676,
+        emissiveIntensity: 1.5,
+        roughness: 0.3,
+      })
+    );
+    diffuser.position.set(0, -0.012, -0.006);
+    shadeGroup.add(diffuser);
+    g.add(shadeGroup);
+
+    // Subtle warm 2700K downward light grazing the upper canvas (no washout)
+    const wash = new THREE.PointLight(0xffd292, 0.72, 2.2, 2.0);
+    wash.position.set(0, outerH / 2 - 0.08, armOut * 0.85);
+    g.add(wash);
+  }
+
   return g;
 }
 
@@ -2070,7 +2289,7 @@ export function buildFurniture(scene: THREE.Scene, mats: MaterialLibrary): Furni
   root.add(lampShade);
 
   // Framed North Shore Coastal Artwork on Atrium Coral-Stone Wall (Velzyland Surf Swell)
-  const atriumArt = createFramedArt(mats, 0, 1.44, 1.06);
+  const atriumArt = createFramedArt(mats, 0, 1.44, 1.06, true);
   atriumArt.position.set(0.06, F + 1.65, 1.65);
   atriumArt.rotation.y = Math.PI / 2;
   root.add(atriumArt);
@@ -2865,11 +3084,11 @@ export function buildFurniture(scene: THREE.Scene, mats: MaterialLibrary): Furni
   }
 
   // Guest Wing Oceanfront Lanai seating vignette (x = -9.6..-6.8, z = -5.85 on G)
-  const gwCh1 = createLoungeChair(mats, mats.boucleLinen, mats.teakDeck);
+  const gwCh1 = createLoungeChair(mats, mats.outdoorSunbrella, mats.teakDeck);
   gwCh1.position.set(-9.4, G, -5.85);
   gwCh1.rotation.y = Math.PI * 0.88;
   root.add(gwCh1);
-  const gwCh2 = createLoungeChair(mats, mats.boucleLinen, mats.teakDeck);
+  const gwCh2 = createLoungeChair(mats, mats.outdoorSunbrella, mats.teakDeck);
   gwCh2.position.set(-7.6, G, -5.85);
   gwCh2.rotation.y = -Math.PI * 0.88;
   root.add(gwCh2);
@@ -3164,11 +3383,11 @@ export function buildFurniture(scene: THREE.Scene, mats: MaterialLibrary): Furni
   }
 
   // Upper Oceanfront Balcony pair of teak lounge chairs & side table (z = -7.6)
-  const balCh1 = createLoungeChair(mats, mats.boucleLinen, mats.teakDeck);
+  const balCh1 = createLoungeChair(mats, mats.outdoorSunbrella, mats.teakDeck);
   balCh1.position.set(11.6, U, -7.65);
   balCh1.rotation.y = Math.PI * 0.88;
   root.add(balCh1);
-  const balCh2 = createLoungeChair(mats, mats.boucleLinen, mats.teakDeck);
+  const balCh2 = createLoungeChair(mats, mats.outdoorSunbrella, mats.teakDeck);
   balCh2.position.set(13.4, U, -7.65);
   balCh2.rotation.y = -Math.PI * 0.88;
   root.add(balCh2);
@@ -3401,18 +3620,38 @@ export function buildFurniture(scene: THREE.Scene, mats: MaterialLibrary): Furni
   // =========================================================================
   // 9. OCEANFRONT LANAI, POOL DECK LOUNGERS, OUTDOOR DINING & PLANTERS
   // =========================================================================
-  // 4 Teak lounge chaises with cream cushions along east infinity pool deck + side tables between pairs
+  // 4 Teak lounge chaises with warm-sand Sunbrella cushions & draped Turkish linen towels along east infinity pool deck
   for (let i = 0; i < 4; i++) {
-    const lounger = createSunLounger(mats, acc);
+    const lounger = createSunLounger(mats, acc, i);
     lounger.position.set(6.2 + i * 1.85, F, -13.15);
     lounger.rotation.y = Math.PI;
     root.add(lounger);
   }
+  // Compact sculpted slatted Hawaiian teak poolside drink tables between lounger pairs
   for (const stx of [7.12, 10.82]) {
-    const sideTbl = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.2, 0.36, 16), mats.teakDeck);
-    sideTbl.position.set(stx, F + 0.18, -13.05);
-    sideTbl.castShadow = true;
-    root.add(sideTbl);
+    const stg = new THREE.Group();
+    stg.position.set(stx, F, -13.05);
+    const stPlinth = new THREE.Mesh(new THREE.CylinderGeometry(0.185, 0.195, 0.026, 18), mats.bronzeMetal);
+    stPlinth.position.y = 0.013;
+    stg.add(stPlinth);
+    const stCore = new THREE.Mesh(new THREE.CylinderGeometry(0.20, 0.19, 0.30, 16), mats.interiorWood);
+    stCore.position.y = 0.176;
+    stCore.castShadow = true;
+    stg.add(stCore);
+    for (let s = 0; s < 14; s++) {
+      const a = (s / 14) * Math.PI * 2;
+      const stave = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.295, 0.018), mats.teakDeck);
+      stave.position.set(Math.sin(a) * 0.208, 0.176, Math.cos(a) * 0.208);
+      stave.rotation.y = a;
+      stave.castShadow = true;
+      stg.add(stave);
+    }
+    const stTop = new THREE.Mesh(new THREE.CylinderGeometry(0.238, 0.232, 0.03, 20), mats.teakDeck);
+    stTop.position.y = 0.342;
+    stTop.castShadow = true;
+    stTop.receiveShadow = true;
+    stg.add(stTop);
+    root.add(stg);
   }
 
   // Outdoor teak dining table & 6 sculpted teak chairs on east oceanfront lanai (x = 14.5, z = -8.55)
@@ -3434,11 +3673,11 @@ export function buildFurniture(scene: THREE.Scene, mats: MaterialLibrary): Furni
   }
   for (let i = 0; i < 3; i++) {
     const cx = 13.7 + i * 0.8;
-    const ocN = createSculptedChair(mats, 0.44, mats.teakDeck);
+    const ocN = createSculptedChair(mats, 0.44, mats.teakDeck, mats.outdoorSunbrella);
     ocN.position.set(cx, F, -9.32);
     ocN.rotation.y = Math.PI;
     root.add(ocN);
-    const ocS = createSculptedChair(mats, 0.44, mats.teakDeck);
+    const ocS = createSculptedChair(mats, 0.44, mats.teakDeck, mats.outdoorSunbrella);
     ocS.position.set(cx, F, -7.78);
     root.add(ocS);
   }
@@ -3448,11 +3687,11 @@ export function buildFurniture(scene: THREE.Scene, mats: MaterialLibrary): Furni
   root.add(lantern);
 
   // Outdoor teak lounge chairs & side table on center-west lanai (keeping Joe & Nancy's corner x = -1.4 open!)
-  const lanCh1 = createLoungeChair(mats, mats.boucleLinen, mats.teakDeck);
+  const lanCh1 = createLoungeChair(mats, mats.outdoorSunbrella, mats.teakDeck);
   lanCh1.position.set(3.2, F, -8.25);
   lanCh1.rotation.y = Math.PI * 0.9;
   root.add(lanCh1);
-  const lanCh2 = createLoungeChair(mats, mats.boucleLinen, mats.teakDeck);
+  const lanCh2 = createLoungeChair(mats, mats.outdoorSunbrella, mats.teakDeck);
   lanCh2.position.set(4.85, F, -8.25);
   lanCh2.rotation.y = -Math.PI * 0.9;
   root.add(lanCh2);
@@ -3495,46 +3734,74 @@ export function buildFurniture(scene: THREE.Scene, mats: MaterialLibrary): Furni
     root.add(planter);
   }
 
-  // Round 9: Warm Brass-and-Glass Hurricane Coastal Lanterns & Drink Tumblers on Lanai Side Tables
+  // Round 20: Refined Brass-Rimmed Coastal Hurricane Lanterns w/ Warm Votive Flame & Sea-Glass Tumblers on Cork Coasters
   const addCoastalLantern = (x: number, y: number, z: number, withDrinks = true) => {
     const lg = new THREE.Group();
     lg.position.set(x, y, z);
-    // Brushed brass base & top cap
-    const base = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.092, 0.022, 16), mats.brushedBrass);
-    base.position.y = 0.011;
+    const base = new THREE.Mesh(new THREE.CylinderGeometry(0.082, 0.090, 0.020, 18), mats.brushedBrass);
+    base.position.y = 0.010;
+    base.castShadow = true;
     lg.add(base);
-    const glass = new THREE.Mesh(new THREE.CylinderGeometry(0.072, 0.075, 0.21, 16), acc.frostedGlass);
+    const collar = new THREE.Mesh(new THREE.TorusGeometry(0.076, 0.006, 8, 18), mats.brushedBrass);
+    collar.rotation.x = Math.PI / 2;
+    collar.position.y = 0.022;
+    lg.add(collar);
+    const clearHurricaneGlass = new THREE.MeshPhysicalMaterial({
+      color: 0xf6fbfa,
+      transparent: true,
+      opacity: 0.28,
+      roughness: 0.06,
+      metalness: 0.04,
+      clearcoat: 1.0,
+      ior: 1.5,
+      depthWrite: false,
+    });
+    const glass = new THREE.Mesh(new THREE.CylinderGeometry(0.071, 0.073, 0.205, 18, 1, true), clearHurricaneGlass);
     glass.position.y = 0.125;
     lg.add(glass);
-    const candle = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.028, 0.028, 0.095, 10),
-      new THREE.MeshStandardMaterial({ color: 0xfff5dc, emissive: 0xffb85c, emissiveIntensity: 0.95, roughness: 0.4 })
-    );
-    candle.position.y = 0.075;
-    lg.add(candle);
-    const rim = new THREE.Mesh(new THREE.TorusGeometry(0.074, 0.008, 8, 18), mats.brushedBrass);
+    for (let r = 0; r < 4; r++) {
+      const a = (r / 4) * Math.PI * 2 + Math.PI / 4;
+      const rib = new THREE.Mesh(new THREE.CylinderGeometry(0.0032, 0.0032, 0.208, 6), mats.brushedBrass);
+      rib.position.set(Math.cos(a) * 0.076, 0.125, Math.sin(a) * 0.076);
+      lg.add(rib);
+    }
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(0.074, 0.0075, 8, 18), mats.brushedBrass);
     rim.rotation.x = Math.PI / 2;
-    rim.position.y = 0.23;
+    rim.position.y = 0.228;
     lg.add(rim);
+    const candle = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.030, 0.032, 0.095, 14),
+      new THREE.MeshStandardMaterial({ color: 0xf7ecd4, emissive: 0xffb352, emissiveIntensity: 0.35, roughness: 0.65 })
+    );
+    candle.position.y = 0.068;
+    lg.add(candle);
+    const flame = new THREE.Mesh(
+      new THREE.ConeGeometry(0.0085, 0.028, 10),
+      new THREE.MeshStandardMaterial({ color: 0xfff8dc, emissive: 0xffaa38, emissiveIntensity: 2.6, roughness: 0.15 })
+    );
+    flame.position.y = 0.130;
+    lg.add(flame);
+
     if (withDrinks) {
       const seaGlassMat = new THREE.MeshPhysicalMaterial({
-        color: 0xcbe8e6,
+        color: 0xc2e5e2,
         transparent: true,
-        opacity: 0.44,
-        roughness: 0.06,
+        opacity: 0.42,
+        roughness: 0.05,
         metalness: 0.05,
         clearcoat: 1.0,
         ior: 1.5,
       });
       const drinkAmberMat = new THREE.MeshStandardMaterial({
-        color: 0xc87f2d,
+        color: 0xc98230,
         transparent: true,
-        opacity: 0.78,
-        roughness: 0.18,
+        opacity: 0.80,
+        roughness: 0.16,
       });
-      const coasterMat = new THREE.MeshStandardMaterial({ color: 0x9b7952, roughness: 0.88 });
-      for (const [dx, dz] of [[0.15, 0.07], [0.12, -0.10]]) {
-        const coaster = new THREE.Mesh(new THREE.CylinderGeometry(0.046, 0.048, 0.008, 16), coasterMat);
+      const coasterMat = new THREE.MeshStandardMaterial({ color: 0x8f6b46, roughness: 0.94 });
+      const limeMat = new THREE.MeshStandardMaterial({ color: 0x6ba640, roughness: 0.72 });
+      for (const [dx, dz] of [[0.155, 0.075], [0.115, -0.11]]) {
+        const coaster = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.050, 0.008, 16), coasterMat);
         coaster.position.set(dx, 0.004, dz);
         lg.add(coaster);
         const liquid = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.024, 0.058, 14), drinkAmberMat);
@@ -3543,6 +3810,10 @@ export function buildFurniture(scene: THREE.Scene, mats: MaterialLibrary): Furni
         const tumbler = new THREE.Mesh(new THREE.CylinderGeometry(0.033, 0.027, 0.098, 16), seaGlassMat);
         tumbler.position.set(dx, 0.057, dz);
         lg.add(tumbler);
+        const lime = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.007, 10, 1, false, 0, Math.PI), limeMat);
+        lime.position.set(dx + 0.026, 0.102, dz);
+        lime.rotation.z = -0.5;
+        lg.add(lime);
       }
     }
     root.add(lg);

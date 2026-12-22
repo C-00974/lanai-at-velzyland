@@ -1305,6 +1305,76 @@ function createLinenPBR(aniso: number): PBRMaps {
   };
 }
 
+// 11b. Outdoor Warm-Sand Sunbrella Performance Basketweave Fabric (1024x1024 PBR, zero midday glare)
+function createOutdoorSunbrellaPBR(aniso: number): PBRMaps {
+  const S = 1024;
+  const [albedo, aCtx] = makeCanvas(S);
+  const [height, hCtx] = makeCanvas(S);
+  const [rough, rCtx] = makeCanvas(S);
+  const rand = mulberry32(1191);
+
+  // Warm Oahu coastal sand base (soft, tactile, non-glare under bright sun)
+  aCtx.fillStyle = '#d6c6ae';
+  aCtx.fillRect(0, 0, S, S);
+  hCtx.fillStyle = '#808080';
+  hCtx.fillRect(0, 0, S, S);
+  rCtx.fillStyle = '#f0f0f0';
+  rCtx.fillRect(0, 0, S, S);
+
+  // Distinct 2x2 Sunbrella basketweave warp & weft slub threads
+  const step = 4;
+  for (let y = 0; y < S; y += step) {
+    const rowGroup = Math.floor(y / step) % 2;
+    for (let x = 0; x < S; x += step) {
+      const colGroup = Math.floor(x / step) % 2;
+      const isWarpOver = (rowGroup + colGroup) % 2 === 0;
+      const jitter = (rand() - 0.5) * 14;
+      const baseR = isWarpOver ? 221 : 204;
+      const baseG = isWarpOver ? 206 : 189;
+      const baseB = isWarpOver ? 183 : 166;
+      aCtx.fillStyle =
+        'rgb(' +
+        clamp255(baseR + jitter) +
+        ',' +
+        clamp255(baseG + jitter * 0.95) +
+        ',' +
+        clamp255(baseB + jitter * 0.85) +
+        ')';
+      aCtx.fillRect(x, y, step, step);
+
+      // Deeper weave height & shadow crevice between basketweave pairs
+      const hv = isWarpOver ? clamp255(168 + jitter) : clamp255(94 + jitter);
+      hCtx.fillStyle = 'rgb(' + hv + ',' + hv + ',' + hv + ')';
+      hCtx.fillRect(x, y, step - 1, step - 1);
+      hCtx.fillStyle = 'rgb(64,64,64)';
+      hCtx.fillRect(x + step - 1, y, 1, step);
+      hCtx.fillRect(x, y + step - 1, step, 1);
+
+      const rv = clamp255(238 + (isWarpOver ? -6 : 10) + jitter * 0.4);
+      rCtx.fillStyle = 'rgb(' + rv + ',' + rv + ',' + rv + ')';
+      rCtx.fillRect(x, y, step, step);
+    }
+  }
+
+  // Subtle woven linen slub streaks for authentic performance textile depth
+  for (let i = 0; i < 650; i++) {
+    const horiz = rand() > 0.5;
+    const x = rand() * S;
+    const y = rand() * S;
+    const len = 18 + rand() * 54;
+    const dark = rand() > 0.45;
+    aCtx.fillStyle = dark ? 'rgba(154,136,112,0.14)' : 'rgba(244,236,222,0.16)';
+    if (horiz) aCtx.fillRect(x, y, len, 1.5);
+    else aCtx.fillRect(x, y, 1.5, len);
+  }
+
+return {
+    map: finalizeTexture(albedo, aniso, true, 5, 5),
+    normalMap: finalizeTexture(heightToNormalCanvas(height, 2.4), aniso, false, 5, 5),
+    roughnessMap: finalizeTexture(rough, aniso, false, 5, 5),
+  };
+}
+
 // 12. Velzyland Golden Coral Sand (1024x1024)
 function createSandPBR(aniso: number): PBRMaps {
   const S = 1024;
@@ -2280,15 +2350,15 @@ function createMotorCourtPBR(aniso: number): PBRMaps {
   const nBroad = makeNoise2D(1721, 14);
   const nFine = makeNoise2D(1733, 64);
 
-  // Base warm Oahu crushed-coral gravel
-  aCtx.fillStyle = '#c2b7a5';
+  // Base warm Oahu crushed-coral limestone & volcanic-basalt permeable gravel
+  aCtx.fillStyle = '#baab94';
   aCtx.fillRect(0, 0, S, S);
   hCtx.fillStyle = '#848484';
   hCtx.fillRect(0, 0, S, S);
-  rCtx.fillStyle = '#e8e8e8';
+  rCtx.fillStyle = '#ececec';
   rCtx.fillRect(0, 0, S, S);
 
-  // Broad mineral tone & compaction drift across the 34m x 24m court
+  // Broad mineral tone & compaction drift across the 20.4m x 24m court
   const img = aCtx.getImageData(0, 0, S, S);
   const hImg = hCtx.getImageData(0, 0, S, S);
   const rImg = rCtx.getImageData(0, 0, S, S);
@@ -2296,10 +2366,10 @@ function createMotorCourtPBR(aniso: number): PBRMaps {
   const hd = hImg.data;
   const rd = rImg.data;
 
-  // Plane spans world x = -31.5..+2.5 (u = 0..1), z = 6.5..30.5 (v = 0..1, top of canvas = garage apron z = 6.5)
-  // Garage bay centers: x = -19.8 (u=0.344), -16.15 (u=0.451), -12.5 (u=0.559)
-  const bayUs = [0.344, 0.451, 0.559];
-  const halfAxleU = 0.025; // ~0.85 m half-track width on 34 m span
+  // Plane spans world x = -32.0..-11.6 (u = 0..1), z = 6.5..30.5 (v = 0..1, top of canvas = garage apron z = 6.5)
+  // Exact 3 inland garage bay centers: x = -19.8 (u=0.598), -16.15 (u=0.777), -12.5 (u=0.956)
+  const bayUs = [0.598, 0.777, 0.956];
+  const halfAxleU = 0.041; // ~0.84 m half-track width on 20.4 m span
 
   for (let y = 0; y < S; y++) {
     const v = y / S; // 0 = garage apron, 1 = Napo'onala Place street entry
@@ -2307,35 +2377,40 @@ function createMotorCourtPBR(aniso: number): PBRMaps {
       const u = x / S;
       const idx = (y * S + x) * 4;
       const broad = nBroad(u * 6.5, v * 5.0);
-      const fine = nFine(u * 28.0, v * 22.0);
+      const fine = nFine(u * 32.0, v * 26.0);
 
-      // Compute subtle dual-wheel tire track compaction curving from street toward garage bays
+      // Compute recessed dual-wheel tire track compaction curving from Napo'onala Place into all 3 garage bays
       let trackWeight = 0;
+      let crownWeight = 0;
       for (let b = 0; b < bayUs.length; b++) {
         const bayU = bayUs[b];
-        // Gentle S-curve merging slightly toward center drive (u ~ 0.43) as v approaches street
-        const centerU = bayU + (0.43 - bayU) * Math.pow(v, 1.35) * 0.72 + Math.sin(v * Math.PI) * (b - 1) * 0.015;
+        const centerU = bayU + (0.64 - bayU) * Math.pow(v, 1.3) * 0.65 + Math.sin(v * Math.PI) * (b - 1) * 0.018;
         const dLeft = Math.abs(u - (centerU - halfAxleU));
         const dRight = Math.abs(u - (centerU + halfAxleU));
         const dTire = Math.min(dLeft, dRight);
-        // Fade smoothly near garage threshold (v < 0.04) and street edge (v > 0.96)
-        const vFade = Math.min(1, v / 0.07) * Math.min(1, (1 - v) / 0.08);
-        const w = Math.exp(-(dTire * dTire) / (0.013 * 0.013)) * vFade * (b === 1 ? 0.95 : 0.72);
+        const dCenter = Math.abs(u - centerU);
+        const vFade = Math.min(1, v / 0.05) * Math.min(1, (1 - v) / 0.07);
+        const w = Math.exp(-(dTire * dTire) / (0.017 * 0.017)) * vFade * (b === 1 ? 1.0 : 0.82);
+        const cw = Math.exp(-(dCenter * dCenter) / (0.022 * 0.022)) * vFade * 0.45;
         if (w > trackWeight) trackWeight = w;
+        if (cw > crownWeight) crownWeight = cw;
       }
 
-      // Slightly darker, compacted golden-taupe gravel inside wheel tracks; paler loose coral chips outside
-      const shade = (broad - 0.5) * 18 + (fine - 0.5) * 16 - trackWeight * 19;
-      d[idx] = clamp255(194 + shade + trackWeight * 4);
-      d[idx + 1] = clamp255(183 + shade - trackWeight * 1);
-      d[idx + 2] = clamp255(166 + shade - trackWeight * 8);
+      // Subtle warm darkened apron band along v < 0.045 meeting the garage threshold drain
+      const apronShade = Math.max(0, 1 - v / 0.045) * 14;
+
+      // Darker compacted golden-taupe coral sand inside wheel ruts; paler raised loose gravel outside & on crown
+      const shade = (broad - 0.5) * 24 + (fine - 0.5) * 22 - trackWeight * 28 + crownWeight * 10 - apronShade;
+      d[idx] = clamp255(184 + shade + trackWeight * 3);
+      d[idx + 1] = clamp255(170 + shade - trackWeight * 2);
+      d[idx + 2] = clamp255(149 + shade - trackWeight * 10);
       d[idx + 3] = 255;
 
-      const hv = clamp255(132 + (fine - 0.5) * 58 - trackWeight * 26);
+      const hv = clamp255(132 + (fine - 0.5) * 74 - trackWeight * 38 + crownWeight * 18);
       hd[idx] = hd[idx + 1] = hd[idx + 2] = hv;
       hd[idx + 3] = 255;
 
-      const rv = clamp255(234 - trackWeight * 16 + (fine - 0.5) * 18);
+      const rv = clamp255(238 - trackWeight * 18 + (fine - 0.5) * 20);
       rd[idx] = rd[idx + 1] = rd[idx + 2] = rv;
       rd[idx + 3] = 255;
     }
@@ -2344,21 +2419,27 @@ function createMotorCourtPBR(aniso: number): PBRMaps {
   hCtx.putImageData(hImg, 0, 0);
   rCtx.putImageData(rImg, 0, 0);
 
-  // Crisp scattered crushed-coral chips & dark volcanic basalt flecks
-  for (let i = 0; i < 24000; i++) {
+  // Rich high-contrast Oahu crushed-coral limestone chips & angular dark volcanic-basalt flecks
+  for (let i = 0; i < 38000; i++) {
     const px = rand() * S;
     const py = rand() * S;
-    const sz = 1.2 + rand() * 2.6;
-    const isCoralChip = rand() > 0.24;
-    const dv = (rand() - 0.5) * 34;
-    if (isCoralChip) {
-      aCtx.fillStyle = 'rgba(' + clamp255(208 + dv) + ',' + clamp255(198 + dv) + ',' + clamp255(180 + dv) + ',0.62)';
-      hCtx.fillStyle = 'rgba(188,188,188,0.45)';
+    const sz = 1.1 + rand() * 2.9;
+    const pick = rand();
+    const dv = (rand() - 0.5) * 38;
+    if (pick > 0.34) {
+      // Warm cream/ochre crushed coral limestone aggregate
+      aCtx.fillStyle = 'rgba(' + clamp255(214 + dv) + ',' + clamp255(199 + dv * 0.95) + ',' + clamp255(174 + dv * 0.85) + ',0.72)';
+      hCtx.fillStyle = 'rgba(206,206,206,0.58)';
+    } else if (pick > 0.12) {
+      // Medium-dark weathered volcanic basalt aggregate
+      aCtx.fillStyle = 'rgba(' + clamp255(94 + dv * 0.5) + ',' + clamp255(88 + dv * 0.5) + ',' + clamp255(82 + dv * 0.5) + ',0.68)';
+      hCtx.fillStyle = 'rgba(78,78,78,0.55)';
     } else {
-      aCtx.fillStyle = 'rgba(' + clamp255(132 + dv * 0.6) + ',' + clamp255(124 + dv * 0.6) + ',' + clamp255(114 + dv * 0.6) + ',0.55)';
-      hCtx.fillStyle = 'rgba(92,92,92,0.45)';
+      // Deep charcoal lava-rock chip speckle for crisp permeable gravel contrast
+      aCtx.fillStyle = 'rgba(' + clamp255(58 + dv * 0.35) + ',' + clamp255(54 + dv * 0.35) + ',' + clamp255(50 + dv * 0.35) + ',0.74)';
+      hCtx.fillStyle = 'rgba(54,54,54,0.6)';
     }
-    aCtx.fillRect(px, py, sz, sz * (0.75 + rand() * 0.5));
+    aCtx.fillRect(px, py, sz, sz * (0.7 + rand() * 0.55));
     hCtx.fillRect(px, py, sz, sz);
   }
 
@@ -2590,6 +2671,7 @@ export interface MaterialLibrary {
   aquaBacksplash: THREE.MeshPhysicalMaterial;
   seagrassRug: THREE.MeshStandardMaterial;
   boucleLinen: THREE.MeshStandardMaterial;
+  outdoorSunbrella: THREE.MeshStandardMaterial;
   sand: THREE.MeshStandardMaterial;
   steppingDrive: THREE.MeshStandardMaterial;
   bronzeMetal: THREE.MeshStandardMaterial;
@@ -2656,6 +2738,7 @@ export function createMaterialLibrary(renderer: THREE.WebGLRenderer): MaterialLi
   const seagrass = createSeagrassPBR(aniso);
   const mirrorReflTex = createMirrorReflectionTex(aniso);
   const linen = createLinenPBR(aniso);
+  const outdoorSunbrella = createOutdoorSunbrellaPBR(aniso);
   const sand = createSandPBR(aniso);
   const stepping = createSteppingStonePBR(aniso);
   const tropicalGrass = createTropicalGrassPBR(aniso, 32, 12);
@@ -2858,6 +2941,15 @@ export function createMaterialLibrary(renderer: THREE.WebGLRenderer): MaterialLi
       metalness: 0.0,
       envMapIntensity: 0.28,
     }),
+    outdoorSunbrella: new THREE.MeshStandardMaterial({
+      map: outdoorSunbrella.map,
+      normalMap: outdoorSunbrella.normalMap,
+      normalScale: new THREE.Vector2(1.85, 1.85),
+      roughnessMap: outdoorSunbrella.roughnessMap,
+      roughness: 0.94,
+      metalness: 0.0,
+      envMapIntensity: 0.22,
+    }),
     sand: new THREE.MeshStandardMaterial({
       map: sand.map,
       normalMap: sand.normalMap,
@@ -2980,11 +3072,11 @@ export function createMaterialLibrary(renderer: THREE.WebGLRenderer): MaterialLi
     motorCourt: new THREE.MeshStandardMaterial({
       map: courtPBR.map,
       normalMap: courtPBR.normalMap,
-      normalScale: new THREE.Vector2(0.85, 0.85),
+      normalScale: new THREE.Vector2(1.85, 1.85),
       roughnessMap: courtPBR.roughnessMap,
-      roughness: 0.92,
-      metalness: 0.02,
-      envMapIntensity: 0.32,
+      roughness: 0.94,
+      metalness: 0.01,
+      envMapIntensity: 0.24,
     }),
     monkeypodSlab: new THREE.MeshPhysicalMaterial({
       map: monkeypodPBR.map,

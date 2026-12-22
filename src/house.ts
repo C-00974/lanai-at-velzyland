@@ -375,23 +375,41 @@ function buildHippedRoof(
     group.add(ribInst);
   }
 
-  // 5" Half-Round 16 oz Copper Gutters along all 4 eaves (A009 / A010)
-  const gR = 0.065;
-  const gGeoX = new THREE.CylinderGeometry(gR, gR, w + 0.16, 10, 1, false, 0, Math.PI);
+  // 5" Half-Round 16 oz Patinated-Copper / Dark-Bronze Eave Gutters w/ Fascia Hanger Straps along all 4 eaves (A009 / A010)
+  const gR = 0.072;
+  const gutterMat = mats.bronzeMetal;
+  const gGeoX = new THREE.CylinderGeometry(gR, gR, w + 0.18, 12, 1, true, 0, Math.PI);
   gGeoX.rotateZ(Math.PI / 2);
-  for (const gz of [-hd - 0.075, hd + 0.075]) {
-    const gut = new THREE.Mesh(gGeoX, mats.copperRoof);
-    gut.position.set(0, -0.1, gz);
+  for (const gz of [-hd - 0.078, hd + 0.078]) {
+    const gut = new THREE.Mesh(gGeoX, gutterMat);
+    gut.position.set(0, -0.095, gz);
     gut.rotation.x = Math.PI;
+    gut.castShadow = true;
     group.add(gut);
+    // Crisp rolled outer lip bead + dark-bronze fascia hanger brackets every 1.4 m
+    addBox(group, w + 0.18, 0.018, 0.022, 0, -0.095, gz + (gz > 0 ? gR : -gR), mats.copperRoof, false, false);
+    for (let hx = -hw + 0.65; hx <= hw - 0.65; hx += 1.4) {
+      addBox(group, 0.024, 0.078, 0.085, hx, -0.078, gz - (gz > 0 ? 0.035 : -0.035), mats.bronzeMetal, false, false);
+    }
   }
-  const gGeoZ = new THREE.CylinderGeometry(gR, gR, d + 0.16, 10, 1, false, 0, Math.PI);
+  const gGeoZ = new THREE.CylinderGeometry(gR, gR, d + 0.18, 12, 1, true, 0, Math.PI);
   gGeoZ.rotateX(Math.PI / 2);
-  for (const gx of [-hw - 0.075, hw + 0.075]) {
-    const gut = new THREE.Mesh(gGeoZ, mats.copperRoof);
-    gut.position.set(gx, -0.1, 0);
+  for (const gx of [-hw - 0.078, hw + 0.078]) {
+    const gut = new THREE.Mesh(gGeoZ, gutterMat);
+    gut.position.set(gx, -0.095, 0);
     gut.rotation.z = Math.PI;
+    gut.castShadow = true;
     group.add(gut);
+    addBox(group, 0.022, 0.018, d + 0.18, gx + (gx > 0 ? gR : -gR), -0.095, 0, mats.copperRoof, false, false);
+    for (let hz = -hd + 0.65; hz <= hd - 0.65; hz += 1.4) {
+      addBox(group, 0.085, 0.078, 0.024, gx - (gx > 0 ? 0.035 : -0.035), -0.078, hz, mats.bronzeMetal, false, false);
+    }
+  }
+  // Mitered dark-bronze corner gutter caps
+  for (const cx2 of [-hw - 0.078, hw + 0.078]) {
+    for (const cz2 of [-hd - 0.078, hd + 0.078]) {
+      addBox(group, 0.15, 0.085, 0.15, cx2, -0.11, cz2, mats.bronzeMetal, false, false);
+    }
   }
 
   // 16 oz Copper downspouts with gooseneck elbows, bronze stand-off brackets & coral-stone splashblocks (A009/A010)
@@ -477,6 +495,78 @@ function buildCoralColumn(
 }
 
 // Authentic Horizontal Stainless Cable Railing with Teak/Cedar Cap Rail & Dark Bronze Posts
+// Sculpted Patinated-Copper Lotus-Cup Rain Chain dropping cleanly from eave gutter into a Dark-Basalt River-Pebble Splash Basin
+function buildCopperRainChain(
+  parent: THREE.Object3D,
+  x: number,
+  yTop: number,
+  yBottom: number,
+  z: number,
+  mats: MaterialLibrary
+) {
+  const g = new THREE.Group();
+  g.position.set(x, 0, z);
+
+  const patinatedCopper = new THREE.MeshStandardMaterial({
+    color: 0x6f4a32,
+    roughness: 0.38,
+    metalness: 0.84,
+    envMapIntensity: 1.15,
+    side: THREE.DoubleSide,
+  });
+  // Gutter outlet collar & leader hook
+  const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.044, 0.034, 0.07, 12), mats.bronzeMetal);
+  collar.position.y = yTop - 0.035;
+  g.add(collar);
+
+  // Stacked flared copper lotus cups descending cleanly to basin
+  const cupSpacing = 0.165;
+  const cupGeo = new THREE.CylinderGeometry(0.056, 0.022, 0.095, 12, 1, true);
+  const rimGeo = new THREE.TorusGeometry(0.056, 0.0045, 6, 14);
+  const linkGeo = new THREE.CylinderGeometry(0.005, 0.005, 0.075, 6);
+
+  for (let y = yTop - 0.14; y >= yBottom + 0.14; y -= cupSpacing) {
+    const cup = new THREE.Mesh(cupGeo, patinatedCopper);
+    cup.position.y = y;
+    cup.castShadow = true;
+    g.add(cup);
+    const rim = new THREE.Mesh(rimGeo, patinatedCopper);
+    rim.rotation.x = Math.PI / 2;
+    rim.position.y = y + 0.046;
+    g.add(rim);
+    const link = new THREE.Mesh(linkGeo, mats.bronzeMetal);
+    link.position.y = y - 0.072;
+    g.add(link);
+  }
+
+  // Honed dark-basalt circular river-pebble splash basin sitting flush on deck/ground at yBottom
+  const basinWallMat = new THREE.MeshStandardMaterial({ color: 0x2d2e30, roughness: 0.72, metalness: 0.06 });
+  const basinRim = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.20, 0.078, 20), basinWallMat);
+  basinRim.position.y = yBottom + 0.039;
+  basinRim.castShadow = true;
+  basinRim.receiveShadow = true;
+  g.add(basinRim);
+  const wetBedMat = new THREE.MeshStandardMaterial({ color: 0x1e2224, roughness: 0.28, metalness: 0.08 });
+  const bed = new THREE.Mesh(new THREE.CylinderGeometry(0.185, 0.185, 0.014, 18), wetBedMat);
+  bed.position.y = yBottom + 0.074;
+  g.add(bed);
+  // Dark wet volcanic river pebbles nestled in the splash basin
+  const pebMat = new THREE.MeshStandardMaterial({ color: 0x252729, roughness: 0.32, metalness: 0.06 });
+  const pebOffsets: [number, number, number][] = [
+    [-0.08, 0.04, 0.036], [0.06, 0.07, 0.034], [0.02, -0.06, 0.038],
+    [-0.06, -0.07, 0.032], [0.10, -0.02, 0.030], [-0.01, 0.01, 0.040],
+    [-0.11, -0.01, 0.028], [0.04, 0.01, 0.032],
+  ];
+  for (const [px, pz, pr] of pebOffsets) {
+    const peb = new THREE.Mesh(new THREE.SphereGeometry(pr, 8, 6), pebMat);
+    peb.scale.set(1.25, 0.52, 1.0);
+    peb.position.set(px, yBottom + 0.084, pz);
+    g.add(peb);
+  }
+
+  parent.add(g);
+}
+
 function buildCableRailing(
   parent: THREE.Object3D,
   x1: number,
@@ -755,6 +845,25 @@ function buildGarageDoorD1(
   }
   addBox(g, 0.09, liteH + 0.02, 0.07, -w / 2 + 0.045, topY + topH / 2, zFace, mats.cedarTG);
   addBox(g, 0.09, liteH + 0.02, 0.07, w / 2 - 0.045, topY + topH / 2, zFace, mats.cedarTG);
+
+  // Crisp dark-bronze inner perimeter trim reveal & bottom weatherstrip threshold seal (entry4.jpg fidelity)
+  addBox(g, w + 0.04, 0.028, 0.095, 0, h - 0.008, zFace + 0.022, mats.bronzeMetal, false, false);
+  addBox(g, w + 0.06, 0.036, 0.11, 0, 0.018, zFace + 0.018, mats.darkSteel, false, true);
+  // Twin forged dark-bronze architectural garage-door bar pull handles w/ standoff escutcheons
+  const pullY = secH * 1.48;
+  for (const px of [-0.36, 0.36]) {
+    addBox(g, 0.22, 0.022, 0.018, px, pullY, zFace + 0.056, mats.bronzeMetal, true, false);
+    for (const sx of [-0.085, 0.085]) {
+      addBox(g, 0.022, 0.026, 0.032, px + sx, pullY, zFace + 0.040, mats.bronzeMetal, false, false);
+    }
+  }
+  // Recessed cast-concrete apron threshold pad + crisp dark shadow reveal groove meeting the motor court (inland facing only)
+  if (facingZ === 1) {
+    const apronMat = new THREE.MeshStandardMaterial({ color: 0xb7afa1, roughness: 0.90, metalness: 0.02 });
+    addBox(g, w + 0.32, 0.016, 0.30, 0, 0.008, 0.18, apronMat, false, true);
+    const grooveMat = new THREE.MeshStandardMaterial({ color: 0x1a1714, roughness: 0.98 });
+    addBox(g, w + 0.14, 0.008, 0.036, 0, 0.015, 0.075, grooveMat, false, true);
+  }
 
   parent.add(g);
 }
@@ -1278,6 +1387,15 @@ function buildYStaircase(parent: THREE.Object3D, mats: MaterialLibrary) {
     const glassGeo = createCurvedGlassRibbon(botCurve, glassTopCurve, segments, 0.016);
     const glassMesh = new THREE.Mesh(glassGeo, mats.balustradeGlass);
     g.add(glassMesh);
+
+    // Brushed-stainless top-edge glazing bevel channel & crisp bottom polished edge highlight along curved Starphire glass
+    const topBevel = new THREE.Mesh(new THREE.TubeGeometry(glassTopCurve, segments, 0.0082, 8, false), mats.stainlessSteel);
+    g.add(topBevel);
+    const botEdgeHighlight = new THREE.Mesh(
+      new THREE.TubeGeometry(botCurve, segments, 0.0052, 6, false),
+      mats.stainlessSteel
+    );
+    g.add(botEdgeHighlight);
 
     for (let s = 1; s < seamCount; s++) {
       const u = s / seamCount;
@@ -2530,6 +2648,11 @@ export function buildHouse(scene: THREE.Scene, mats: MaterialLibrary): HouseSyst
     addBox(root, 0.095, 0.86, 0.065, 6.35, skyCollarY + 0.43, mz, mats.bronzeMetal, false, false);
   }
   buildHippedRoof(root, 3.05, skyCollarY + 0.88, 3.05, 9.2, 9.2, 1.32, mats.copperRoof, mats.cedarTG, mats.bronzeMetal, mats, 0);
+
+  // Round 20: Sculpted patinated-copper lotus-cup rain chains dropping cleanly from oceanfront half-round eave gutters into dark-basalt river-pebble splash basins
+  buildCopperRainChain(root, 4.35, mainCeilY + 0.45, F, -12.15, mats);
+  buildCopperRainChain(root, 19.25, mainCeilY + 0.45, F, -12.25, mats);
+  buildCopperRainChain(root, -21.9, G + 2.95, G, -5.88, mats);
 
   scene.add(root);
 
