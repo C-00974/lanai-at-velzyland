@@ -2604,20 +2604,20 @@ export function buildFurniture(scene: THREE.Scene, mats: MaterialLibrary): Furni
     plane.rotation.y = rotY;
     root.add(plane);
   };
-  // Living 22: L-sectional sofa, live-edge coffee table, accent leather chair
-  addFurnAO(2.75, F, -1.85, 4.2, 2.35, 0.62);
-  addFurnAO(4.35, F, -3.35, 2.0, 2.55, 0.58);
-  addFurnAO(2.55, F, -3.45, 2.05, 1.35, 0.52);
-  addFurnAO(5.65, F, -3.65, 1.35, 1.35, 0.50);
+  // Living 22: L-sectional sofa, live-edge coffee table, accent leather chair (warmly blended into hardwood)
+  addFurnAO(2.75, F, -1.85, 4.2, 2.35, 0.42);
+  addFurnAO(4.35, F, -3.35, 2.0, 2.55, 0.38);
+  addFurnAO(2.55, F, -3.45, 2.05, 1.35, 0.34);
+  addFurnAO(5.65, F, -3.65, 1.35, 1.35, 0.32);
   // Dining Bay: 10-seat live-edge teak table + surrounding chairs
-  addFurnAO(9.2, F, -3.35, 4.6, 2.55, 0.60);
+  addFurnAO(9.2, F, -3.35, 4.6, 2.55, 0.40);
   // Kitchen 18: Double Curly-Koa islands, counter stools & back cabinetry toe-kick shadow
-  addFurnAO(10.0, F, 0.75, 4.4, 1.75, 0.64);
-  addFurnAO(10.0, F, 2.85, 4.2, 1.55, 0.62);
-  addFurnAO(10.2, F, 5.25, 6.2, 1.35, 0.58);
+  addFurnAO(10.0, F, 0.75, 4.4, 1.75, 0.44);
+  addFurnAO(10.0, F, 2.85, 4.2, 1.55, 0.42);
+  addFurnAO(10.2, F, 5.25, 6.2, 1.35, 0.40);
   // Family Lounge sofa & coffee table
-  addFurnAO(15.2, F, -2.05, 2.85, 1.35, 0.56);
-  addFurnAO(15.2, F, -3.28, 1.4, 1.4, 0.48);
+  addFurnAO(15.2, F, -2.05, 2.85, 1.35, 0.38);
+  addFurnAO(15.2, F, -3.28, 1.4, 1.4, 0.32);
   // Primary Bath 31: +30° freestanding tub, bath stool & dual vanity toe-kick
   addFurnAO(17.008, U, 1.89, 2.35, 1.38, 0.62, THREE.MathUtils.degToRad(30));
   addFurnAO(17.42, U, 2.92, 0.65, 0.65, 0.48);

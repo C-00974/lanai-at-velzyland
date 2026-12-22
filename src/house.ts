@@ -1269,6 +1269,98 @@ function buildExteriorSpiralStair(parent: THREE.Object3D, x: number, z: number, 
     g.add(cable);
   }
 
+  // Ground-level honed coral-stone structural plinth supporting the exterior spiral stair landing down to grade
+  const plinth = new THREE.Mesh(
+    new THREE.CylinderGeometry(radius + 0.36, radius + 0.42, baseY, 28),
+    mats.coralStone
+  );
+  plinth.position.y = -baseY / 2;
+  plinth.castShadow = true;
+  plinth.receiveShadow = true;
+  g.add(plinth);
+
+  // Permit A010 Section 4: "12" HIGH CORAL STONE WALL PLANTER UNDER STAIRS" (0.305 m honed coral curb + dark volcanic soil + Heliconia & sword ferns)
+  const curbH = 0.305;
+  const curbOuterR = radius + 0.24;
+  const curbInnerR = radius + 0.06;
+  const planterArcStart = 0.72; // leave clean entry opening at Tread 1 (ang = 0..0.72)
+  const planterArcLen = Math.PI * 2 - 0.92;
+  const arcSegs = 22;
+  const curbWall = new THREE.Mesh(
+    new THREE.CylinderGeometry(curbOuterR, curbOuterR + 0.02, curbH, arcSegs, 1, false, planterArcStart, planterArcLen),
+    mats.coralStone
+  );
+  curbWall.position.y = curbH / 2;
+  curbWall.castShadow = true;
+  curbWall.receiveShadow = true;
+  g.add(curbWall);
+
+  // Overhanging honed coral-stone coping cap along the 12" planter curb
+  const copingShape = new THREE.Shape();
+  copingShape.absarc(0, 0, curbOuterR + 0.035, 0, planterArcLen, false);
+  copingShape.absarc(0, 0, curbInnerR - 0.02, planterArcLen, 0, true);
+  copingShape.closePath();
+  const copingGeo = new THREE.ExtrudeGeometry(copingShape, { depth: 0.048, bevelEnabled: true, bevelThickness: 0.008, bevelSize: 0.008, bevelSegments: 2 });
+  copingGeo.rotateX(-Math.PI / 2);
+  const copingMesh = new THREE.Mesh(copingGeo, mats.coralStone);
+  copingMesh.position.y = curbH - 0.005;
+  copingMesh.rotation.y = Math.PI / 2 - planterArcStart;
+  copingMesh.castShadow = true;
+  copingMesh.receiveShadow = true;
+  g.add(copingMesh);
+
+  // Rich dark volcanic planting soil bed inside the 12" coral planter
+  const soilMat = new THREE.MeshStandardMaterial({ color: 0x34281e, roughness: 0.96, metalness: 0.0 });
+  const soilBed = new THREE.Mesh(
+    new THREE.CylinderGeometry(curbInnerR + 0.02, curbInnerR + 0.02, curbH - 0.05, 22, 1, false, planterArcStart, planterArcLen),
+    soilMat
+  );
+  soilBed.position.y = (curbH - 0.05) / 2;
+  soilBed.receiveShadow = true;
+  g.add(soilBed);
+
+  // Lush tropical Heliconia / red ginger blooms & layered sword ferns tucked beneath the spiral stair
+  const fernDarkMat = new THREE.MeshStandardMaterial({ color: 0x2a6626, roughness: 0.62, side: THREE.DoubleSide });
+  const fernBrightMat = new THREE.MeshStandardMaterial({ color: 0x3f8430, roughness: 0.56, side: THREE.DoubleSide });
+  const heliconiaRedMat = new THREE.MeshStandardMaterial({ color: 0xd93822, roughness: 0.42, metalness: 0.04 });
+  const heliconiaGoldMat = new THREE.MeshStandardMaterial({ color: 0xefb42c, roughness: 0.45, metalness: 0.04 });
+
+  const frondShape = new THREE.Shape();
+  frondShape.moveTo(0, 0);
+  frondShape.quadraticCurveTo(0.08, 0.24, 0.05, 0.56);
+  frondShape.quadraticCurveTo(0, 0.72, -0.05, 0.56);
+  frondShape.quadraticCurveTo(-0.08, 0.24, 0, 0);
+  const frondGeo = new THREE.ShapeGeometry(frondShape, 6);
+
+  for (let p = 0; p < 16; p++) {
+    const pAng = planterArcStart + 0.22 + (p / 15) * (planterArcLen - 0.44);
+    const pr = 0.46 + (p % 3) * 0.24;
+    const fx = Math.sin(pAng) * pr;
+    const fz = Math.cos(pAng) * pr;
+    const clump = new THREE.Group();
+    clump.position.set(fx, curbH - 0.04, fz);
+    for (let f = 0; f < 5; f++) {
+      const leaf = new THREE.Mesh(frondGeo, f % 2 === 0 ? fernDarkMat : fernBrightMat);
+      const scale = 0.68 + ((p + f) % 4) * 0.14;
+      leaf.scale.set(scale, scale, scale);
+      leaf.rotation.y = (f / 5) * Math.PI * 2 + p * 0.4;
+      leaf.rotation.x = 0.48 + (f % 3) * 0.16;
+      leaf.castShadow = true;
+      clump.add(leaf);
+    }
+    // Tall vibrant Hawaiian Heliconia / red ginger bract spikes on outer clusters
+    if (p % 3 === 1) {
+      const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.016, 0.66, 6), fernDarkMat);
+      stem.position.y = 0.33;
+      clump.add(stem);
+      const bract = new THREE.Mesh(new THREE.ConeGeometry(0.048, 0.22, 6), p % 2 === 0 ? heliconiaGoldMat : heliconiaRedMat);
+      bract.position.y = 0.68;
+      bract.rotation.z = 0.16;
+      clump.add(bract);
+    }
+    g.add(clump);
+  }
+
   parent.add(g);
 }
 
@@ -1286,7 +1378,7 @@ export function buildHouse(scene: THREE.Scene, mats: MaterialLibrary): HouseSyst
   // 1. GROUND LEVEL (y = 0.0, +14.5 ft) — A002 Garage (5x D1 + 4x D2), Plinths, Garden & Beach Stairs
   // =========================================================================
   // Honed coral-stone undercroft / breakaway screen wall under Main Bays
-  addBox(root, 20.0, F, 13.4, 9.0, F / 2, 0.2, mats.coralStone);
+  addBox(root, 20.0, F - 0.22, 13.4, 9.0, (F - 0.22) / 2, 0.2, mats.coralStone);
   for (const px of [-0.1, 6.096, 12.192, 18.29]) {
     addBox(root, 0.52, F, 0.52, px, F / 2, -10.35, mats.concrete);
   }
@@ -1296,7 +1388,7 @@ export function buildHouse(scene: THREE.Scene, mats: MaterialLibrary): HouseSyst
   const garD = 6.27;
   const garCX = -13.88;
   const garCZ = 2.96;
-  addBox(root, garW, G, garD, garCX, G / 2, garCZ, mats.coralStone);
+  addBox(root, garW, G - 0.24, garD, garCX, (G - 0.24) / 2, garCZ, mats.coralStone);
 
   // EXACT A002 PERMIT LAYOUT: 5x D1 sectional garage doors (114" x 83" = 2.896 x 2.108 m)
   // 3 inland along z = 6.092 (+Z motor court) + 2 seaward along z = -0.177 (-Z)!
@@ -1420,10 +1512,10 @@ export function buildHouse(scene: THREE.Scene, mats: MaterialLibrary): HouseSyst
   };
   // Ground main interior structural columns on F (Main Floor)
   for (const [cx, cz] of [[0, 0], [6.096, 0], [12.192, 0], [0, -6.096], [6.096, -6.096], [12.192, -6.096], [0, 6.096], [6.096, 6.096]]) {
-    addAO(cx, F, cz, 1.55, 1.55, 0.48);
+    addAO(cx, F, cz, 1.50, 1.50, 0.34);
   }
   // Ground Y-staircase lower atrium footprint & planter base
-  addAO(1.8, F, 2.2, 4.4, 3.8, 0.46);
+  addAO(1.8, F, 2.2, 4.4, 3.8, 0.36);
 
   // Garden Entry Stair (x = -1.97, z = 13.94 -> 9.10, 2.04 m wide, 15 rises)
   for (let i = 0; i < 15; i++) {
@@ -1473,9 +1565,44 @@ export function buildHouse(scene: THREE.Scene, mats: MaterialLibrary): HouseSyst
   // =========================================================================
   // 2. MAIN LEVEL (F = 2.4384 m, +22.5 ft) — A003 Ocean Bays, Lanai, Atrium, Study 26, Libraries
   // =========================================================================
-  addBox(root, 18.8, 0.22, 12.3, 9.2, F - 0.11, 0.05, mats.interiorWood);
+  // Helper: world-space UV-scaled wide-plank Hawaiian engineered hardwood floor (A019: Living 22, Dining 12, Kitchen 18 = HARDWOOD)
+  const addWorldScaledHardwoodSlab = (
+    w: number,
+    h: number,
+    d: number,
+    cx: number,
+    cy: number,
+    cz: number,
+    tileMeters = 1.60
+  ) => {
+    const geo = new THREE.BoxGeometry(w, h, d);
+    const pos = geo.attributes.position;
+    const norm = geo.attributes.normal;
+    const uv = geo.attributes.uv;
+    for (let i = 0; i < pos.count; i++) {
+      const wx = pos.getX(i) + cx;
+      const wy = pos.getY(i) + cy;
+      const wz = pos.getZ(i) + cz;
+      if (Math.abs(norm.getY(i)) > 0.5) {
+        uv.setXY(i, wx / tileMeters, wz / tileMeters);
+      } else if (Math.abs(norm.getX(i)) > 0.5) {
+        uv.setXY(i, wz / tileMeters, wy / tileMeters);
+      } else {
+        uv.setXY(i, wx / tileMeters, wy / tileMeters);
+      }
+    }
+    uv.needsUpdate = true;
+    const m = new THREE.Mesh(geo, mats.hardwoodFloor);
+    m.position.set(cx, cy, cz);
+    m.castShadow = true;
+    m.receiveShadow = true;
+    root.add(m);
+    return m;
+  };
+
+  addWorldScaledHardwoodSlab(18.8, 0.22, 12.3, 9.2, F - 0.11, 0.05, 1.60);
   // Study 26 (x = 0..4.55) & Library 20 (x = 4.55..8.30) inland extension floor (z = 6.1..9.35)
-  addBox(root, 8.6, 0.22, 3.3, 4.2, F - 0.11, 7.75, mats.interiorWood);
+  addWorldScaledHardwoodSlab(8.6, 0.22, 3.3, 4.2, F - 0.11, 7.75, 1.60);
 
   // Helper: world-space UV-scaled teak deck slab so every plank is an exact physical 14 cm width across all bays
   const addWorldScaledDeckSlab = (
@@ -1724,7 +1851,7 @@ export function buildHouse(scene: THREE.Scene, mats: MaterialLibrary): HouseSyst
   addBox(root, 0.34, 0.1524, 4.2, -2.36, F + 0.228, -6.0, mats.teakDeck);
 
   // Guest Wing Floor (x = -22.4..-2.1, z = -3.75..6.1)
-  addBox(root, 20.3, 0.24, 9.9, -12.25, G - 0.12, 1.18, mats.interiorWood);
+  addWorldScaledHardwoodSlab(20.3, 0.24, 9.9, -12.25, G - 0.12, 1.18, 1.60);
   // Guest Wing Oceanfront & Entry Teak Decks (unified 14 cm world-scaled honey teak + coral-stone support piers)
   addWorldScaledDeckSlab(20.2, 0.22, 4.4, -12.4, G - 0.11, -5.95, 1.68, 0);
   addBox(root, 20.25, 0.28, 0.1, -12.4, G - 0.14, -8.15, mats.cedarTG);
@@ -1783,7 +1910,7 @@ export function buildHouse(scene: THREE.Scene, mats: MaterialLibrary): HouseSyst
   // =========================================================================
   // 4. SECOND LEVEL (U = 5.6388 m, +33.0 ft) — A004 Gallery, Study 32, Master 33, Bath 31 (Exact D27 & W18!)
   // =========================================================================
-  addBox(root, 12.6, 0.24, 12.4, 12.4, U - 0.12, 0.0, mats.interiorWood);
+  addWorldScaledHardwoodSlab(12.6, 0.24, 12.4, 12.4, U - 0.12, 0.0, 1.60);
   // Oceanfront balcony for Study 32 & Master Bedroom 33
   addBox(root, 12.6, 0.22, 3.0, 12.4, U - 0.11, -7.6, mats.teakDeck);
   buildCableRailing(root, 6.2, -9.05, 18.6, -9.05, U, mats);

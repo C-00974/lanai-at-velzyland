@@ -2057,6 +2057,7 @@ const CAUSTIC_VERT = [
 const CAUSTIC_FRAG = [
   'uniform float uTime;',
   'uniform vec3 uSunColor;',
+  'uniform float uPoolGlow;',
   'varying vec2 vUv;',
   'float causticLayer(vec2 p, float t) {',
   '  float a = sin(p.x * 2.2 + t * 1.45 + sin(p.y * 2.5 - t * 1.1));',
@@ -2072,7 +2073,10 @@ const CAUSTIC_FRAG = [
   '  float edgeShade = smoothstep(0.0, 0.14, min(min(vUv.x, 1.0 - vUv.x), min(vUv.y, 1.0 - vUv.y)));',
   '  vec3 tileCol = mix(vec3(0.03, 0.38, 0.48), vec3(0.09, 0.68, 0.76), grout);',
   '  tileCol *= (0.76 + 0.24 * edgeShade);',
-  '  vec3 col = tileCol + (vec3(0.38, 0.74, 0.78) + uSunColor * 0.30) * c * 1.25;',
+  '  vec3 col = tileCol * mix(1.0, 0.74, uPoolGlow) + (vec3(0.38, 0.74, 0.78) + uSunColor * 0.30) * c * mix(1.25, 1.55, uPoolGlow);',
+  '  float lamp1 = exp(-length((vUv - vec2(0.28, 0.52)) * vec2(3.8, 2.2)) * 2.1);',
+  '  float lamp2 = exp(-length((vUv - vec2(0.72, 0.52)) * vec2(3.8, 2.2)) * 2.1);',
+  '  col += vec3(0.14, 0.88, 0.96) * (lamp1 + lamp2) * uPoolGlow * 0.72;',
   '  gl_FragColor = vec4(col, 1.0);',
   '}',
 ].join('\n');
@@ -2096,6 +2100,7 @@ const POOL_SURF_FRAG = [
   'uniform vec3 uSunColor;',
   'uniform vec3 uSkyHorizon;',
   'uniform vec3 uSkyZenith;',
+  'uniform float uPoolGlow;',
   'varying vec3 vWorldPos;',
   'varying vec2 vUv;',
   'void main() {',
@@ -2107,8 +2112,9 @@ const POOL_SURF_FRAG = [
   '  float fresnel = 0.03 + 0.97 * pow(1.0 - max(dot(N, V), 0.0), 3.6);',
   '  vec3 R = reflect(-V, N);',
   '  vec3 skyRefl = mix(uSkyHorizon, uSkyZenith, pow(clamp(R.y, 0.0, 1.0), 0.65));',
-  '  vec3 turquoise = vec3(0.06, 0.74, 0.82);',
-  '  vec3 col = mix(turquoise, skyRefl, clamp(fresnel * 0.72, 0.0, 0.82));',
+  '  vec3 turquoise = mix(vec3(0.06, 0.74, 0.82), vec3(0.04, 0.62, 0.78), uPoolGlow);',
+  '  vec3 col = mix(turquoise, skyRefl, clamp(fresnel * mix(0.72, 0.56, uPoolGlow), 0.0, 0.82));',
+  '  col += vec3(0.08, 0.76, 0.86) * uPoolGlow * (0.22 + 0.10 * sin(vUv.x * 18.0 + uTime * 1.4));',
   '  vec3 H = normalize(L + V);',
   '  float spec = pow(max(dot(N, H), 0.0), 180.0) * 2.2 + pow(max(dot(N, H), 0.0), 36.0) * 0.22;',
   '  col += uSunColor * spec;',
@@ -2328,8 +2334,119 @@ export function buildEnvironment(
   addArchLight(0.0, 1.85, 10.4, 0xffca7c, 4.8, 11.0);
   addArchLight(-17.98, 2.05, 6.45, 0xffc676, 3.2, 7.5);
   addArchLight(-14.32, 2.05, 6.45, 0xffc676, 3.2, 7.5);
-  addArchLight(0.85, LEVELS.MAIN + 2.05, 6.65, 0xffc97a, 3.6, 8.0);
+  addArchLight(0.85, LEVELS.MAIN + 2.05, 6.65, 0xffc97a, 3.4, 8.0);
   addArchLight(6.10, LEVELS.MAIN + 2.05, -9.85, 0xffca7e, 3.0, 7.5);
+  // Right-side stepping-stone forecourt bollard warm pools (balanced across full arrival court at Twilight)
+  addArchLight(-2.2, 0.72, 14.5, 0xffc06a, 2.8, 7.5);
+  addArchLight(1.8, 0.72, 15.2, 0xffc06a, 2.6, 7.5);
+  // Luminous turquoise underwater infinity-pool accent lights at Golden Hour & Twilight
+  addArchLight(-3.8, LEVELS.MAIN - 0.35, -13.2, 0x2de6f2, 3.6, 11.0);
+  addArchLight(1.4, LEVELS.MAIN - 0.35, -13.2, 0x2de6f2, 3.6, 11.0);
+
+  // East Perimeter Hawaiian Moss-Rock & Honed Coral-Stone Garden Wall + Layered Tropical Privacy Foliage
+  // Frames the open Living/Dining/Spiral-Stair view (03-living-kitchen.png) & screens the adjacent east parcel cleanly
+  {
+    const eastWallGroup = new THREE.Group();
+    const wLen = 19.0;
+    const wH = 1.35;
+    const wBody = new THREE.Mesh(new THREE.BoxGeometry(0.46, wH, wLen), mats.mossRock);
+    wBody.position.set(23.6, wH / 2 - 0.06, -2.0);
+    wBody.castShadow = true;
+    wBody.receiveShadow = true;
+    eastWallGroup.add(wBody);
+
+    const wCap = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.09, wLen + 0.12), mats.coralStone);
+    wCap.position.set(23.6, wH - 0.015, -2.0);
+    wCap.castShadow = true;
+    wCap.receiveShadow = true;
+    eastWallGroup.add(wCap);
+
+    for (const pz of [-11.3, -5.0, 1.3, 7.3]) {
+      const pil = new THREE.Mesh(new THREE.BoxGeometry(0.62, wH + 0.24, 0.62), mats.coralStone);
+      pil.position.set(23.6, (wH + 0.24) / 2 - 0.06, pz);
+      pil.castShadow = true;
+      pil.receiveShadow = true;
+      eastWallGroup.add(pil);
+    }
+
+    const hedgeDark = new THREE.MeshStandardMaterial({ color: 0x265924, roughness: 0.70 });
+    const hedgeMid = new THREE.MeshStandardMaterial({ color: 0x35742c, roughness: 0.64 });
+    const hedgeBright = new THREE.MeshStandardMaterial({ color: 0x488c34, roughness: 0.60 });
+    const gingerRed = new THREE.MeshStandardMaterial({ color: 0xd93822, roughness: 0.44 });
+    const tiBurgundy = new THREE.MeshStandardMaterial({ color: 0x6c2432, roughness: 0.52 });
+
+    // Organic multi-blade tropical privacy foliage: slender Areca bamboo-palm canes, arching pinnate/lance leaves, Heliconia & Ti plants (zero spheres!)
+    const caneMat = new THREE.MeshStandardMaterial({ color: 0x5d7a3c, roughness: 0.72 });
+    const bladeShape = new THREE.Shape();
+    bladeShape.moveTo(0, 0);
+    bladeShape.quadraticCurveTo(0.16, 0.45, 0.11, 1.05);
+    bladeShape.quadraticCurveTo(0, 1.38, -0.11, 1.05);
+    bladeShape.quadraticCurveTo(-0.16, 0.45, 0, 0);
+    const bladeGeo = new THREE.ShapeGeometry(bladeShape, 7);
+    // Gentle natural arch along each tropical leaf blade
+    const bPos = bladeGeo.attributes.position;
+    for (let vi = 0; vi < bPos.count; vi++) {
+      const ly = bPos.getY(vi);
+      bPos.setZ(vi, -ly * ly * 0.24);
+    }
+    bladeGeo.computeVertexNormals();
+
+    for (let i = 0; i < 20; i++) {
+      const tz = -10.8 + i * 0.94;
+      const tx = 22.85 + Math.sin(i * 1.9) * 0.28;
+      const clump = new THREE.Group();
+      clump.position.set(tx, 0.0, tz);
+
+      // 3 slender Areca / bamboo-palm canes rising to 2.6..4.4 m with arching crown sprays
+      const caneCount = i % 2 === 0 ? 3 : 2;
+      for (let c = 0; c < caneCount; c++) {
+        const cH = 2.4 + ((i * 5 + c * 3) % 5) * 0.42;
+        const ox = (c - 1) * 0.22;
+        const oz = ((c % 2) - 0.5) * 0.24;
+        const cane = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.036, cH, 6), caneMat);
+        cane.position.set(ox, cH / 2, oz);
+        cane.rotation.z = (c - 1) * 0.07;
+        cane.rotation.x = ((i + c) % 3 - 1) * 0.05;
+        clump.add(cane);
+
+        // Arching tropical leaf spray at top & mid-cane
+        for (let b = 0; b < 7; b++) {
+          const leaf = new THREE.Mesh(bladeGeo, b % 3 === 0 ? hedgeDark : b % 3 === 1 ? hedgeMid : hedgeBright);
+          leaf.material.side = THREE.DoubleSide;
+          const sc = 0.72 + ((i + b) % 4) * 0.16;
+          leaf.scale.set(sc, sc * 1.05, sc);
+          leaf.position.set(ox, cH * (b < 4 ? 0.92 : 0.62), oz);
+          leaf.rotation.y = (b / 7) * Math.PI * 2 + i * 0.65;
+          leaf.rotation.x = 0.45 + (b % 3) * 0.22;
+          leaf.castShadow = true;
+          clump.add(leaf);
+        }
+      }
+
+      // Lush lower Heliconia, Ti & fern understory rising above the 1.35 m moss-rock wall
+      for (let u = 0; u < 6; u++) {
+        const uLeaf = new THREE.Mesh(bladeGeo, u % 4 === 0 ? tiBurgundy : u % 2 === 0 ? hedgeDark : hedgeMid);
+        uLeaf.material.side = THREE.DoubleSide;
+        const usc = 0.58 + ((i + u) % 3) * 0.18;
+        uLeaf.scale.set(usc * 1.15, usc, usc);
+        uLeaf.position.set(-0.28 + (u % 3) * 0.18, 0.95 + (u % 2) * 0.25, ((u % 3) - 1) * 0.22);
+        uLeaf.rotation.y = (u / 6) * Math.PI * 2 + i * 0.4;
+        uLeaf.rotation.x = 0.52 + (u % 3) * 0.16;
+        clump.add(uLeaf);
+      }
+
+      if (i % 3 === 1) {
+        const bract = new THREE.Mesh(new THREE.ConeGeometry(0.065, 0.28, 6), gingerRed);
+        bract.position.set(-0.34, 1.85 + (i % 2) * 0.35, 0.08);
+        bract.rotation.z = 0.12;
+        clump.add(bract);
+      }
+
+      eastWallGroup.add(clump);
+    }
+
+    scene.add(eastWallGroup);
+  }
 
   const fog = new THREE.FogExp2(0xcfe8f5, 0.0018);
   scene.fog = fog;
@@ -2718,11 +2835,12 @@ export function buildEnvironment(
   wetWeirCrest.position.set(px, poolTopY - 0.048, pz - pd / 2);
   poolGroup.add(wetWeirCrest);
 
-  const poolUniforms = { uTime: { value: 0 } };
+  const poolUniforms = { uTime: { value: 0 }, uPoolGlow: { value: 0 } };
   const causticMat = new THREE.ShaderMaterial({
     uniforms: {
       uTime: poolUniforms.uTime,
       uSunColor: oceanUniforms.uSunColor,
+      uPoolGlow: poolUniforms.uPoolGlow,
     },
     vertexShader: CAUSTIC_VERT,
     fragmentShader: CAUSTIC_FRAG,
@@ -2779,6 +2897,7 @@ export function buildEnvironment(
       uSunColor: oceanUniforms.uSunColor,
       uSkyHorizon: oceanUniforms.uSkyHorizon,
       uSkyZenith: oceanUniforms.uSkyZenith,
+      uPoolGlow: poolUniforms.uPoolGlow,
     },
     transparent: true,
     vertexShader: POOL_SURF_VERT,
@@ -3131,9 +3250,10 @@ export function buildEnvironment(
     // Dynamic architectural lighting calibration by time-of-day (natural at Midday, warm luminous pools at Golden Hour & Twilight)
     const archMult = preset === 'midday' ? 0.22 : preset === 'golden' ? 1.18 : 2.25;
     const bounceMult = preset === 'midday' ? 1.0 : preset === 'golden' ? 0.62 : 0.22;
-    const coveColor = preset === 'midday' ? 0xffdfaa : preset === 'golden' ? 0xffc876 : 0xffb85e;
+    const coveColor = preset === 'midday' ? 0xffdfaa : preset === 'golden' ? 0xffc570 : 0xffb454;
     mats.coveGlow.emissive.setHex(coveColor);
-    mats.coveGlow.emissiveIntensity = preset === 'midday' ? 1.25 : preset === 'golden' ? 2.55 : 3.85;
+    mats.coveGlow.emissiveIntensity = preset === 'midday' ? 1.25 : preset === 'golden' ? 2.35 : 3.05;
+    poolUniforms.uPoolGlow.value = preset === 'midday' ? 0.0 : preset === 'golden' ? 0.42 : 0.92;
     mats.aquaBacksplash.emissiveIntensity = preset === 'midday' ? 0.40 : preset === 'golden' ? 0.78 : 1.22;
     for (const item of interiorLights) {
       item.light.intensity = item.baseIntensity * cfg.interiorGlow;

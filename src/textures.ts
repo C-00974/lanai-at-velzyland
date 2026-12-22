@@ -304,6 +304,110 @@ function createInteriorWoodPBR(aniso: number, repeatX: number, repeatY: number):
 }
 
 
+// 2a. Permit A019 Wide-Plank Hawaiian Engineered Hardwood Floor (Living 22, Dining 12, Kitchen 18)
+// World-scaled 1.60 m tile (8 wide planks = 20 cm / 8" architectural planks), rich warm honey-walnut/koa grain, satin-matte finish
+function createWidePlankHardwoodPBR(aniso: number): PBRMaps {
+  const S = 1024;
+  const [albedo, aCtx] = makeCanvas(S);
+  const [height, hCtx] = makeCanvas(S);
+  const [rough, rCtx] = makeCanvas(S);
+  const rand = mulberry32(2219);
+  const n = makeNoise2D(2221, 36);
+  const nFine = makeNoise2D(2223, 96);
+
+  const planks = 8;
+  const pw = S / planks;
+
+  // Deep warm walnut micro-bevel seam groove background
+  aCtx.fillStyle = '#472c18';
+  aCtx.fillRect(0, 0, S, S);
+  hCtx.fillStyle = '#484848';
+  hCtx.fillRect(0, 0, S, S);
+  rCtx.fillStyle = '#b8b8b8';
+  rCtx.fillRect(0, 0, S, S);
+
+  // Curated Hawaiian honey-walnut / warm koa-oak engineered plank palette
+  const plankPalette: [number, number, number][] = [
+    [168, 118, 72], // warm honey koa
+    [156, 106, 63], // golden Hawaiian walnut
+    [176, 128, 82], // sunlit amber oak
+    [146, 98, 58],  // rich toasted teak-walnut
+    [164, 114, 68], // classic natural honey
+    [172, 123, 76], // warm caramel heartwood
+  ];
+
+  for (let i = 0; i < planks; i++) {
+    const y0 = i * pw;
+    const [pr, pg, pb] = plankPalette[Math.floor(rand() * plankPalette.length)];
+    const tone = (rand() - 0.5) * 16;
+    const r = clamp255(pr + tone);
+    const g = clamp255(pg + tone * 0.78);
+    const b = clamp255(pb + tone * 0.55);
+
+    // Subtle lengthwise tonal gradient along each engineered board
+    const bGrad = aCtx.createLinearGradient(0, y0, S, y0 + pw);
+    bGrad.addColorStop(0, 'rgb(' + clamp255(r + 6) + ',' + clamp255(g + 5) + ',' + clamp255(b + 3) + ')');
+    bGrad.addColorStop(0.5, 'rgb(' + (r | 0) + ',' + (g | 0) + ',' + (b | 0) + ')');
+    bGrad.addColorStop(1, 'rgb(' + clamp255(r - 7) + ',' + clamp255(g - 5) + ',' + clamp255(b - 4) + ')');
+    aCtx.fillStyle = bGrad;
+    aCtx.fillRect(0, y0 + 2, S, pw - 4);
+
+    // Raised beveled plank face in height map
+    hCtx.fillStyle = '#dcdcdc';
+    hCtx.fillRect(0, y0 + 2, S, pw - 4);
+    hCtx.fillStyle = '#9a9a9a';
+    hCtx.fillRect(0, y0 + 2, S, 2);
+    hCtx.fillRect(0, y0 + pw - 4, S, 2);
+
+    // Satin-matte engineered hardwood sheen (roughness 0.42..0.58 => 107..148)
+    const rBase = Math.round(118 + (rand() - 0.5) * 24);
+    rCtx.fillStyle = 'rgb(' + rBase + ',' + rBase + ',' + rBase + ')';
+    rCtx.fillRect(0, y0 + 2, S, pw - 4);
+
+    // Organic cathedral & linear Hawaiian hardwood grain streaks
+    aCtx.save();
+    aCtx.beginPath();
+    aCtx.rect(0, y0 + 2, S, pw - 4);
+    aCtx.clip();
+    for (let s = 0; s < 78; s++) {
+      const sy = y0 + 3 + rand() * (pw - 6);
+      const isDark = rand() > 0.38;
+      aCtx.strokeStyle = isDark
+        ? 'rgba(72, 42, 20, ' + (0.08 + rand() * 0.14) + ')'
+        : 'rgba(218, 174, 122, ' + (0.07 + rand() * 0.11) + ')';
+      aCtx.lineWidth = 0.8 + rand() * 2.2;
+      aCtx.beginPath();
+      aCtx.moveTo(0, sy);
+      for (let x = 0; x <= S; x += 48) {
+        const wave = (n(x * 0.009 + i * 3.7, sy * 0.028) - 0.5) * 9.5;
+        const micro = (nFine(x * 0.03 + i, sy * 0.06) - 0.5) * 2.4;
+        aCtx.lineTo(x, sy + wave + micro);
+      }
+      aCtx.stroke();
+    }
+    // Subtle warm edge-bevel shading along plank joint
+    const edgeTop = aCtx.createLinearGradient(0, y0 + 2, 0, y0 + 10);
+    edgeTop.addColorStop(0, 'rgba(54, 30, 14, 0.24)');
+    edgeTop.addColorStop(1, 'rgba(54, 30, 14, 0.0)');
+    aCtx.fillStyle = edgeTop;
+    aCtx.fillRect(0, y0 + 2, S, 8);
+    aCtx.restore();
+
+    // Staggered plank end butt-joint (with subtle tonal step on one side)
+    const bx = Math.floor(((i * 317 + 160) % (S - 180)) + 90);
+    aCtx.fillStyle = 'rgba(52, 30, 14, 0.58)';
+    aCtx.fillRect(bx, y0 + 2, 2, pw - 4);
+    hCtx.fillStyle = '#555555';
+    hCtx.fillRect(bx, y0 + 2, 2, pw - 4);
+  }
+
+  return {
+    map: finalizeTexture(albedo, aniso, true, 1, 1),
+    normalMap: finalizeTexture(heightToNormalCanvas(height, 1.35), aniso, false, 1, 1),
+    roughnessMap: finalizeTexture(rough, aniso, false, 1, 1),
+  };
+}
+
 // 2b. Warm Honey-Oak / Natural Driftwood Stair Tread Timber (Levy_Stairs_View1–3 & Levy_view2_c3-3)
 function createStairWoodPBR(aniso: number, repeatX = 1.6, repeatY = 1.2): PBRMaps {
   const S = 1024;
@@ -1125,18 +1229,18 @@ function createSandPBR(aniso: number): PBRMaps {
   };
 }
 
-// 13. Organic Sandstone/Travertine Flagstones in Textured Tropical Grass (entry4.jpg — Nov 2024 Source Pack)
+// 13. Organic Honed Oahu Sandstone Flagstones in Deep Olive-Emerald Tropical Zoysia Grass (entry4.jpg)
 function createSteppingStonePBR(aniso: number): PBRMaps {
   const S = 1024;
   const [albedo, aCtx] = makeCanvas(S);
   const [height, hCtx] = makeCanvas(S);
   const [rough, rCtx] = makeCanvas(S);
-  const rand = mulberry32(1319);
-  const nGrass = makeNoise2D(1321, 64);
-  const nTuft = makeNoise2D(1322, 128);
-  const nStone = makeNoise2D(1323, 64);
+  const rand = mulberry32(1387);
+  const nGrass = makeNoise2D(1389, 64);
+  const nTuft = makeNoise2D(1391, 128);
+  const nStone = makeNoise2D(1393, 64);
 
-  // Base layer: rich, deeply textured North Shore tropical grass between stone joints
+  // Base layer: deeper, richer olive-emerald tropical zoysia grass between tight stone ribbons (entry4.jpg)
   const aImg = aCtx.createImageData(S, S);
   const hImg = hCtx.createImageData(S, S);
   const rImg = rCtx.createImageData(S, S);
@@ -1144,21 +1248,21 @@ function createSteppingStonePBR(aniso: number): PBRMaps {
     const v = y / S;
     for (let x = 0; x < S; x++) {
       const u = x / S;
-      const macro = fbm(nGrass, u * 12, v * 12, 4);
-      const blade = fbm(nTuft, u * 64, v * 64, 3);
-      const sunPatch = fbm(nGrass, u * 5 + 3.2, v * 5 + 1.1, 3);
-      const r = 34 + macro * 26 + blade * 18 + sunPatch * 10;
-      const g = 60 + macro * 34 + blade * 24 + sunPatch * 14;
-      const b = 16 + macro * 10 + blade * 8;
+      const macro = fbm(nGrass, u * 14, v * 14, 4);
+      const blade = fbm(nTuft, u * 76, v * 76, 3);
+      const sunPatch = fbm(nGrass, u * 6 + 2.7, v * 6 + 1.4, 3);
+      const r = 30 + macro * 22 + blade * 16 + sunPatch * 10;
+      const g = 52 + macro * 28 + blade * 22 + sunPatch * 12;
+      const b = 13 + macro * 9 + blade * 6;
       const idx = (y * S + x) * 4;
       aImg.data[idx] = clamp255(r);
       aImg.data[idx + 1] = clamp255(g);
       aImg.data[idx + 2] = clamp255(b);
       aImg.data[idx + 3] = 255;
-      const hVal = clamp255(55 + blade * 55 + macro * 25);
+      const hVal = clamp255(48 + blade * 52 + macro * 24);
       hImg.data[idx] = hImg.data[idx + 1] = hImg.data[idx + 2] = hVal;
       hImg.data[idx + 3] = 255;
-      const rVal = clamp255(232 + (blade - 0.5) * 28);
+      const rVal = clamp255(236 + (blade - 0.5) * 24);
       rImg.data[idx] = rImg.data[idx + 1] = rImg.data[idx + 2] = rVal;
       rImg.data[idx + 3] = 255;
     }
@@ -1167,118 +1271,151 @@ function createSteppingStonePBR(aniso: number): PBRMaps {
   hCtx.putImageData(hImg, 0, 0);
   rCtx.putImageData(rImg, 0, 0);
 
-  // Large organic warm sandstone/travertine flagstone slabs (tighter grass ribbons matching entry4.jpg!)
+  // Organic irregular interlocking honed Oahu sandstone flagstone slabs (varied shapes & sizes, seamless across tile edges)
   const stones: [number, number, number, number, number][] = [
-    [135, 118, 138, 86, 0.08],
-    [430, 112, 168, 92, -0.06],
-    [760, 122, 178, 94, 0.10],
-    [980, 118, 96, 82, -0.05],
-    [165, 325, 172, 96, -0.09],
-    [515, 330, 185, 98, 0.05],
-    [855, 328, 162, 94, -0.08],
-    [110, 540, 136, 94, 0.07],
-    [405, 548, 176, 98, -0.05],
-    [745, 545, 182, 96, 0.09],
-    [995, 540, 92, 86, -0.04],
-    [175, 760, 178, 96, -0.07],
-    [535, 762, 184, 98, 0.06],
-    [870, 758, 158, 92, -0.10],
-    [155, 962, 164, 78, 0.04],
-    [495, 965, 186, 80, -0.04],
-    [840, 962, 170, 78, 0.07],
+    [130, 108, 134, 84, 0.14],
+    [418, 96, 168, 86, -0.09],
+    [732, 114, 154, 88, 0.11],
+    [976, 106, 118, 84, -0.08],
+    [94, 294, 114, 86, -0.14],
+    [328, 296, 148, 92, 0.08],
+    [612, 302, 166, 90, -0.07],
+    [898, 298, 150, 88, 0.12],
+    [176, 488, 160, 90, 0.09],
+    [488, 492, 170, 94, -0.10],
+    [786, 486, 154, 88, 0.07],
+    [1014, 492, 108, 86, -0.06],
+    [118, 686, 138, 90, -0.11],
+    [390, 690, 156, 92, 0.09],
+    [680, 684, 164, 92, -0.08],
+    [946, 692, 134, 88, 0.13],
+    [172, 884, 164, 88, 0.06],
+    [476, 888, 160, 90, -0.09],
+    [776, 882, 166, 90, 0.10],
+    [1012, 888, 106, 84, -0.05],
   ];
 
-  // Build reusable stone polygon paths so albedo, height, and roughness align 100%
-  for (const [cx, cy, rx, ry, rot] of stones) {
-    const pts = 14;
+  // Warm buff-coral & honed Oahu sandstone mineral palette (matching entry4.jpg warmth)
+  const palette: [number, number, number][] = [
+    [198, 176, 140], // warm Oahu honey sandstone
+    [186, 163, 128], // honed coral-buff slab
+    [206, 186, 150], // sunlit golden travertine
+    [176, 153, 120], // toasted sandstone ochre
+    [192, 168, 132], // natural coastal limestone
+  ];
+
+  const drawSlab = (
+    cx: number,
+    cy: number,
+    rx: number,
+    ry: number,
+    polyBase: [number, number][],
+    pr: number,
+    pg: number,
+    pb: number,
+    warm: number,
+    seedOff: number
+  ) => {
+    const pts = polyBase.length;
+    const traceOrganic = (ctx: CanvasRenderingContext2D, ox: number, oy: number) => {
+      ctx.beginPath();
+      for (let k = 0; k < pts; k++) {
+        const p0 = polyBase[k];
+        const p1 = polyBase[(k + 1) % pts];
+        const mx = (p0[0] + p1[0]) * 0.5 + ox;
+        const my = (p0[1] + p1[1]) * 0.5 + oy;
+        if (k === 0) ctx.moveTo(mx, my);
+        else ctx.quadraticCurveTo(p0[0] + ox, p0[1] + oy, mx, my);
+      }
+      ctx.closePath();
+    };
+
+    const offsets: [number, number][] = [[0, 0]];
+    if (cx - rx < 16) offsets.push([S, 0]);
+    if (cx + rx > S - 16) offsets.push([-S, 0]);
+    if (cy - ry < 16) offsets.push([0, S]);
+    if (cy + ry > S - 16) offsets.push([0, -S]);
+
+    for (const [ox, oy] of offsets) {
+      aCtx.save();
+      traceOrganic(aCtx, ox, oy);
+      aCtx.strokeStyle = 'rgba(18, 30, 10, 0.58)';
+      aCtx.lineWidth = 9;
+      aCtx.stroke();
+
+      const grad = aCtx.createRadialGradient(
+        cx + ox - rx * 0.24,
+        cy + oy - ry * 0.20,
+        rx * 0.08,
+        cx + ox,
+        cy + oy,
+        Math.max(rx, ry) * 1.08
+      );
+      grad.addColorStop(0, 'rgb(' + clamp255(pr + 12 + warm) + ',' + clamp255(pg + 10 + warm) + ',' + clamp255(pb + 6 + warm) + ')');
+      grad.addColorStop(0.62, 'rgb(' + clamp255(pr - 3 + warm) + ',' + clamp255(pg - 5 + warm) + ',' + clamp255(pb - 7 + warm) + ')');
+      grad.addColorStop(1, 'rgb(' + clamp255(pr - 24 + warm) + ',' + clamp255(pg - 23 + warm) + ',' + clamp255(pb - 21 + warm) + ')');
+      aCtx.fillStyle = grad;
+      aCtx.fill();
+
+      aCtx.clip();
+      const sRand = mulberry32(seedOff);
+      for (let s = 0; s < 65; s++) {
+        const sx = cx + ox + (sRand() - 0.5) * rx * 2.1;
+        const sy = cy + oy + (sRand() - 0.5) * ry * 2.1;
+        const nv = nStone((sx / S) * 16, (sy / S) * 16);
+        aCtx.fillStyle = nv > 0.52 ? 'rgba(234,218,192,0.19)' : 'rgba(128,108,82,0.19)';
+        aCtx.beginPath();
+        aCtx.ellipse(sx, sy, 10 + sRand() * 28, 4 + sRand() * 12, sRand() * 0.6 - 0.3, 0, Math.PI * 2);
+        aCtx.fill();
+      }
+      aCtx.strokeStyle = 'rgba(104, 88, 66, 0.46)';
+      aCtx.lineWidth = 3.2;
+      traceOrganic(aCtx, ox, oy);
+      aCtx.stroke();
+      aCtx.restore();
+
+      hCtx.save();
+      traceOrganic(hCtx, ox, oy);
+      hCtx.fillStyle = '#dedede';
+      hCtx.fill();
+      hCtx.strokeStyle = '#686868';
+      hCtx.lineWidth = 7;
+      hCtx.stroke();
+      hCtx.restore();
+
+      rCtx.save();
+      traceOrganic(rCtx, ox, oy);
+      rCtx.fillStyle = '#b8b8b8';
+      rCtx.fill();
+      rCtx.restore();
+    }
+  };
+
+  for (let idx = 0; idx < stones.length; idx++) {
+    const [cx, cy, rx, ry, rot] = stones[idx];
+    const pts = 9 + (idx % 3);
     const poly: [number, number][] = [];
+    const lobePhase = rand() * Math.PI * 2;
     for (let k = 0; k < pts; k++) {
-      const a = (k / pts) * Math.PI * 2;
-      const jitter = 0.88 + rand() * 0.20;
+      const a = (k / pts) * Math.PI * 2 + (rand() - 0.5) * 0.16;
+      const flat = 1.0 + 0.12 * Math.cos(a * 2 + lobePhase) + 0.08 * Math.sin(a * 3 - lobePhase);
+      const jitter = (0.80 + rand() * 0.32) * flat;
       const lx = Math.cos(a) * rx * jitter;
       const ly = Math.sin(a) * ry * jitter;
       const wx = cx + lx * Math.cos(rot) - ly * Math.sin(rot);
       const wy = cy + lx * Math.sin(rot) + ly * Math.cos(rot);
       poly.push([wx, wy]);
     }
-
-    const traceSmooth = (ctx: CanvasRenderingContext2D) => {
-      ctx.beginPath();
-      for (let k = 0; k < pts; k++) {
-        const p0 = poly[k];
-        const p1 = poly[(k + 1) % pts];
-        const mx = (p0[0] + p1[0]) * 0.5;
-        const my = (p0[1] + p1[1]) * 0.5;
-        if (k === 0) ctx.moveTo(mx, my);
-        else ctx.quadraticCurveTo(p0[0], p0[1], mx, my);
-      }
-      ctx.closePath();
-    };
-
-    // Soft ambient occlusion halo in the grass hugging each slab edge
-    aCtx.save();
-    traceSmooth(aCtx);
-    aCtx.strokeStyle = 'rgba(24, 38, 14, 0.52)';
-    aCtx.lineWidth = 10;
-    aCtx.stroke();
-
-    // Rich warm honed Hawaiian sandstone / buff-coral flagstone slabs with natural slab-to-slab tonal variety (entry4.jpg)
-    const palette: [number, number, number][] = [
-      [186, 165, 134], // warm honey sandstone
-      [172, 154, 128], // weathered coral buff
-      [194, 177, 148], // sun-bleached travertine
-      [162, 144, 118], // warm ochre taupe
-      [179, 158, 126], // golden limestone
-    ];
-    const [pr, pg, pb] = palette[Math.floor(rand() * palette.length)];
-    const warm = (rand() - 0.5) * 16;
-    const grad = aCtx.createRadialGradient(cx - rx * 0.22, cy - ry * 0.18, rx * 0.08, cx, cy, Math.max(rx, ry) * 1.05);
-    grad.addColorStop(0, 'rgb(' + clamp255(pr + 10 + warm) + ',' + clamp255(pg + 8 + warm) + ',' + clamp255(pb + 5 + warm) + ')');
-    grad.addColorStop(0.68, 'rgb(' + clamp255(pr - 4 + warm) + ',' + clamp255(pg - 6 + warm) + ',' + clamp255(pb - 8 + warm) + ')');
-    grad.addColorStop(1, 'rgb(' + clamp255(pr - 22 + warm) + ',' + clamp255(pg - 22 + warm) + ',' + clamp255(pb - 20 + warm) + ')');
-    aCtx.fillStyle = grad;
-    aCtx.fill();
-
-    // Organic stone mottling & fossil-coral pores clipped inside the slab
-    aCtx.clip();
-    for (let s = 0; s < 55; s++) {
-      const sx = cx + (rand() - 0.5) * rx * 2.1;
-      const sy = cy + (rand() - 0.5) * ry * 2.1;
-      const nv = nStone((sx / S) * 18, (sy / S) * 18);
-      aCtx.fillStyle = nv > 0.5 ? 'rgba(230,220,200,0.16)' : 'rgba(132,118,98,0.18)';
-      aCtx.beginPath();
-      aCtx.ellipse(sx, sy, 8 + rand() * 24, 5 + rand() * 14, rand() * Math.PI, 0, Math.PI * 2);
-      aCtx.fill();
-    }
-    aCtx.strokeStyle = 'rgba(95, 84, 68, 0.42)';
-    aCtx.lineWidth = 3;
-    traceSmooth(aCtx);
-    aCtx.stroke();
-    aCtx.restore();
-
-    // Height: raised slab bevel above recessed grass joints
-    hCtx.save();
-    traceSmooth(hCtx);
-    hCtx.fillStyle = '#dadada';
-    hCtx.fill();
-    hCtx.strokeStyle = '#707070';
-    hCtx.lineWidth = 6;
-    hCtx.stroke();
-    hCtx.restore();
-
-    // Roughness: stone smoother (~0.70) than matte grass (~0.95)
-    rCtx.save();
-    traceSmooth(rCtx);
-    rCtx.fillStyle = '#b4b4b4';
-    rCtx.fill();
-    rCtx.restore();
+    const [pr, pg, pb] = palette[idx % palette.length];
+    const warm = (rand() - 0.5) * 18;
+    drawSlab(cx, cy, rx, ry, poly, pr, pg, pb, warm, 7100 + idx * 97);
   }
 
-  const normal = heightToNormalCanvas(height, 2.4);
+  const normal = heightToNormalCanvas(height, 2.6);
   return {
-    map: finalizeTexture(albedo, aniso, true, 2.2, 1.8),
-    normalMap: finalizeTexture(normal, aniso, false, 2.2, 1.8),
-    roughnessMap: finalizeTexture(rough, aniso, false, 2.2, 1.8),
+    map: finalizeTexture(albedo, aniso, true, 2.5, 2.0),
+    normalMap: finalizeTexture(normal, aniso, false, 2.5, 2.0),
+    roughnessMap: finalizeTexture(rough, aniso, false, 2.5, 2.0),
   };
 }
 
@@ -1478,10 +1615,10 @@ export function createContactShadowTexture(): THREE.CanvasTexture {
   const S = 256;
   const [c, ctx] = makeCanvas(S);
   const g = ctx.createRadialGradient(S / 2, S / 2, S * 0.08, S / 2, S / 2, S * 0.5);
-  g.addColorStop(0.0, 'rgba(22, 16, 11, 0.52)');
-  g.addColorStop(0.45, 'rgba(22, 16, 11, 0.34)');
-  g.addColorStop(0.78, 'rgba(22, 16, 11, 0.11)');
-  g.addColorStop(1.0, 'rgba(22, 16, 11, 0.0)');
+  g.addColorStop(0.0, 'rgba(30, 18, 10, 0.36)');
+  g.addColorStop(0.45, 'rgba(30, 18, 10, 0.20)');
+  g.addColorStop(0.78, 'rgba(30, 18, 10, 0.06)');
+  g.addColorStop(1.0, 'rgba(30, 18, 10, 0.0)');
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, S, S);
   const tex = new THREE.CanvasTexture(c);
@@ -2015,6 +2152,7 @@ export interface MaterialLibrary {
   teakDeckDiag: THREE.MeshStandardMaterial;
   teakDeckWorld: THREE.MeshStandardMaterial;
   interiorWood: THREE.MeshStandardMaterial;
+  hardwoodFloor: THREE.MeshStandardMaterial;
   stairWood: THREE.MeshStandardMaterial;
   curlyKoa: THREE.MeshPhysicalMaterial;
   coralStone: THREE.MeshStandardMaterial;
@@ -2080,6 +2218,7 @@ export function createMaterialLibrary(renderer: THREE.WebGLRenderer): MaterialLi
   teakWorldRough.repeat.set(1, 1);
 
   const intWood = createInteriorWoodPBR(aniso, 4, 4);
+  const hwFloor = createWidePlankHardwoodPBR(aniso);
   const stWood = createStairWoodPBR(aniso, 1.8, 1.2);
   const seaGlass = createSeaGlassBacksplashPBR(aniso);
   const koa = createCurlyKoaPBR(aniso, 2, 1.5);
@@ -2152,6 +2291,15 @@ export function createMaterialLibrary(renderer: THREE.WebGLRenderer): MaterialLi
       roughness: 0.62,
       metalness: 0.03,
       envMapIntensity: 0.35,
+    }),
+    hardwoodFloor: new THREE.MeshStandardMaterial({
+      map: hwFloor.map,
+      normalMap: hwFloor.normalMap,
+      normalScale: new THREE.Vector2(0.72, 0.72),
+      roughnessMap: hwFloor.roughnessMap,
+      roughness: 1.0,
+      metalness: 0.02,
+      envMapIntensity: 0.36,
     }),
     stairWood: new THREE.MeshStandardMaterial({
       map: stWood.map,
