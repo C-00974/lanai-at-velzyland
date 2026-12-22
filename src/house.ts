@@ -592,13 +592,20 @@ function buildCableRailing(
   // Subtle bottom steel bar
   addBox(g, 0.03, 0.025, len, 0, 0.08, len / 2, mats.bronzeMetal, false, false);
 
-  // Crisp vertical bronze posts every ~1.8 m
+  // Crisp vertical bronze posts every ~1.8 m anchored with flanged dark-bronze stanchion base plates & stainless anchor bolts
   const postCount = Math.max(2, Math.round(len / 1.8) + 1);
   const postZs: number[] = [];
+  const boltGeo = new THREE.CylinderGeometry(0.0055, 0.0055, 0.008, 6);
   for (let i = 0; i < postCount; i++) {
     const pz = (i / (postCount - 1)) * len;
     postZs.push(pz);
     addBox(g, 0.055, height, 0.055, 0, height / 2, pz, mats.bronzeMetal);
+    addBox(g, 0.115, 0.014, 0.115, 0, 0.007, pz, mats.bronzeMetal, false, true);
+    for (const [bx, bz] of [[-0.04, -0.04], [0.04, -0.04], [-0.04, 0.04], [0.04, 0.04]] as [number, number][]) {
+      const bolt = new THREE.Mesh(boltGeo, mats.stainlessSteel);
+      bolt.position.set(bx, 0.016, pz + bz);
+      g.add(bolt);
+    }
   }
 
   // 8 taut horizontal stainless steel cables + crisp brushed-stainless end-post turnbuckles, swage studs & grommets
@@ -857,12 +864,10 @@ function buildGarageDoorD1(
       addBox(g, 0.022, 0.026, 0.032, px + sx, pullY, zFace + 0.040, mats.bronzeMetal, false, false);
     }
   }
-  // Recessed cast-concrete apron threshold pad + crisp dark shadow reveal groove meeting the motor court (inland facing only)
+  // Cast-concrete apron threshold pad meeting the flush dark-bronze linear trench drain cleanly (inland facing only)
   if (facingZ === 1) {
-    const apronMat = new THREE.MeshStandardMaterial({ color: 0xb7afa1, roughness: 0.90, metalness: 0.02 });
-    addBox(g, w + 0.32, 0.016, 0.30, 0, 0.008, 0.18, apronMat, false, true);
-    const grooveMat = new THREE.MeshStandardMaterial({ color: 0x1a1714, roughness: 0.98 });
-    addBox(g, w + 0.14, 0.008, 0.036, 0, 0.015, 0.075, grooveMat, false, true);
+    const apronMat = new THREE.MeshStandardMaterial({ color: 0xb8b0a2, roughness: 0.89, metalness: 0.02 });
+    addBox(g, w + 0.44, 0.020, 0.27, 0, 0.010, 0.145, apronMat, false, true);
   }
 
   parent.add(g);
@@ -1716,29 +1721,35 @@ export function buildHouse(scene: THREE.Scene, mats: MaterialLibrary): HouseSyst
   buildSwingDoor(root, -9.2, 0, 6.1, 0.914, 2.032, 'x', mats, 0.0);
   buildSwingDoor(root, -6.8, 0, 6.1, 0.914, 2.032, 'x', mats, 0.0);
 
-  // Architectural dark-bronze slotted linear trench drain recessed cleanly across the D1/D2 garage apron threshold (z = 6.42, zero z-fighting over motor court y = 0.008)
+  // Round 22: Crisp architectural dark-bronze slotted linear trench drain & concrete apron curb along garage threshold (z = 6.465)
   {
     const drainX1 = -22.25;
     const drainX2 = -6.05;
     const drainLen = drainX2 - drainX1;
     const drainCX = (drainX1 + drainX2) * 0.5;
-    const drainZ = 6.42;
-    const drainTroughMat = new THREE.MeshStandardMaterial({ color: 0x161412, roughness: 0.96, metalness: 0.08 });
-    // Recessed dark drain shadow channel
-    addBox(root, drainLen, 0.008, 0.16, drainCX, 0.012, drainZ, drainTroughMat, false, true);
-    // Crisp dark-bronze outer L-angle edge rails framing the slotted grate
-    addBox(root, drainLen + 0.04, 0.013, 0.022, drainCX, 0.0155, drainZ - 0.09, mats.bronzeMetal, false, true);
-    addBox(root, drainLen + 0.04, 0.013, 0.022, drainCX, 0.0155, drainZ + 0.09, mats.bronzeMetal, false, true);
-    // Heel-proof longitudinal dark-bronze slot rails & instanced cross-grate bars
-    addBox(root, drainLen, 0.011, 0.014, drainCX, 0.0165, drainZ - 0.032, mats.bronzeMetal, false, true);
-    addBox(root, drainLen, 0.011, 0.014, drainCX, 0.0165, drainZ + 0.032, mats.bronzeMetal, false, true);
-    const barCount = Math.floor(drainLen / 0.085);
-    const barGeo = new THREE.BoxGeometry(0.016, 0.010, 0.165);
+    const drainZ = 6.465;
+    const curbMat = new THREE.MeshStandardMaterial({ color: 0xb5ada0, roughness: 0.90, metalness: 0.02 });
+    const drainTroughMat = new THREE.MeshStandardMaterial({ color: 0x0d0c0b, roughness: 0.98, metalness: 0.05 });
+    // Continuous cast-concrete apron curb framing both sides of the linear trench drain cleanly above the motor court (y = 0.008)
+    addBox(root, drainLen + 0.18, 0.018, 0.075, drainCX, 0.011, drainZ - 0.132, curbMat, false, true);
+    addBox(root, drainLen + 0.18, 0.016, 0.075, drainCX, 0.010, drainZ + 0.132, curbMat, false, true);
+    // Deep recessed dark shadow trough
+    addBox(root, drainLen, 0.012, 0.165, drainCX, 0.013, drainZ, drainTroughMat, false, true);
+    // Crisp dark-bronze outer L-angle perimeter frame rails & end caps
+    addBox(root, drainLen + 0.05, 0.018, 0.026, drainCX, 0.018, drainZ - 0.092, mats.bronzeMetal, false, true);
+    addBox(root, drainLen + 0.05, 0.018, 0.026, drainCX, 0.018, drainZ + 0.092, mats.bronzeMetal, false, true);
+    addBox(root, 0.028, 0.018, 0.21, drainX1 - 0.012, 0.018, drainZ, mats.bronzeMetal, false, true);
+    addBox(root, 0.028, 0.018, 0.21, drainX2 + 0.012, 0.018, drainZ, mats.bronzeMetal, false, true);
+    // Heel-proof longitudinal dark-bronze support rails & crisp instanced transverse slotted grate bars
+    addBox(root, drainLen, 0.012, 0.014, drainCX, 0.021, drainZ - 0.036, mats.bronzeMetal, false, true);
+    addBox(root, drainLen, 0.012, 0.014, drainCX, 0.021, drainZ + 0.036, mats.bronzeMetal, false, true);
+    const barCount = Math.floor(drainLen / 0.072);
+    const barGeo = new THREE.BoxGeometry(0.020, 0.012, 0.168);
     const barInst = new THREE.InstancedMesh(barGeo, mats.bronzeMetal, barCount);
     barInst.receiveShadow = true;
     const dObj = new THREE.Object3D();
     for (let i = 0; i < barCount; i++) {
-      dObj.position.set(drainX1 + 0.045 + i * (drainLen / barCount), 0.0168, drainZ);
+      dObj.position.set(drainX1 + 0.036 + i * (drainLen / barCount), 0.0215, drainZ);
       dObj.updateMatrix();
       barInst.setMatrixAt(i, dObj.matrix);
     }
@@ -2538,10 +2549,11 @@ export function buildHouse(scene: THREE.Scene, mats: MaterialLibrary): HouseSyst
   addBox(root, 9.75, 0.55, 0.28, 10.975, U + 2.675, 6.12, mats.coralStone);
   buildWindowUnit(root, 11.4, U + 0.95, 6.12, 4.4, 1.45, 'x', 4, mats, false);
   // Primary Bath 31 South Vanity Feature Wall (x = 15.85..18.70): continuous honed coral-stone wall (zero UV seam/overlap),
-  // capped by a crisp flush dark-bronze architectural reveal shadow line & smooth warm plaster upper clerestory frieze
+  // capped by a crisp flush dark-bronze architectural reveal, warm hand-troweled Hawaiian lime-plaster clerestory frieze & soffit shadow-gap
   addBox(root, 2.85, 2.36, 0.28, 17.275, U + 1.18, 6.12, mats.coralStone);
   addBox(root, 2.85, 0.024, 0.296, 17.275, U + 2.372, 6.118, mats.bronzeMetal, false, true);
-  addBox(root, 2.85, 0.566, 0.28, 17.275, U + 2.667, 6.12, mats.plasterWhite);
+  addBox(root, 2.85, 0.542, 0.28, 17.275, U + 2.655, 6.12, mats.limePlaster);
+  addBox(root, 2.85, 0.024, 0.298, 17.275, U + 2.938, 6.118, mats.bronzeMetal, false, true);
 
   // Interior partition & doors between Study 32, Gallery 28, WIC/Laundry 34, and Master 33 (D31/D33)
   addBox(root, 0.2, 2.95, 5.8, 12.192, U + 1.475, 3.1, mats.plasterWhite);
@@ -2564,8 +2576,17 @@ export function buildHouse(scene: THREE.Scene, mats: MaterialLibrary): HouseSyst
   }
   addBox(root, 0.21, 0.026, 6.2, 18.195, U + 0.004, 3.0, mats.teakDeck); // flush honey-teak balcony threshold plank
   addBox(root, 0.018, 0.028, 6.2, 18.308, U + 0.005, 3.0, mats.bronzeMetal, false, true); // crisp bronze L-angle teak-to-coral reveal
-  addBox(root, 0.16, 0.026, 6.2, 19.32, U + 0.004, 3.0, mats.teakDeck); // flush outer balcony teak edge trim
-  buildCableRailing(root, 19.32, 0.0, 19.32, 6.0, U, mats);
+  // Round 22: Beveled honed-coral drip-edge nosing coping along exterior Primary Balcony perimeter + bronze drip flashing
+  addBox(root, 0.016, 0.032, 6.24, 19.222, U + 0.006, 3.0, mats.bronzeMetal, false, true); // flush bronze reveal separating deck & coping
+  addBox(root, 0.22, 0.044, 6.26, 19.34, U + 0.010, 3.0, mats.coralStone, true, true); // honed-coral east perimeter coping cap
+  addBox(root, 0.18, 0.016, 6.22, 19.335, U + 0.034, 3.0, mats.coralStone, false, true); // subtle beveled top chamfer lip
+  addBox(root, 0.04, 0.016, 6.26, 19.44, U - 0.018, 3.0, mats.bronzeMetal, false, false); // underside dark-bronze drip-edge flashing
+  // Matching honed-coral coping returns on north & south balcony ends
+  for (const bz of [-0.06, 6.06]) {
+    addBox(root, 1.38, 0.044, 0.16, 18.76, U + 0.010, bz, mats.coralStone, true, true);
+    addBox(root, 1.38, 0.016, 0.035, 18.76, U - 0.018, bz + (bz < 0 ? -0.07 : 0.07), mats.bronzeMetal, false, false);
+  }
+  buildCableRailing(root, 19.32, 0.0, 19.32, 6.0, U + 0.042, mats);
 
   // EXACT A019 W18: 4-Panel Sliding Window on Primary Bedroom 33 East Wall (x = 18.241)
   addBox(root, 0.28, 1.05, 5.9, 18.241, U + 0.525, -2.95, mats.coralStone);

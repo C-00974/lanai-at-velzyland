@@ -656,7 +656,13 @@ function createLoungeChair(
     leg.castShadow = true;
     g.add(leg);
   }
-  // Sculpted armrests
+  const isOutdoorSunbrella = cushionMat === mats.outdoorSunbrella;
+  const baseCol = (cushionMat as THREE.MeshStandardMaterial).color;
+  const isLeather = !isOutdoorSunbrella && (cushionMat as THREE.MeshStandardMaterial).roughness < 0.72;
+
+  // Sculpted armrests + subtle brushed-brass arm-rail accent pins / rivets on leather club chairs
+  const brassPinGeo = new THREE.CylinderGeometry(0.0065, 0.0065, 0.006, 10);
+  const sidePinGeo = new THREE.CylinderGeometry(0.0055, 0.0055, 0.006, 10).rotateZ(Math.PI / 2);
   for (const ax of [-0.36, 0.36]) {
     const arm = new THREE.Mesh(new RoundedBoxGeometry(0.055, 0.045, 0.68, 2, 0.015), wMat);
     arm.position.set(ax, 0.56, 0.0);
@@ -665,6 +671,16 @@ function createLoungeChair(
     const post = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.24, 8), wMat);
     post.position.set(ax, 0.44, 0.26);
     g.add(post);
+    if (isLeather) {
+      for (const pz of [0.26, -0.26]) {
+        const topPin = new THREE.Mesh(brassPinGeo, mats.brushedBrass);
+        topPin.position.set(ax, 0.583, pz);
+        g.add(topPin);
+        const sidePin = new THREE.Mesh(sidePinGeo, mats.brushedBrass);
+        sidePin.position.set(ax + Math.sign(ax) * 0.028, 0.56, pz);
+        g.add(sidePin);
+      }
+    }
   }
   // Architectural teak seat slats & rear arm-to-backrest posts
   for (const sz of [-0.21, -0.07, 0.07, 0.21]) {
@@ -680,15 +696,16 @@ function createLoungeChair(
     rearPost.rotation.x = -0.14;
     g.add(rearPost);
   }
-  const isOutdoorSunbrella = cushionMat === mats.outdoorSunbrella;
-  const baseCol = (cushionMat as THREE.MeshStandardMaterial).color;
   const weltColor = isOutdoorSunbrella
     ? new THREE.Color(0x887662)
     : baseCol && baseCol.getHex() !== 0xffffff
       ? baseCol.clone().multiplyScalar(0.84)
       : new THREE.Color(0x9a8c7b);
   const weltMat = new THREE.MeshStandardMaterial({ color: weltColor, roughness: 0.92, metalness: 0.0 });
-  // Deep seat cushion with tailored stitched linen welt piping
+  const stitchMat = isLeather
+    ? new THREE.MeshStandardMaterial({ color: 0xeadbc2, roughness: 0.78, metalness: 0.0 })
+    : null;
+  // Deep seat cushion with tailored welt piping + fine warm-cream leather saddle-stitching
   const seatGroup = new THREE.Group();
   seatGroup.position.set(0, 0.385, 0.02);
   seatGroup.rotation.x = -0.08;
@@ -706,8 +723,25 @@ function createLoungeChair(
       seatGroup.add(sideWelt);
     }
   }
+  if (stitchMat) {
+    // Crisp warm-cream leather saddle-stitch dashes along top front & side cushion perimeter
+    const dashX = new THREE.BoxGeometry(0.015, 0.003, 0.0035);
+    const dashZ = new THREE.BoxGeometry(0.0035, 0.003, 0.015);
+    for (let sx = -0.26; sx <= 0.265; sx += 0.028) {
+      const st = new THREE.Mesh(dashX, stitchMat);
+      st.position.set(sx, 0.0705, 0.266);
+      seatGroup.add(st);
+    }
+    for (const wx of [-0.275, 0.275]) {
+      for (let sz = -0.24; sz <= 0.245; sz += 0.028) {
+        const st = new THREE.Mesh(dashZ, stitchMat);
+        st.position.set(wx, 0.0705, sz);
+        seatGroup.add(st);
+      }
+    }
+  }
   g.add(seatGroup);
-  // Sloped backrest cushion with perimeter welt piping + tailored coastal lumbar pillow & teak side stretchers
+  // Sloped backrest cushion with perimeter welt piping + leather saddle-stitching & tailored coastal lumbar pillow
   const backGroup = new THREE.Group();
   backGroup.position.set(0, 0.66, -0.24);
   backGroup.rotation.x = -0.24;
@@ -725,13 +759,33 @@ function createLoungeChair(
       backGroup.add(sideWelt);
     }
   }
+  if (stitchMat) {
+    // Crisp warm-cream leather saddle-stitch dashes inset along backrest front perimeter
+    const dashX = new THREE.BoxGeometry(0.015, 0.0035, 0.003);
+    const dashY = new THREE.BoxGeometry(0.0035, 0.015, 0.003);
+    for (const by of [0.186, -0.186]) {
+      for (let sx = -0.25; sx <= 0.255; sx += 0.028) {
+        const st = new THREE.Mesh(dashX, stitchMat);
+        st.position.set(sx, by, 0.0705);
+        backGroup.add(st);
+      }
+    }
+    for (const bx of [-0.266, 0.266]) {
+      for (let sy = -0.16; sy <= 0.165; sy += 0.028) {
+        const st = new THREE.Mesh(dashY, stitchMat);
+        st.position.set(bx, sy, 0.0705);
+        backGroup.add(st);
+      }
+    }
+  }
   g.add(backGroup);
   for (const sx of [-0.34, 0.34]) {
     const stretcher = new THREE.Mesh(new THREE.BoxGeometry(0.032, 0.045, 0.60), wMat);
     stretcher.position.set(sx, 0.31, 0.0);
     g.add(stretcher);
   }
-  const lumbarMat = isOutdoorSunbrella
+  const useCoastalStripe = isOutdoorSunbrella || isLeather;
+  const lumbarMat = useCoastalStripe
     ? new THREE.MeshStandardMaterial({
         map: getCoastalStripeTexture(),
         roughness: 0.93,
@@ -740,7 +794,7 @@ function createLoungeChair(
       })
     : new THREE.MeshStandardMaterial({ color: 0x4f727a, roughness: 0.91, envMapIntensity: 0.25 });
   const lumbarWeltMat = new THREE.MeshStandardMaterial({
-    color: isOutdoorSunbrella ? 0x5c6e75 : 0x3a5860,
+    color: isLeather ? 0x5a4c3e : isOutdoorSunbrella ? 0x5c6e75 : 0x3a5860,
     roughness: 0.92,
   });
   const lumbarGroup = new THREE.Group();
@@ -749,11 +803,16 @@ function createLoungeChair(
   const lumbar = new THREE.Mesh(new RoundedBoxGeometry(0.44, 0.21, 0.10, 3, 0.04), lumbarMat);
   lumbar.castShadow = true;
   lumbarGroup.add(lumbar);
-  // Subtle piped seam around lumbar pillow front perimeter
+  // Crisp dark-taupe contrast piped seam around lumbar pillow front perimeter (top, bottom & sides)
   for (const ly of [-0.095, 0.095]) {
-    const lw = new THREE.Mesh(new THREE.CapsuleGeometry(0.005, 0.38, 4, 8).rotateZ(Math.PI / 2), lumbarWeltMat);
+    const lw = new THREE.Mesh(new THREE.CapsuleGeometry(0.0055, 0.38, 4, 8).rotateZ(Math.PI / 2), lumbarWeltMat);
     lw.position.set(0, ly, 0.044);
     lumbarGroup.add(lw);
+  }
+  for (const lx of [-0.208, 0.208]) {
+    const lsw = new THREE.Mesh(new THREE.CapsuleGeometry(0.0055, 0.155, 4, 8), lumbarWeltMat);
+    lsw.position.set(lx, 0, 0.044);
+    lumbarGroup.add(lsw);
   }
   g.add(lumbarGroup);
   return g;
@@ -1366,27 +1425,38 @@ function createStrelitziaLeafTexture(): THREE.CanvasTexture {
     ctx.stroke();
   }
 
+  // Subtle dark furrow shadow beside the raised curved central midrib for 3D botanical relief
+  ctx.strokeStyle = 'rgba(18, 46, 20, 0.38)';
+  ctx.lineWidth = 10.5;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(cx + 2, h * 0.98);
+  ctx.quadraticCurveTo(cx + 4, h * 0.50, cx + 1, h * 0.05);
+  ctx.stroke();
+
   // Luminous pale olive-chartreuse central midrib
   const ribGrad = ctx.createLinearGradient(cx, h * 0.98, cx, h * 0.04);
   ribGrad.addColorStop(0, '#5a8e3a');
-  ribGrad.addColorStop(0.5, '#8ac058');
-  ribGrad.addColorStop(1, '#a9d674');
+  ribGrad.addColorStop(0.5, '#92c85e');
+  ribGrad.addColorStop(1, '#b6e082');
   ctx.strokeStyle = ribGrad;
   ctx.lineWidth = 6.5;
   ctx.lineCap = 'round';
   ctx.beginPath();
   ctx.moveTo(cx, h * 0.98);
-  ctx.lineTo(cx, h * 0.05);
+  ctx.quadraticCurveTo(cx + 2, h * 0.50, cx, h * 0.05);
   ctx.stroke();
   ctx.restore();
 
-  // Natural trade-wind splits along outer blade margin (authentic Oahu Strelitzia silhouette)
+  // Natural trade-wind splits & serrated tears along outer blade margin (authentic Oahu Strelitzia silhouette)
   ctx.save();
   ctx.globalCompositeOperation = 'destination-out';
   const splits: [number, number, number][] = [
-    [-1, 0.34, 0.17],
-    [-1, 0.62, 0.14],
-    [1, 0.46, 0.18],
+    [-1, 0.24, 0.13],
+    [-1, 0.40, 0.19],
+    [-1, 0.64, 0.15],
+    [1, 0.31, 0.16],
+    [1, 0.52, 0.20],
   ];
   for (const [side, yFrac, depth] of splits) {
     const sy = h * yFrac;
@@ -2027,6 +2097,83 @@ function createHeroLanaiPlanter(
     blade.castShadow = true;
     g.add(blade);
   });
+
+  // Round 22: Sculptural arching White Bird-of-Paradise (Strelitzia nicolai) cream-and-indigo bird bloom
+  {
+    const bloomGroup = new THREE.Group();
+    const stalkCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(0.02, 0.56, 0.02),
+      new THREE.Vector3(0.14, 1.15, 0.10),
+      new THREE.Vector3(0.24, 1.68, 0.16),
+      new THREE.Vector3(0.32, 2.02, 0.22),
+    ]);
+    const stalk = new THREE.Mesh(
+      new THREE.TubeGeometry(stalkCurve, 16, 0.014, 7, false),
+      assets.caneMat
+    );
+    stalk.castShadow = true;
+    bloomGroup.add(stalk);
+
+    const head = new THREE.Group();
+    head.position.set(0.32, 2.02, 0.22);
+    head.rotation.set(0.04, 0.35, -0.08);
+    head.scale.setScalar(1.38);
+
+    const bractMat = new THREE.MeshStandardMaterial({
+      color: 0x3b2f4d,
+      roughness: 0.44,
+      metalness: 0.04,
+    });
+    const creamSepalMat = new THREE.MeshStandardMaterial({
+      color: 0xf9f4e7,
+      roughness: 0.46,
+      metalness: 0.0,
+      side: THREE.DoubleSide,
+    });
+    const indigoTongueMat = new THREE.MeshStandardMaterial({
+      color: 0x4a5aa4,
+      roughness: 0.42,
+      metalness: 0.04,
+      side: THREE.DoubleSide,
+    });
+
+    const bractGeo = new THREE.ConeGeometry(0.036, 0.24, 10);
+    bractGeo.scale(0.68, 1.0, 1.25);
+    bractGeo.rotateZ(-Math.PI / 2);
+    const bract = new THREE.Mesh(bractGeo, bractMat);
+    bract.position.set(0.09, 0.0, 0);
+    bract.castShadow = true;
+    head.add(bract);
+
+    const calyx = new THREE.Mesh(new THREE.SphereGeometry(0.034, 10, 8), bractMat);
+    calyx.scale.set(1.25, 0.85, 0.72);
+    calyx.position.set(-0.02, -0.005, 0);
+    head.add(calyx);
+
+    const sepalGeo = new THREE.ConeGeometry(0.028, 0.22, 8);
+    sepalGeo.scale(0.42, 1.0, 1.15);
+    for (const [sx, sy, sz, rz, rx] of [
+      [0.03, 0.11, 0.0, 0.34, 0.06],
+      [0.07, 0.10, 0.014, 0.08, 0.22],
+      [0.06, 0.10, -0.014, 0.14, -0.22],
+    ] as [number, number, number, number, number][]) {
+      const sepal = new THREE.Mesh(sepalGeo, creamSepalMat);
+      sepal.position.set(sx, sy, sz);
+      sepal.rotation.set(rx, 0, rz);
+      sepal.castShadow = true;
+      head.add(sepal);
+    }
+
+    const tongueGeo = new THREE.ConeGeometry(0.016, 0.16, 7);
+    tongueGeo.scale(0.55, 1.0, 1.05);
+    tongueGeo.rotateZ(-Math.PI / 2 + 0.24);
+    const tongue = new THREE.Mesh(tongueGeo, indigoTongueMat);
+    tongue.position.set(0.11, 0.048, 0);
+    head.add(tongue);
+
+    bloomGroup.add(head);
+    g.add(bloomGroup);
+  }
 
   // Lower tier: 7 lush curved split-leaf Monstera blades spilling naturally over the rolled terracotta rim
   for (let i = 0; i < 7; i++) {

@@ -147,12 +147,14 @@ function createTeakDeckPBR(aniso: number, repeatX: number, repeatY: number): PBR
   const plankWarm = new Float32Array(planks);
   const plankOffset = new Float32Array(planks);
   const plankButt = new Int32Array(planks);
+  const plankButt2 = new Int32Array(planks);
   const plankRough = new Float32Array(planks);
   for (let i = 0; i < planks; i++) {
     plankTone[i] = (rand() - 0.5) * 28;
     plankWarm[i] = (rand() - 0.5) * 14;
     plankOffset[i] = rand() * 40;
-    plankButt[i] = Math.floor(rand() * (S - 160) + 80);
+    plankButt[i] = Math.floor(((i * 197 + 90) % (S - 180)) + 90);
+    plankButt2[i] = (plankButt[i] + Math.floor(S * 0.48 + (rand() - 0.5) * 70)) % S;
     plankRough[i] = 102 + (rand() - 0.5) * 26;
   }
 
@@ -164,13 +166,18 @@ function createTeakDeckPBR(aniso: number, repeatX: number, repeatY: number): PBR
     const warm = plankWarm[pIdx];
     const off = plankOffset[pIdx];
     const buttX = plankButt[pIdx];
+    const buttX2 = plankButt2[pIdx];
     const baseR = plankRough[pIdx];
+    const plugY1 = pw * 0.24;
+    const plugY2 = pw * 0.76;
 
     for (let x = 0; x < S; x++) {
-      const distButt = Math.abs(x - buttX);
-      const isSeam = distEdgeY < 2.6 || distButt < 1.8;
+      const dB1 = Math.min(Math.abs(x - buttX), S - Math.abs(x - buttX));
+      const dB2 = Math.min(Math.abs(x - buttX2), S - Math.abs(x - buttX2));
+      const distButt = Math.min(dB1, dB2);
+      const isSeam = distEdgeY < 2.6 || distButt < 2.0;
       const bevelY = distEdgeY < 6.0 ? (distEdgeY - 2.6) / 3.4 : 1.0;
-      const bevelX = distButt < 4.5 ? (distButt - 1.8) / 2.7 : 1.0;
+      const bevelX = distButt < 5.5 ? (distButt - 2.0) / 3.5 : 1.0;
       const bevel = Math.max(0, Math.min(1, Math.min(bevelY, bevelX)));
 
       const idx = (y * S + x) * 4;
@@ -198,27 +205,46 @@ function createTeakDeckPBR(aniso: number, repeatX: number, repeatY: number): PBR
       const pore = n2(u * 110 + off, v * 6.0);
       const mineral = Math.pow(Math.max(0, 1 - Math.abs(ring - 0.18) * 9.0), 2.5);
 
-      const grainShade = (ring - 0.5) * 28 + (fine - 0.5) * 14 - mineral * 26;
-      const edgeAO = 0.78 + 0.22 * bevel;
+      // Subtle end-grain darkening near plank butt-joints + paired inset teak-bung / marine screw-plug micro-detail
+      const endGrainAO = distButt < 14 ? 0.90 + 0.10 * ((distButt - 2.0) / 12.0) : 1.0;
+      const nearestPlugX = dB1 <= dB2 ? (x >= buttX ? buttX + 14 : buttX - 14) : (x >= buttX2 ? buttX2 + 14 : buttX2 - 14);
+      const pdx = x - nearestPlugX;
+      const pdy = Math.min(Math.abs(localY - plugY1), Math.abs(localY - plugY2));
+      const plugDist = Math.hypot(pdx, pdy);
+      const isPlugRing = plugDist >= 2.2 && plugDist <= 3.5;
+      const isPlugCore = plugDist < 2.2;
 
-      const r = (164 + tone + warm * 0.5 + grainShade) * edgeAO;
-      const g = (106 + tone * 0.72 + warm * 0.2 + grainShade * 0.72) * edgeAO;
-      const b = (54 + tone * 0.42 - warm * 0.2 + grainShade * 0.44) * edgeAO;
+      const grainShade = (ring - 0.5) * 28 + (fine - 0.5) * 14 - mineral * 26;
+      const edgeAO = (0.78 + 0.22 * bevel) * endGrainAO;
+
+      let r = (164 + tone + warm * 0.5 + grainShade) * edgeAO;
+      let g = (106 + tone * 0.72 + warm * 0.2 + grainShade * 0.72) * edgeAO;
+      let b = (54 + tone * 0.42 - warm * 0.2 + grainShade * 0.44) * edgeAO;
+      if (isPlugRing) {
+        r *= 0.52;
+        g *= 0.50;
+        b *= 0.48;
+      } else if (isPlugCore) {
+        r = r * 0.84 + 8;
+        g = g * 0.82 + 4;
+        b = b * 0.80 + 2;
+      }
 
       aImg.data[idx] = clamp255(r);
       aImg.data[idx + 1] = clamp255(g);
       aImg.data[idx + 2] = clamp255(b);
       aImg.data[idx + 3] = 255;
 
-      const hv = 148 + bevel * 66 + (ring - 0.5) * 18 + (pore - 0.5) * 14;
+      const plugH = isPlugRing ? -36 : isPlugCore ? -8 : 0;
+      const hv = 148 + bevel * 66 + (ring - 0.5) * 18 + (pore - 0.5) * 14 + plugH;
       const hc = clamp255(hv);
       hImg.data[idx] = hc;
       hImg.data[idx + 1] = hc;
       hImg.data[idx + 2] = hc;
       hImg.data[idx + 3] = 255;
 
-      // Subtle satin teak-oil sheen on raised heartwood, rougher in pores & chamfered edges
-      const rv = baseR + (1 - ring) * 26 + (1 - bevel) * 44 + (pore < 0.25 ? 24 : 0);
+      // Subtle satin teak-oil sheen on raised heartwood, rougher in pores, bung rings & chamfered edges
+      const rv = baseR + (1 - ring) * 26 + (1 - bevel) * 44 + (pore < 0.25 ? 24 : 0) + (isPlugRing ? 48 : isPlugCore ? -10 : 0);
       const rc = clamp255(rv);
       rImg.data[idx] = rc;
       rImg.data[idx + 1] = rc;
@@ -2703,6 +2729,8 @@ export interface MaterialLibrary {
   balustradeGlass: THREE.MeshPhysicalMaterial;
   mirrorGlass: THREE.MeshPhysicalMaterial;
   plasterWhite: THREE.MeshStandardMaterial;
+  limePlaster: THREE.MeshStandardMaterial;
+  palmBark: THREE.MeshStandardMaterial;
   tubPorcelain: THREE.MeshPhysicalMaterial;
   poolTile: THREE.MeshStandardMaterial;
   coveGlow: THREE.MeshStandardMaterial;
@@ -2714,6 +2742,159 @@ export interface MaterialLibrary {
   poolWeirMosaic: THREE.MeshPhysicalMaterial;
   waterlineMosaic: THREE.MeshPhysicalMaterial;
   aoShadow: THREE.MeshBasicMaterial;
+}
+
+
+// Round 22: Hand-Troweled Hawaiian Lime Plaster (512x512) — warm #ebe4d8 mineral movement for Bath 31 clerestory frieze
+function createLimePlasterPBR(aniso: number): PBRMaps {
+  const S = 512;
+  const [albedo, aCtx] = makeCanvas(S);
+  const [height, hCtx] = makeCanvas(S);
+  const [rough, rCtx] = makeCanvas(S);
+  const n1 = makeNoise2D(2201, 12);
+  const n2 = makeNoise2D(2202, 36);
+  const n3 = makeNoise2D(2203, 96);
+
+  const aImg = aCtx.createImageData(S, S);
+  const hImg = hCtx.createImageData(S, S);
+  const rImg = rCtx.createImageData(S, S);
+
+  for (let y = 0; y < S; y++) {
+    for (let x = 0; x < S; x++) {
+      const u = x / S;
+      const v = y / S;
+      // Sweeping hand-trowel mineral arcs
+      const trowel = fbm(n1, u * 4.2 + Math.sin(v * Math.PI * 2) * 0.25, v * 3.0, 3);
+      const cloud = fbm(n2, u * 9.0, v * 6.5, 2);
+      const grit = n3(u * 64, v * 64);
+
+      const shade = (trowel - 0.5) * 14 + (cloud - 0.5) * 8 + (grit - 0.5) * 5;
+      const idx = (y * S + x) * 4;
+      // Base #ebe4d8 -> (235, 228, 216)
+      aImg.data[idx] = clamp255(235 + shade);
+      aImg.data[idx + 1] = clamp255(228 + shade * 0.96);
+      aImg.data[idx + 2] = clamp255(216 + shade * 0.90);
+      aImg.data[idx + 3] = 255;
+
+      const hv = clamp255(132 + (trowel - 0.5) * 44 + (cloud - 0.5) * 24 + (grit - 0.5) * 18);
+      hImg.data[idx] = hv;
+      hImg.data[idx + 1] = hv;
+      hImg.data[idx + 2] = hv;
+      hImg.data[idx + 3] = 255;
+
+      const rv = clamp255(224 + (0.5 - trowel) * 18 + (grit - 0.5) * 14);
+      rImg.data[idx] = rv;
+      rImg.data[idx + 1] = rv;
+      rImg.data[idx + 2] = rv;
+      rImg.data[idx + 3] = 255;
+    }
+  }
+  aCtx.putImageData(aImg, 0, 0);
+  hCtx.putImageData(hImg, 0, 0);
+  rCtx.putImageData(rImg, 0, 0);
+
+  return {
+    map: finalizeTexture(albedo, aniso, true, 2.4, 1.0),
+    normalMap: finalizeTexture(heightToNormalCanvas(height, 1.4), aniso, false, 2.4, 1.0),
+    roughnessMap: finalizeTexture(rough, aniso, false, 2.4, 1.0),
+  };
+}
+
+// Round 22: High-Relief Ringed Hawaiian Coconut Palm Bark PBR (1024x1024)
+// u = circumferential wrap, v = vertical trunk height; fibrous leaf-scar rings, shadowed undercuts & vertical fissures
+function createPalmBarkPBR(aniso: number, repeatX: number, repeatY: number): PBRMaps {
+  const S = 1024;
+  const [albedo, aCtx] = makeCanvas(S);
+  const [height, hCtx] = makeCanvas(S);
+  const [rough, rCtx] = makeCanvas(S);
+  const rand = mulberry32(2209);
+  const nMacro = makeNoise2D(2210, 16);
+  const nRing = makeNoise2D(2211, 24);
+  const nFib = makeNoise2D(2212, 96);
+
+  const aImg = aCtx.createImageData(S, S);
+  const hImg = hCtx.createImageData(S, S);
+  const rImg = rCtx.createImageData(S, S);
+
+  const ringCount = 24;
+  const ringTone = new Float32Array(ringCount);
+  const ringPhase = new Float32Array(ringCount);
+  for (let i = 0; i < ringCount; i++) {
+    ringTone[i] = (rand() - 0.5) * 26;
+    ringPhase[i] = rand() * Math.PI * 2;
+  }
+
+  for (let y = 0; y < S; y++) {
+    const v = y / S;
+    for (let x = 0; x < S; x++) {
+      const u = x / S;
+      // Organic wavy horizontal leaf-scar ring position around circumference
+      const wobble = (nRing(u * 4.0, v * 10.0) - 0.5) * 0.014 + Math.sin(u * Math.PI * 2) * 0.004;
+      const vRing = ((v + wobble) % 1 + 1) % 1;
+      const ringFloat = vRing * ringCount;
+      const rIdx = Math.floor(ringFloat) % ringCount;
+      const rFrac = ringFloat - Math.floor(ringFloat);
+
+      // Asymmetric leaf-scar profile: deep shadowed undercut crease (0..0.16), raised weathered lip (0.16..0.34), fibrous band (0.34..1.0)
+      let ringH = 0;
+      let ringShade = 0;
+      if (rFrac < 0.16) {
+        const t = rFrac / 0.16;
+        const trough = Math.sin(t * Math.PI);
+        ringH = -78 * trough;
+        ringShade = -44 * trough;
+      } else if (rFrac < 0.34) {
+        const t = (rFrac - 0.16) / 0.18;
+        const lip = Math.sin(t * Math.PI);
+        ringH = 42 * lip;
+        ringShade = 22 * lip;
+      } else {
+        const t = (rFrac - 0.34) / 0.66;
+        ringH = 8 * (1 - t) - 6 * t;
+        ringShade = 5 * (1 - t) - 6 * t;
+      }
+
+      // Vertical bark fissures & fibrous coastal weathering
+      const fissureNoise = nFib(u * 58, v * 11 + ringPhase[rIdx] * 0.1);
+      const fissure = fissureNoise < 0.24 ? -Math.pow((0.24 - fissureNoise) / 0.24, 1.5) : 0;
+      const microFib = (nFib(u * 120, v * 28) - 0.5) * 18;
+      const lichenPatch = Math.max(0, fbm(nMacro, u * 5.0, v * 5.0, 3) - 0.62) * 2.2;
+
+      const baseTone = ringTone[rIdx] + ringShade + fissure * 38 + microFib;
+      // Weathered Hawaiian silver-taupe / warm grey coconut bark (#8f8476)
+      const r = 144 + baseTone + lichenPatch * 20;
+      const g = 135 + baseTone * 0.94 + lichenPatch * 24;
+      const b = 122 + baseTone * 0.88 + lichenPatch * 14;
+
+      const idx = (y * S + x) * 4;
+      aImg.data[idx] = clamp255(r);
+      aImg.data[idx + 1] = clamp255(g);
+      aImg.data[idx + 2] = clamp255(b);
+      aImg.data[idx + 3] = 255;
+
+      const hv = clamp255(138 + ringH + fissure * 64 + microFib * 1.1);
+      hImg.data[idx] = hv;
+      hImg.data[idx + 1] = hv;
+      hImg.data[idx + 2] = hv;
+      hImg.data[idx + 3] = 255;
+
+      const rv = clamp255(222 - ringShade * 0.35 - fissure * 24 + (0.5 - nFib(u * 80, v * 24)) * 16);
+      rImg.data[idx] = rv;
+      rImg.data[idx + 1] = rv;
+      rImg.data[idx + 2] = rv;
+      rImg.data[idx + 3] = 255;
+    }
+  }
+
+  aCtx.putImageData(aImg, 0, 0);
+  hCtx.putImageData(hImg, 0, 0);
+  rCtx.putImageData(rImg, 0, 0);
+
+  return {
+    map: finalizeTexture(albedo, aniso, true, repeatX, repeatY),
+    normalMap: finalizeTexture(heightToNormalCanvas(height, 4.4), aniso, false, repeatX, repeatY),
+    roughnessMap: finalizeTexture(rough, aniso, false, repeatX, repeatY),
+  };
 }
 
 export function createMaterialLibrary(renderer: THREE.WebGLRenderer): MaterialLibrary {
@@ -2770,6 +2951,8 @@ export function createMaterialLibrary(renderer: THREE.WebGLRenderer): MaterialLi
   const courtPBR = createMotorCourtPBR(aniso);
   const monkeypodPBR = createMonkeypodSlabPBR(aniso);
   const rattanPBR = createRattanCanePBR(aniso);
+  const limePlasterPBR = createLimePlasterPBR(aniso);
+  const palmBarkPBR = createPalmBarkPBR(aniso, 1.0, 2.8);
   const aoTex = createContactShadowTexture();
 
   const [ptC, ptCtx] = makeCanvas(256);
@@ -3053,6 +3236,24 @@ export function createMaterialLibrary(renderer: THREE.WebGLRenderer): MaterialLi
       roughness: 0.93,
       metalness: 0.0,
       envMapIntensity: 0.16,
+    }),
+    limePlaster: new THREE.MeshStandardMaterial({
+      map: limePlasterPBR.map,
+      normalMap: limePlasterPBR.normalMap,
+      normalScale: new THREE.Vector2(0.35, 0.35),
+      roughnessMap: limePlasterPBR.roughnessMap,
+      roughness: 0.90,
+      metalness: 0.0,
+      envMapIntensity: 0.14,
+    }),
+    palmBark: new THREE.MeshStandardMaterial({
+      map: palmBarkPBR.map,
+      normalMap: palmBarkPBR.normalMap,
+      normalScale: new THREE.Vector2(1.8, 1.8),
+      roughnessMap: palmBarkPBR.roughnessMap,
+      roughness: 0.92,
+      metalness: 0.0,
+      envMapIntensity: 0.18,
     }),
     tubPorcelain: new THREE.MeshPhysicalMaterial({
       color: new THREE.Color('#faf8f4'),

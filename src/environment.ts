@@ -108,46 +108,6 @@ const TIME_CONFIGS: Record<
   },
 };
 
-function createRingedPalmTrunkTexture(): THREE.CanvasTexture {
-  const c = document.createElement('canvas');
-  c.width = 512;
-  c.height = 1024;
-  const ctx = c.getContext('2d')!;
-  // Weathered coastal silver-grey & warm tan coconut bark (matching IMG_1354.jpeg)
-  ctx.fillStyle = '#8b8072';
-  ctx.fillRect(0, 0, 512, 1024);
-  let s = 919;
-  const rand = () => {
-    s = (s * 16807) % 2147483647;
-    return (s - 1) / 2147483646;
-  };
-  for (let y = 0; y < 1024; y += 16) {
-    const shade = (rand() - 0.5) * 28;
-    const warm = (rand() - 0.5) * 10;
-    const r = Math.max(40, Math.min(220, (142 + shade + warm) | 0));
-    const g = Math.max(40, Math.min(220, (133 + shade + warm * 0.5) | 0));
-    const b = Math.max(40, Math.min(220, (120 + shade) | 0));
-    ctx.fillStyle = `rgb(${r},${g},${b})`;
-    ctx.fillRect(0, y, 512, 12);
-    ctx.fillStyle = 'rgba(48, 40, 32, 0.72)';
-    ctx.fillRect(0, y + 12, 512, 3);
-    ctx.fillStyle = 'rgba(205, 196, 182, 0.34)';
-    ctx.fillRect(0, y + 1, 512, 2);
-  }
-  for (let i = 0; i < 1400; i++) {
-    const x = rand() * 512;
-    const y = rand() * 1024;
-    ctx.fillStyle = rand() > 0.5 ? 'rgba(42,36,30,0.22)' : 'rgba(195,192,182,0.18)';
-    ctx.fillRect(x, y, 1 + rand() * 2, 6 + rand() * 14);
-  }
-  const tex = new THREE.CanvasTexture(c);
-  tex.wrapS = THREE.RepeatWrapping;
-  tex.wrapT = THREE.RepeatWrapping;
-  tex.repeat.set(1, 3.2);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  return tex;
-}
-
 function createCoconutPalm(
   height: number,
   leanX: number,
@@ -183,6 +143,16 @@ function createCoconutPalm(
       const vz = pos.getZ(idx) - center.z;
       pos.setXYZ(idx, center.x + vx * scale, center.y + vy * scale, center.z + vz * scale);
     }
+  }
+  // Swap TubeGeometry UVs so u wraps circumferentially and v runs vertically up the trunk height (true horizontal leaf-scar rings!)
+  const uv = trunkGeo.attributes.uv;
+  if (uv) {
+    for (let k = 0; k < uv.count; k++) {
+      const oldU = uv.getX(k);
+      const oldV = uv.getY(k);
+      uv.setXY(k, oldV, oldU);
+    }
+    uv.needsUpdate = true;
   }
   trunkGeo.computeVertexNormals();
   const trunkMesh = new THREE.Mesh(trunkGeo, trunkMat);
@@ -4230,11 +4200,8 @@ export function buildEnvironment(
     scene.add(crowns);
   }
 
-  // Sculpted Ringed Coconut Palms (varied heights, weathered silver-tan ringed trunks & rich arching fronds)
-  const palmTrunkMat = new THREE.MeshStandardMaterial({
-    map: createRingedPalmTrunkTexture(),
-    roughness: 0.92,
-  });
+  // Round 22: Dedicated high-relief ringed Hawaiian coconut palm bark PBR (mats.palmBark, normalScale 1.8)
+  const palmTrunkMat = mats.palmBark;
   const palmFrondUpperMat = new THREE.MeshStandardMaterial({
     color: 0xffffff,
     vertexColors: true,
