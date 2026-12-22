@@ -2066,6 +2066,56 @@ export function buildHouse(scene: THREE.Scene, mats: MaterialLibrary): HouseSyst
   }
   addBox(root, 3.2, 0.24, 5.2, 18.1, F - 0.12, -13.2, mats.teakDeck);
 
+  // Pair of sculpted dark-bronze & slatted-teak coastal path lanterns flanking Beach Stair top landing (wired to mats.coveGlow)
+  for (const side of [-1, 1]) {
+    const lGroup = new THREE.Group();
+    lGroup.position.set(18.10 + side * 1.24, F, -15.62);
+    // Recessed dark-bronze square mounting plinth
+    const plinth = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.055, 0.24), mats.bronzeMetal);
+    plinth.position.y = 0.0275;
+    plinth.castShadow = true;
+    plinth.receiveShadow = true;
+    lGroup.add(plinth);
+    // 4 slender dark-bronze structural corner posts
+    for (const cx of [-0.092, 0.092]) {
+      for (const cz of [-0.092, 0.092]) {
+        const post = new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.44, 0.022), mats.bronzeMetal);
+        post.position.set(cx, 0.265, cz);
+        post.castShadow = true;
+        lGroup.add(post);
+      }
+    }
+    // Horizontal slatted honey-teak coastal louver bands around all 4 faces
+    for (let sl = 0; sl < 5; sl++) {
+      const sy = 0.11 + sl * 0.078;
+      for (const sz of [-0.096, 0.096]) {
+        const slatNS = new THREE.Mesh(new THREE.BoxGeometry(0.19, 0.026, 0.014), mats.teakDeck);
+        slatNS.position.set(0, sy, sz);
+        lGroup.add(slatNS);
+      }
+      for (const sx of [-0.096, 0.096]) {
+        const slatEW = new THREE.Mesh(new THREE.BoxGeometry(0.014, 0.026, 0.19), mats.teakDeck);
+        slatEW.position.set(sx, sy, 0);
+        lGroup.add(slatEW);
+      }
+    }
+    // Warm 2700K glowing frosted-glass diffuser core (tracks Midday/Golden/Twilight via mats.coveGlow)
+    const glowCore = new THREE.Mesh(new THREE.CylinderGeometry(0.058, 0.062, 0.34, 14), mats.coveGlow);
+    glowCore.position.y = 0.265;
+    lGroup.add(glowCore);
+    // Pitched architectural dark-bronze lantern cap hood with top reveal
+    const capBase = new THREE.Mesh(new THREE.BoxGeometry(0.255, 0.026, 0.255), mats.bronzeMetal);
+    capBase.position.y = 0.498;
+    capBase.castShadow = true;
+    lGroup.add(capBase);
+    const capRoof = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.072, 4), mats.bronzeMetal);
+    capRoof.rotation.y = Math.PI / 4;
+    capRoof.position.y = 0.546;
+    capRoof.castShadow = true;
+    lGroup.add(capRoof);
+    root.add(lGroup);
+  }
+
   // =========================================================================
   // 2. MAIN LEVEL (F = 2.4384 m, +22.5 ft) — A003 Ocean Bays, Lanai, Atrium, Study 26, Libraries
   // =========================================================================

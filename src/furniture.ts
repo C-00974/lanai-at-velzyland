@@ -34,6 +34,279 @@ interface AccentPalette {
   garmentMats: THREE.MeshStandardMaterial[];
 }
 
+// Procedural warm natural slub woven-linen lamp shade texture (512x256)
+let cachedLampShadeTex: THREE.CanvasTexture | null = null;
+function getWovenLinenShadeTexture(): THREE.CanvasTexture {
+  if (cachedLampShadeTex) return cachedLampShadeTex;
+  const W = 512;
+  const H = 256;
+  const cv = document.createElement('canvas');
+  cv.width = W;
+  cv.height = H;
+  const ctx = cv.getContext('2d')!;
+  const rand = makeRng(2101);
+  // Warm oatmeal-flax linen base with subtle vertical 2700K internal bulb warmth gradient
+  const grad = ctx.createLinearGradient(0, 0, 0, H);
+  grad.addColorStop(0.0, '#d8cab4');
+  grad.addColorStop(0.28, '#e8dcc7');
+  grad.addColorStop(0.54, '#f0e4ce');
+  grad.addColorStop(0.78, '#e6d8c0');
+  grad.addColorStop(1.0, '#d4c5ad');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, W, H);
+  // Fine horizontal weft slub threads
+  for (let y = 0; y < H; y += 2) {
+    const tone = 212 + Math.floor((rand() - 0.5) * 28);
+    ctx.fillStyle = `rgba(${tone},${tone - 14},${tone - 32},${0.18 + rand() * 0.16})`;
+    ctx.fillRect(0, y, W, 1);
+    if (rand() < 0.35) {
+      const sx = rand() * W;
+      const slen = 24 + rand() * 88;
+      ctx.fillStyle = 'rgba(154,136,112,0.22)';
+      ctx.fillRect(sx, y, slen, 1.5);
+    }
+  }
+  // Fine vertical warp threads
+  for (let x = 0; x < W; x += 3) {
+    const tone = 205 + Math.floor((rand() - 0.5) * 24);
+    ctx.fillStyle = `rgba(${tone},${tone - 12},${tone - 28},0.16)`;
+    ctx.fillRect(x, 0, 1, H);
+  }
+  // Subtle tailored rolled-linen trim bands along top & bottom drum rims
+  ctx.fillStyle = 'rgba(148,132,110,0.34)';
+  ctx.fillRect(0, 0, W, 6);
+  ctx.fillRect(0, H - 6, W, 6);
+  const tex = new THREE.CanvasTexture(cv);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.ClampToEdgeWrapping;
+  tex.repeat.set(2, 1);
+  cachedLampShadeTex = tex;
+  return tex;
+}
+
+// Procedural warm oatmeal waffle-weave organic cotton linen PBR (albedo + bump) for Bath 31 spa towels
+let cachedWafflePBR: { map: THREE.CanvasTexture; bumpMap: THREE.CanvasTexture } | null = null;
+function getWaffleLinenPBR(): { map: THREE.CanvasTexture; bumpMap: THREE.CanvasTexture } {
+  if (cachedWafflePBR) return cachedWafflePBR;
+  const S = 256;
+  const aCv = document.createElement('canvas');
+  const bCv = document.createElement('canvas');
+  aCv.width = bCv.width = S;
+  aCv.height = bCv.height = S;
+  const aCtx = aCv.getContext('2d')!;
+  const bCtx = bCv.getContext('2d')!;
+  const rand = makeRng(2107);
+  // Warm oatmeal organic cotton ridges
+  aCtx.fillStyle = '#ddd0bc';
+  aCtx.fillRect(0, 0, S, S);
+  bCtx.fillStyle = '#e0e0e0';
+  bCtx.fillRect(0, 0, S, S);
+  const cell = 8;
+  for (let y = 0; y < S; y += cell) {
+    for (let x = 0; x < S; x += cell) {
+      const jitter = (rand() - 0.5) * 8;
+      // Recessed waffle pocket
+      aCtx.fillStyle = `rgb(${Math.round(196 + jitter)},${Math.round(181 + jitter)},${Math.round(160 + jitter)})`;
+      aCtx.fillRect(x + 2, y + 2, cell - 4, cell - 4);
+      // Inner pocket shadow
+      aCtx.fillStyle = 'rgba(136,121,102,0.32)';
+      aCtx.fillRect(x + 2, y + 2, cell - 4, 1);
+      aCtx.fillRect(x + 2, y + 2, 1, cell - 4);
+      // Matching recessed bump cell
+      bCtx.fillStyle = '#686868';
+      bCtx.fillRect(x + 2, y + 2, cell - 4, cell - 4);
+      bCtx.fillStyle = '#9a9a9a';
+      bCtx.fillRect(x + 1, y + 1, cell - 2, 1);
+      bCtx.fillRect(x + 1, y + 1, 1, cell - 2);
+    }
+  }
+  const map = new THREE.CanvasTexture(aCv);
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.wrapS = map.wrapT = THREE.RepeatWrapping;
+  map.repeat.set(3, 3);
+  const bumpMap = new THREE.CanvasTexture(bCv);
+  bumpMap.wrapS = bumpMap.wrapT = THREE.RepeatWrapping;
+  bumpMap.repeat.set(3, 3);
+  cachedWafflePBR = { map, bumpMap };
+  return cachedWafflePBR;
+}
+
+// Procedural coastal-weave & striped linen pillow textures (6 editorial variants)
+function createCoastalPillowTexture(variant: number, baseHex: number): THREE.CanvasTexture {
+  const S = 256;
+  const cv = document.createElement('canvas');
+  cv.width = S;
+  cv.height = S;
+  const ctx = cv.getContext('2d')!;
+  const rand = makeRng(2120 + variant * 31);
+  const baseCol = new THREE.Color(baseHex);
+  const r = Math.round(baseCol.r * 255);
+  const g = Math.round(baseCol.g * 255);
+  const b = Math.round(baseCol.b * 255);
+  ctx.fillStyle = `rgb(${r},${g},${b})`;
+  ctx.fillRect(0, 0, S, S);
+
+  // Subtle woven linen slub grid
+  for (let y = 0; y < S; y += 2) {
+    const dv = Math.round((rand() - 0.5) * 20);
+    ctx.fillStyle = `rgba(${Math.min(255, Math.max(0, r + dv))},${Math.min(255, Math.max(0, g + dv))},${Math.min(255, Math.max(0, b + dv))},0.35)`;
+    ctx.fillRect(0, y, S, 1);
+  }
+  for (let x = 0; x < S; x += 3) {
+    ctx.fillStyle = 'rgba(240,232,218,0.12)';
+    ctx.fillRect(x, 0, 1, S);
+  }
+
+  // Editorial coastal stripe / ticking accents differentiated per variant
+  if (variant === 0 || variant === 3) {
+    // Ocean-slate / lagoon-teal with crisp warm-oatmeal horizontal woven stripes
+    ctx.fillStyle = 'rgba(235,227,212,0.72)';
+    for (const sy of [42, 54, 122, 134, 202, 214]) {
+      ctx.fillRect(0, sy, S, 5);
+    }
+    ctx.fillStyle = 'rgba(235,227,212,0.34)';
+    for (const sy of [86, 168]) {
+      ctx.fillRect(0, sy, S, 10);
+    }
+  } else if (variant === 1) {
+    // Warm terracotta-clay with fine ivory woven ticking bands
+    ctx.fillStyle = 'rgba(242,233,218,0.68)';
+    for (const sy of [58, 66, 186, 194]) {
+      ctx.fillRect(0, sy, S, 4);
+    }
+    ctx.fillStyle = 'rgba(130,68,42,0.30)';
+    ctx.fillRect(0, 114, S, 28);
+  } else if (variant === 2 || variant === 5) {
+    // Oatmeal-flax / driftwood-sand with coastal slate & charcoal-taupe center band
+    ctx.fillStyle = 'rgba(72,96,104,0.52)';
+    ctx.fillRect(0, 96, S, 14);
+    ctx.fillRect(0, 146, S, 14);
+    ctx.fillStyle = 'rgba(72,96,104,0.28)';
+    ctx.fillRect(0, 118, S, 20);
+  } else {
+    // Sage-olive coastal herringbone / woven tick
+    ctx.fillStyle = 'rgba(236,229,215,0.56)';
+    for (let y = 24; y < S; y += 36) {
+      ctx.fillRect(0, y, S, 4);
+      ctx.fillRect(0, y + 8, S, 2);
+    }
+  }
+  const tex = new THREE.CanvasTexture(cv);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  return tex;
+}
+
+// Procedural woven natural seagrass texture for Dining 12 centerpiece tray
+let cachedSeagrassTex: THREE.CanvasTexture | null = null;
+function getSeagrassTrayTexture(): THREE.CanvasTexture {
+  if (cachedSeagrassTex) return cachedSeagrassTex;
+  const S = 256;
+  const cv = document.createElement('canvas');
+  cv.width = S;
+  cv.height = S;
+  const ctx = cv.getContext('2d')!;
+  const rand = makeRng(2143);
+  ctx.fillStyle = '#c2a678';
+  ctx.fillRect(0, 0, S, S);
+  const step = 12;
+  for (let y = 0; y < S; y += step) {
+    for (let x = 0; x < S; x += step) {
+      const over = ((x / step + y / step) | 0) % 2 === 0;
+      const dv = Math.round((rand() - 0.5) * 26);
+      ctx.fillStyle = `rgb(${194 + dv},${165 + dv},${118 + Math.round(dv * 0.7)})`;
+      if (over) {
+        ctx.fillRect(x + 1, y + 2, step - 2, step - 4);
+        ctx.fillStyle = 'rgba(98,74,42,0.34)';
+        ctx.fillRect(x, y + step - 2, step, 2);
+      } else {
+        ctx.fillRect(x + 2, y + 1, step - 4, step - 2);
+        ctx.fillStyle = 'rgba(98,74,42,0.34)';
+        ctx.fillRect(x + step - 2, y, 2, step);
+      }
+    }
+  }
+  const tex = new THREE.CanvasTexture(cv);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(3, 2);
+  cachedSeagrassTex = tex;
+  return tex;
+}
+
+// Procedural concentric soft ripple normal map for Bath 31 soaking tub bathwater
+function createBathWaterRippleNormal(): THREE.CanvasTexture {
+  const S = 256;
+  const cv = document.createElement('canvas');
+  cv.width = S;
+  cv.height = S;
+  const ctx = cv.getContext('2d')!;
+  const img = ctx.createImageData(S, S);
+  const d = img.data;
+  for (let y = 0; y < S; y++) {
+    const v = (y / S) * 2 - 1;
+    for (let x = 0; x < S; x++) {
+      const u = (x / S) * 2 - 1;
+      const idx = (y * S + x) * 4;
+      const r1 = Math.hypot(u - 0.22, v - 0.08);
+      const r2 = Math.hypot(u + 0.28, v + 0.06);
+      const dr1 = Math.cos(r1 * 28.0) * Math.exp(-r1 * 1.8) * 0.42;
+      const dr2 = Math.cos(r2 * 24.0) * Math.exp(-r2 * 1.6) * 0.36;
+      const gentle = Math.sin(u * 14.0 + v * 9.0) * 0.14;
+      const nx = (dr1 * ((u - 0.22) / (r1 + 0.04)) + dr2 * ((u + 0.28) / (r2 + 0.04)) + gentle) * 0.45;
+      const ny = (dr1 * ((v - 0.08) / (r1 + 0.04)) + dr2 * ((v + 0.06) / (r2 + 0.04)) - gentle * 0.8) * 0.45;
+      d[idx] = Math.max(0, Math.min(255, Math.round(128 + nx * 127)));
+      d[idx + 1] = Math.max(0, Math.min(255, Math.round(128 + ny * 127)));
+      d[idx + 2] = 248;
+      d[idx + 3] = 255;
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+  const tex = new THREE.CanvasTexture(cv);
+  tex.wrapS = tex.wrapT = THREE.ClampToEdgeWrapping;
+  return tex;
+}
+
+// Sculpted ivory-and-gold Hawaiian plumeria blossom (5 overlapping cupped petals around golden throat)
+function createPlumeriaBlossom(): THREE.Group {
+  const g = new THREE.Group();
+  const petalMat = new THREE.MeshStandardMaterial({
+    color: 0xfefbf1,
+    emissive: 0x3b331c,
+    emissiveIntensity: 0.12,
+    roughness: 0.44,
+    side: THREE.DoubleSide,
+  });
+  const goldCenterMat = new THREE.MeshStandardMaterial({
+    color: 0xf0b832,
+    emissive: 0x5c3e08,
+    emissiveIntensity: 0.22,
+    roughness: 0.48,
+  });
+  const pShape = new THREE.Shape();
+  pShape.moveTo(0, 0);
+  pShape.bezierCurveTo(0.018, 0.008, 0.025, 0.032, 0.015, 0.048);
+  pShape.bezierCurveTo(0.007, 0.056, -0.007, 0.056, -0.013, 0.044);
+  pShape.bezierCurveTo(-0.020, 0.028, -0.012, 0.008, 0, 0);
+  const pGeo = new THREE.ShapeGeometry(pShape, 8);
+  pGeo.rotateX(-Math.PI / 2);
+  for (let i = 0; i < 5; i++) {
+    const petal = new THREE.Mesh(pGeo, petalMat);
+    petal.rotation.order = 'YXZ';
+    petal.rotation.y = (i / 5) * Math.PI * 2;
+    petal.rotation.x = -0.22;
+    petal.rotation.z = 0.16;
+    petal.position.y = 0.003;
+    g.add(petal);
+  }
+  const throat = new THREE.Mesh(new THREE.SphereGeometry(0.014, 10, 8), goldCenterMat);
+  throat.scale.set(1.1, 0.55, 1.1);
+  throat.position.y = 0.007;
+  g.add(throat);
+  return g;
+}
+
 function createAccentPalette(mats: MaterialLibrary): AccentPalette {
   const bookHex = [0x8b3a2b, 0x2c4d63, 0x4b6e49, 0xc79a4b, 0x5c3e5e, 0xd4c8b4, 0x334756, 0xa8643f, 0x28545c, 0x6e5b47];
   const pillowHex = [0x4c9ba3, 0xc77752, 0xd8c3a5, 0x3b7a85, 0x8f9e8b, 0xbfa382];
@@ -49,13 +322,18 @@ function createAccentPalette(mats: MaterialLibrary): AccentPalette {
       envMapIntensity: 0.72,
     }),
     espressoLeather: new THREE.MeshStandardMaterial({ color: 0x4a2f1d, roughness: 0.46, metalness: 0.05 }),
-    lampShade: new THREE.MeshStandardMaterial({
-      color: 0xf9efe0,
-      emissive: 0xffd28a,
-      emissiveIntensity: 0.48,
-      roughness: 0.85,
-      side: THREE.DoubleSide,
-    }),
+    lampShade: (() => {
+      const shadeTex = getWovenLinenShadeTexture();
+      return new THREE.MeshStandardMaterial({
+        color: 0xffffff,
+        map: shadeTex,
+        emissive: 0xffc675,
+        emissiveMap: shadeTex,
+        emissiveIntensity: 0.24,
+        roughness: 0.92,
+        side: THREE.DoubleSide,
+      });
+    })(),
     frostedGlass: new THREE.MeshPhysicalMaterial({
       color: 0xfff6e8,
       emissive: 0xffd48f,
@@ -69,7 +347,17 @@ function createAccentPalette(mats: MaterialLibrary): AccentPalette {
     throwAqua: new THREE.MeshStandardMaterial({ color: 0x4b939b, roughness: 0.92 }),
     throwTerracotta: new THREE.MeshStandardMaterial({ color: 0xba6b49, roughness: 0.92 }),
     throwSand: new THREE.MeshStandardMaterial({ color: 0xcbb89d, roughness: 0.92 }),
-    towelCream: new THREE.MeshStandardMaterial({ color: 0xf2ece1, roughness: 0.94 }),
+    towelCream: (() => {
+      const wf = getWaffleLinenPBR();
+      return new THREE.MeshStandardMaterial({
+        color: 0xf6efe3,
+        map: wf.map,
+        bumpMap: wf.bumpMap,
+        bumpScale: 0.014,
+        roughness: 0.95,
+        metalness: 0.0,
+      });
+    })(),
     towelAqua: new THREE.MeshStandardMaterial({ color: 0x3ba8b5, roughness: 0.9 }),
     ceramicIvory: new THREE.MeshStandardMaterial({ color: 0xe8dfd1, roughness: 0.38, metalness: 0.04 }),
     ceramicTeal: new THREE.MeshStandardMaterial({ color: 0x356e78, roughness: 0.34, metalness: 0.06 }),
@@ -81,14 +369,15 @@ function createAccentPalette(mats: MaterialLibrary): AccentPalette {
     matteBlack: new THREE.MeshStandardMaterial({ color: 0x1c1e21, roughness: 0.38, metalness: 0.45 }),
     bookMats: bookHex.map((c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.72 })),
     pillowMats: pillowHex.map(
-      (c) =>
+      (c, idx) =>
         new THREE.MeshStandardMaterial({
-          color: c,
-          roughness: 0.88,
+          color: 0xffffff,
+          map: createCoastalPillowTexture(idx, c),
+          roughness: 0.91,
           normalMap: mats.boucleLinen.normalMap,
-          normalScale: new THREE.Vector2(0.85, 0.85),
+          normalScale: new THREE.Vector2(0.92, 0.92),
           roughnessMap: mats.boucleLinen.roughnessMap,
-          envMapIntensity: 0.38,
+          envMapIntensity: 0.34,
         })
     ),
     garmentMats: garmentHex.map((c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.88 })),
@@ -2145,7 +2434,7 @@ export function buildFurniture(scene: THREE.Scene, mats: MaterialLibrary): Furni
     [1.46, 0.56, 0.72, -0.58, 5],
     [-1.35, 0.56, -0.18, 0.95, 0],
   ];
-  const pipingMat = new THREE.MeshStandardMaterial({ color: 0xe6ddd0, roughness: 0.90 });
+  const pipingMat = new THREE.MeshStandardMaterial({ color: 0x8b7e6d, roughness: 0.92 });
   const creaseShadowMat = new THREE.MeshStandardMaterial({
     color: 0x1a1714,
     roughness: 1.0,
@@ -2284,9 +2573,18 @@ export function buildFurniture(scene: THREE.Scene, mats: MaterialLibrary): Furni
   ];
   const arcStem = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(arcPts), 20, 0.014, 8, false), mats.brushedBrass);
   root.add(arcStem);
-  const lampShade = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.26, 0.24, 18, 1, true), acc.lampShade);
+  const lampShade = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.245, 0.265, 28, 1, true), acc.lampShade);
   lampShade.position.set(4.55, F + 1.78, -2.02);
+  lampShade.castShadow = true;
   root.add(lampShade);
+  // Subtle brushed-brass top spider ring & warm 2700K glowing internal bulb core
+  const lampFinialRing = new THREE.Mesh(new THREE.TorusGeometry(0.178, 0.005, 8, 28), mats.brushedBrass);
+  lampFinialRing.rotation.x = Math.PI / 2;
+  lampFinialRing.position.set(4.55, F + 1.912, -2.02);
+  root.add(lampFinialRing);
+  const lampBulbGlow = new THREE.Mesh(new THREE.SphereGeometry(0.044, 12, 10), mats.coveGlow);
+  lampBulbGlow.position.set(4.55, F + 1.81, -2.02);
+  root.add(lampBulbGlow);
 
   // Framed North Shore Coastal Artwork on Atrium Coral-Stone Wall (Velzyland Surf Swell)
   const atriumArt = createFramedArt(mats, 0, 1.44, 1.06, true);
@@ -2660,32 +2958,103 @@ export function buildFurniture(scene: THREE.Scene, mats: MaterialLibrary): Furni
   stretcher.castShadow = true;
   root.add(stretcher);
 
-  // Low ceramic centerpiece vessel with delicate tropical greenery & ivory orchid stems + brass taper holders
-  const dinBowl = new THREE.Mesh(BOWL_GEO, acc.ceramicIvory);
-  dinBowl.scale.set(1.18, 0.96, 1.18);
-  dinBowl.position.set(9.2, F + 0.805, -3.28);
-  dinBowl.castShadow = true;
-  root.add(dinBowl);
-  const dinBot = getPlanterBotanicalAssets();
-  for (let i = 0; i < 4; i++) {
-    const ang = (i / 4) * Math.PI * 2 + 0.4;
-    const sprig = new THREE.Mesh(dinBot.sprigGeo, dinBot.sprigMat);
-    sprig.scale.setScalar(0.85);
-    sprig.position.set(9.2 + Math.cos(ang) * 0.05, F + 0.92, -3.28 + Math.sin(ang) * 0.05);
-    sprig.rotation.order = 'YXZ';
-    sprig.rotation.y = ang;
-    sprig.rotation.x = 0.42;
-    root.add(sprig);
+  // Editorial Dining 12 Centerpiece: low woven seagrass tray, two matte stoneware vessels & sculptural tropical Monstera branch
+  {
+    const dinCenter = new THREE.Group();
+    dinCenter.position.set(9.2, F + 0.808, -3.28);
+    const seagrassMat = new THREE.MeshStandardMaterial({
+      map: getSeagrassTrayTexture(),
+      roughness: 0.88,
+      metalness: 0.0,
+    });
+    const trayFloor = new THREE.Mesh(new RoundedBoxGeometry(0.84, 0.018, 0.40, 3, 0.006), seagrassMat);
+    trayFloor.position.y = 0.009;
+    trayFloor.castShadow = true;
+    trayFloor.receiveShadow = true;
+    dinCenter.add(trayFloor);
+    // Woven raised perimeter walls & braided end handles
+    for (const tz of [-0.19, 0.19]) {
+      const wall = new THREE.Mesh(new RoundedBoxGeometry(0.84, 0.046, 0.022, 2, 0.008), seagrassMat);
+      wall.position.set(0, 0.028, tz);
+      wall.castShadow = true;
+      dinCenter.add(wall);
+    }
+    for (const tx of [-0.41, 0.41]) {
+      const wall = new THREE.Mesh(new RoundedBoxGeometry(0.022, 0.046, 0.40, 2, 0.008), seagrassMat);
+      wall.position.set(tx, 0.028, 0);
+      wall.castShadow = true;
+      dinCenter.add(wall);
+      const handle = new THREE.Mesh(new THREE.TorusGeometry(0.034, 0.009, 8, 14, Math.PI), seagrassMat);
+      handle.rotation.y = Math.PI / 2;
+      handle.position.set(tx, 0.052, 0);
+      dinCenter.add(handle);
+    }
+
+    // Vessel 1: Tall matte warm-sand wheel-thrown stoneware amphora vase
+    const sandStonewareMat = new THREE.MeshStandardMaterial({ color: 0xd7cbb8, roughness: 0.82, metalness: 0.02 });
+    const vasePts = [
+      new THREE.Vector2(0.0, 0.0),
+      new THREE.Vector2(0.068, 0.0),
+      new THREE.Vector2(0.105, 0.075),
+      new THREE.Vector2(0.112, 0.145),
+      new THREE.Vector2(0.068, 0.215),
+      new THREE.Vector2(0.056, 0.248),
+      new THREE.Vector2(0.066, 0.262),
+      new THREE.Vector2(0.054, 0.262),
+    ];
+    const tallVase = new THREE.Mesh(new THREE.LatheGeometry(vasePts, 24), sandStonewareMat);
+    tallVase.position.set(-0.14, 0.018, 0.02);
+    tallVase.castShadow = true;
+    dinCenter.add(tallVase);
+
+    // Vessel 2: Low rounded matte volcanic-sage stoneware ceramic bowl-vessel
+    const sageStonewareMat = new THREE.MeshStandardMaterial({ color: 0x6f7b6d, roughness: 0.78, metalness: 0.03 });
+    const lowPts = [
+      new THREE.Vector2(0.0, 0.0),
+      new THREE.Vector2(0.078, 0.0),
+      new THREE.Vector2(0.125, 0.052),
+      new THREE.Vector2(0.118, 0.105),
+      new THREE.Vector2(0.088, 0.126),
+      new THREE.Vector2(0.078, 0.126),
+    ];
+    const lowVessel = new THREE.Mesh(new THREE.LatheGeometry(lowPts, 22), sageStonewareMat);
+    lowVessel.position.set(0.18, 0.018, -0.025);
+    lowVessel.castShadow = true;
+    dinCenter.add(lowVessel);
+
+    // Sculptural arching tropical Monstera & foliage branch rising from the taller stoneware vase
+    const dinBot = getPlanterBotanicalAssets();
+    const stemMat = new THREE.MeshStandardMaterial({ color: 0x2f5e2c, roughness: 0.52 });
+    const leafSpecs: [number, number, number, number, number, number][] = [
+      [0.0, 0.36, 0.05, 0.58, 0.42, 0.92],
+      [2.15, 0.32, -0.04, 0.72, 0.55, 0.84],
+      [-1.85, 0.28, 0.03, 0.65, 0.48, 0.78],
+      [0.95, 0.24, -0.02, 0.80, 0.36, 0.70],
+    ];
+    for (const [ry, hRise, zOff, spread, tilt, sc] of leafSpecs) {
+      const stemCurve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(-0.14, 0.22, 0.02),
+        new THREE.Vector3(-0.14 + Math.cos(ry) * spread * 0.22, 0.22 + hRise * 0.62, 0.02 + Math.sin(ry) * spread * 0.22),
+        new THREE.Vector3(-0.14 + Math.cos(ry) * spread * 0.48, 0.22 + hRise, 0.02 + Math.sin(ry) * spread * 0.48 + zOff),
+      ]);
+      const stem = new THREE.Mesh(new THREE.TubeGeometry(stemCurve, 10, 0.0055, 6, false), stemMat);
+      dinCenter.add(stem);
+      const blade = new THREE.Mesh(dinBot.monsteraGeo, dinBot.monsteraMat);
+      const tip = stemCurve.getPoint(1);
+      blade.position.copy(tip);
+      blade.rotation.order = 'YXZ';
+      blade.rotation.y = ry + Math.PI * 0.5;
+      blade.rotation.x = tilt;
+      blade.scale.setScalar(0.54 * sc);
+      blade.castShadow = true;
+      dinCenter.add(blade);
+    }
+
+    root.add(dinCenter);
   }
-  for (const [ox, oy, oz] of [[9.16, F + 1.07, -3.25], [9.25, F + 1.10, -3.31], [9.20, F + 1.03, -3.34]]) {
-    const bloom = new THREE.Mesh(new THREE.SphereGeometry(0.028, 10, 8), acc.ceramicIvory);
-    bloom.scale.set(1.25, 0.72, 1.0);
-    bloom.position.set(ox, oy, oz);
-    root.add(bloom);
-  }
-  for (const cx of [8.72, 9.68]) {
-    const holder = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.042, 0.14, 12), mats.brushedBrass);
-    holder.position.set(cx, F + 0.87, -3.28);
+  for (const cx of [8.58, 9.82]) {
+    const holder = new THREE.Mesh(new THREE.CylinderGeometry(0.030, 0.040, 0.135, 12), mats.brushedBrass);
+    holder.position.set(cx, F + 0.875, -3.28);
     root.add(holder);
   }
 
@@ -3413,6 +3782,50 @@ export function buildFurniture(scene: THREE.Scene, mats: MaterialLibrary): Furni
   mixerLever.position.set(0.69, 0.62, -0.48);
   tubAcc.add(mixerLever);
 
+  // Crystal-clear gently rippling bathwater surface inside the +30° oval soaking tub (y = 0.345 m)
+  {
+    const waterDepthMat = new THREE.MeshBasicMaterial({
+      color: 0x7bc2c7,
+      transparent: true,
+      opacity: 0.20,
+      depthWrite: false,
+    });
+    const waterDepthDisc = new THREE.Mesh(new THREE.CircleGeometry(0.436, 40).rotateX(-Math.PI / 2), waterDepthMat);
+    waterDepthDisc.scale.set(1.88, 1.0, 0.763);
+    waterDepthDisc.position.y = 0.328;
+    tubAcc.add(waterDepthDisc);
+
+    const bathWaterMat = new THREE.MeshPhysicalMaterial({
+      color: 0xc2e9ec,
+      roughness: 0.06,
+      metalness: 0.02,
+      clearcoat: 1.0,
+      clearcoatRoughness: 0.05,
+      transparent: true,
+      opacity: 0.62,
+      normalMap: createBathWaterRippleNormal(),
+      normalScale: new THREE.Vector2(0.22, 0.22),
+      envMapIntensity: 1.45,
+    });
+    const waterSurf = new THREE.Mesh(new THREE.CircleGeometry(0.443, 44).rotateX(-Math.PI / 2), bathWaterMat);
+    waterSurf.scale.set(1.88, 1.0, 0.763);
+    waterSurf.position.y = 0.346;
+    tubAcc.add(waterSurf);
+
+    // Two sculpted ivory-and-gold Hawaiian plumeria blossoms floating softly on the bathwater
+    const plum1 = createPlumeriaBlossom();
+    plum1.position.set(0.38, 0.349, 0.08);
+    plum1.rotation.y = 0.55;
+    plum1.scale.setScalar(1.25);
+    tubAcc.add(plum1);
+
+    const plum2 = createPlumeriaBlossom();
+    plum2.position.set(-0.46, 0.349, -0.06);
+    plum2.rotation.y = 2.15;
+    plum2.scale.setScalar(1.12);
+    tubAcc.add(plum2);
+  }
+
   // Teak bath caddy spanning cleanly across the +30° oval tub rim (rim height 0.457 m)
   const caddy = new THREE.Mesh(new RoundedBoxGeometry(0.22, 0.024, 0.86, 2, 0.008), mats.teakDeck);
   caddy.position.set(-0.08, 0.468, 0);
@@ -3496,16 +3909,27 @@ export function buildFurniture(scene: THREE.Scene, mats: MaterialLibrary): Furni
     sl.position.set(Math.cos(a) * 0.13, 0.21, Math.sin(a) * 0.13);
     bathStool.add(sl);
   }
-  // 3 stacked rolled linen bath towels on stool
+  // 3 stacked rolled warm-oatmeal waffle-weave organic cotton bath towels on stool
+  const towelSelvedgeMat = new THREE.MeshStandardMaterial({ color: 0xb6a58e, roughness: 0.94 });
   for (const [tx, ty, tz] of [
     [-0.06, 0.48, 0],
     [0.06, 0.48, 0],
     [0.0, 0.565, 0],
   ]) {
-    const rt = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.052, 0.26, 12).rotateX(Math.PI / 2), acc.towelCream);
+    const rt = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.052, 0.26, 16).rotateX(Math.PI / 2), acc.towelCream);
     rt.position.set(tx, ty, tz);
     rt.castShadow = true;
     bathStool.add(rt);
+    // Subtle woven taupe selvedge band & concentric rolled-end crease rings
+    const band = new THREE.Mesh(new THREE.CylinderGeometry(0.0532, 0.0532, 0.018, 16).rotateX(Math.PI / 2), towelSelvedgeMat);
+    band.position.set(tx, ty, tz + 0.088);
+    bathStool.add(band);
+    for (const ez of [-0.131, 0.131]) {
+      const swirl = new THREE.Mesh(new THREE.RingGeometry(0.018, 0.032, 14), towelSelvedgeMat);
+      swirl.position.set(tx, ty, tz + ez);
+      if (ez < 0) swirl.rotation.y = Math.PI;
+      bathStool.add(swirl);
+    }
   }
   root.add(bathStool);
 

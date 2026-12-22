@@ -1717,53 +1717,119 @@ function createCoastalDuneAccents(scene: THREE.Scene) {
   const g = new THREE.Group();
   const rand = makeBotanicalRng(909);
 
-  // 1. Pohuehue (Ipomoea pes-caprae) trailing coastal dune runners & lavender-pink morning glory blooms
+  // 1. Pohuehue (Ipomoea pes-caprae) wind-sculpted trailing coastal dune runners, glossy heart-shaped leaves & lavender-pink trumpet blooms
   const vineLeafMat = new THREE.MeshStandardMaterial({
-    color: 0x3b7a38,
-    roughness: 0.58,
-    metalness: 0.02,
+    color: 0x2f7c33,
+    roughness: 0.34,
+    metalness: 0.03,
     side: THREE.DoubleSide,
+  });
+  const vineStemMat = new THREE.MeshStandardMaterial({
+    color: 0x5c6e3b,
+    roughness: 0.72,
+    metalness: 0.02,
   });
   const bloomMat = new THREE.MeshStandardMaterial({
-    color: 0xd973b8,
-    emissive: 0x4a1638,
-    emissiveIntensity: 0.18,
-    roughness: 0.45,
+    color: 0xe384c6,
+    emissive: 0x4d173d,
+    emissiveIntensity: 0.22,
+    roughness: 0.42,
     side: THREE.DoubleSide,
   });
-  const leafGeo = new THREE.CircleGeometry(0.11, 7);
+  // Sculpted bilobed / heart-shaped glossy coastal goat's-foot morning-glory leaf
+  const heartShape = new THREE.Shape();
+  heartShape.moveTo(0, -0.095);
+  heartShape.bezierCurveTo(0.085, -0.085, 0.125, -0.005, 0.105, 0.068);
+  heartShape.bezierCurveTo(0.088, 0.118, 0.028, 0.108, 0.0, 0.062);
+  heartShape.bezierCurveTo(-0.028, 0.108, -0.088, 0.118, -0.105, 0.068);
+  heartShape.bezierCurveTo(-0.125, -0.005, -0.085, -0.085, 0, -0.095);
+  const leafGeo = new THREE.ShapeGeometry(heartShape, 8);
   leafGeo.rotateX(-Math.PI / 2);
-  const bloomGeo = new THREE.ConeGeometry(0.065, 0.08, 7, 1, true);
-  bloomGeo.rotateX(Math.PI);
+  // Subtle natural upward leaf-cupping along outer lobes
+  {
+    const lp = leafGeo.attributes.position;
+    for (let i = 0; i < lp.count; i++) {
+      const lx = lp.getX(i);
+      const lz = lp.getZ(i);
+      lp.setY(i, (lx * lx + lz * lz) * 1.45);
+    }
+    leafGeo.computeVertexNormals();
+  }
+  // Flared trumpet morning-glory blossom (LatheGeometry)
+  const bloomPts = [
+    new THREE.Vector2(0.008, 0.0),
+    new THREE.Vector2(0.018, 0.032),
+    new THREE.Vector2(0.044, 0.068),
+    new THREE.Vector2(0.076, 0.088),
+    new THREE.Vector2(0.084, 0.082),
+  ];
+  const bloomGeo = new THREE.LatheGeometry(bloomPts, 10);
+  const stemGeo = new THREE.CylinderGeometry(0.011, 0.013, 0.44, 5).rotateX(Math.PI / 2);
 
   const leafMatrices: THREE.Matrix4[] = [];
+  const stemMatrices: THREE.Matrix4[] = [];
   const bloomMatrices: THREE.Matrix4[] = [];
   const dummy = new THREE.Object3D();
 
-  for (let x = -46; x <= 46; x += 2.6) {
-    if (x > 15.8 && x < 20.4) continue;
-    const baseZ = -19.2 + Math.sin(x * 0.085) * 1.15 - rand() * 1.4;
-    const runnerAngle = (rand() - 0.5) * 1.1;
-    const steps = 6 + Math.floor(rand() * 5);
-    for (let s = 0; s < steps; s++) {
-      const rx = x + Math.sin(runnerAngle) * s * 0.34 + (rand() - 0.5) * 0.25;
-      const rz = baseZ - Math.cos(runnerAngle) * s * 0.28 + (rand() - 0.5) * 0.22;
-      dummy.position.set(rx, 0.08 + rand() * 0.05, rz);
-      dummy.rotation.set((rand() - 0.5) * 0.25, rand() * Math.PI * 2, (rand() - 0.5) * 0.25);
-      const lsc = 0.75 + rand() * 0.65;
-      dummy.scale.set(lsc * 1.15, 1, lsc);
-      dummy.updateMatrix();
-      leafMatrices.push(dummy.matrix.clone());
+  // Helper to estimate Velzyland beach berm elevation so runners hug the seaward sand slope cleanly
+  const bermY = (wz: number) => Math.max(0.04, 0.14 - Math.max(0, -18.5 - wz) * 0.055);
 
-      if (rand() < 0.28) {
-        dummy.position.set(rx + (rand() - 0.5) * 0.1, 0.14 + rand() * 0.05, rz + (rand() - 0.5) * 0.1);
-        dummy.rotation.set((rand() - 0.5) * 0.3, rand() * Math.PI * 2, (rand() - 0.5) * 0.3);
-        const bsc = 0.85 + rand() * 0.45;
+  for (let x = -48; x <= 48; x += 2.0) {
+    if (x > 16.0 && x < 20.2) continue;
+    const baseZ = -17.8 + Math.sin(x * 0.09) * 0.95 - rand() * 1.25;
+    const runnerAngle = (rand() - 0.5) * 1.05;
+    const steps = 8 + Math.floor(rand() * 6);
+    let prevX = x;
+    let prevZ = baseZ;
+    for (let s = 0; s < steps; s++) {
+      const rx = prevX + Math.sin(runnerAngle + Math.sin(s * 0.65) * 0.35) * 0.36 + (rand() - 0.5) * 0.14;
+      const rz = prevZ - Math.cos(runnerAngle + Math.sin(s * 0.65) * 0.35) * 0.32 + (rand() - 0.5) * 0.12;
+      if (rx > 16.0 && rx < 20.2) break;
+      const sy = bermY(rz);
+
+      // Ground-hugging trailing runner stem segment connecting nodes
+      const midX = (prevX + rx) * 0.5;
+      const midZ = (prevZ + rz) * 0.5;
+      const segAng = Math.atan2(rx - prevX, rz - prevZ);
+      dummy.position.set(midX, sy - 0.015, midZ);
+      dummy.rotation.set(0.05, segAng, 0);
+      dummy.scale.set(1, 1, 1.05);
+      dummy.updateMatrix();
+      stemMatrices.push(dummy.matrix.clone());
+
+      // Paired alternating glossy heart-shaped leaves along each runner node
+      for (const side of [-1, 1]) {
+        if (side === 1 && rand() < 0.30) continue;
+        const offAng = segAng + side * (Math.PI * 0.5 + (rand() - 0.5) * 0.35);
+        const lx = rx + Math.sin(offAng) * (0.11 + rand() * 0.07);
+        const lz = rz + Math.cos(offAng) * (0.11 + rand() * 0.07);
+        dummy.position.set(lx, sy + 0.025 + rand() * 0.035, lz);
+        dummy.rotation.set((rand() - 0.5) * 0.28, offAng + (rand() - 0.5) * 0.6, (rand() - 0.5) * 0.24);
+        const lsc = 0.85 + rand() * 0.65;
+        dummy.scale.set(lsc * 1.12, 1, lsc);
+        dummy.updateMatrix();
+        leafMatrices.push(dummy.matrix.clone());
+      }
+
+      // Occasional sculpted lavender-pink morning glory trumpet blossom
+      if (rand() < 0.26) {
+        dummy.position.set(rx + (rand() - 0.5) * 0.14, sy + 0.045 + rand() * 0.035, rz + (rand() - 0.5) * 0.14);
+        dummy.rotation.set((rand() - 0.5) * 0.35, rand() * Math.PI * 2, (rand() - 0.5) * 0.35);
+        const bsc = 0.92 + rand() * 0.45;
         dummy.scale.setScalar(bsc);
         dummy.updateMatrix();
         bloomMatrices.push(dummy.matrix.clone());
       }
+      prevX = rx;
+      prevZ = rz;
     }
+  }
+
+  if (stemMatrices.length > 0) {
+    const stemIM = new THREE.InstancedMesh(stemGeo, vineStemMat, stemMatrices.length);
+    stemMatrices.forEach((m, i) => stemIM.setMatrixAt(i, m));
+    stemIM.instanceMatrix.needsUpdate = true;
+    g.add(stemIM);
   }
 
   const leafIM = new THREE.InstancedMesh(leafGeo, vineLeafMat, leafMatrices.length);
@@ -2946,6 +3012,9 @@ export function buildEnvironment(
   // Luminous turquoise underwater infinity-pool accent lights at Golden Hour & Twilight
   addArchLight(-3.8, LEVELS.MAIN - 0.35, -13.2, 0x2de6f2, 3.6, 11.0);
   addArchLight(1.4, LEVELS.MAIN - 0.35, -13.2, 0x2de6f2, 3.6, 11.0);
+  // Warm 2700K coastal path lantern pools flanking Velzyland Beach Stair top landing
+  addArchLight(16.86, LEVELS.MAIN + 0.55, -15.62, 0xffc472, 2.8, 6.5);
+  addArchLight(19.34, LEVELS.MAIN + 0.55, -15.62, 0xffc472, 2.8, 6.5);
 
   // East Perimeter Hawaiian Moss-Rock & Honed Coral-Stone Garden Wall + Layered Tropical Privacy Foliage
   // Frames the open Living/Dining/Spiral-Stair view (03-living-kitchen.png) & screens the adjacent east parcel cleanly
@@ -3940,6 +4009,11 @@ export function buildEnvironment(
   // Submerged Turquoise Mosaic Entry Steps (east-south corner inside pool) & Ocean-Facing Baja Swim-Out Bench
   const subStepMat = mats.poolTile;
   const subNoseMat = new THREE.MeshStandardMaterial({ color: 0x1b7c8e, roughness: 0.25, metalness: 0.08 });
+  const coralNoseMat = new THREE.MeshStandardMaterial({
+    color: 0xd4cbb8,
+    roughness: 0.62,
+    metalness: 0.02,
+  });
   const stepWidth = 1.45;
   const stepDepth = 0.34;
   for (let s = 0; s < 4; s++) {
@@ -3951,10 +4025,42 @@ export function buildEnvironment(
     stepMesh.position.set(sx, poolTopY - poolDepth + stepH / 2, sz);
     stepMesh.receiveShadow = true;
     poolGroup.add(stepMesh);
-    // Crisp darker turquoise bullnose strip along each submerged step edge for underwater readability
+    // Crisp darker turquoise inner trim + non-slip honed coral step-nosing accent along each submerged sun-shelf step
     const nose = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.028, stepWidth), subNoseMat);
     nose.position.set(sx - stepDepth / 2 + 0.02, stepTopY + 0.005, sz);
     poolGroup.add(nose);
+    const coralNose = new THREE.Mesh(new THREE.BoxGeometry(0.068, 0.016, stepWidth - 0.04), coralNoseMat);
+    coralNose.position.set(sx - stepDepth / 2 + 0.072, stepTopY + 0.008, sz);
+    coralNose.receiveShadow = true;
+    poolGroup.add(coralNose);
+  }
+
+  // Sleek marine-grade 316 brushed-stainless architectural pool entry grab rail anchored on east honed coral coping
+  {
+    const railZ = pz + pd / 2 - 0.38;
+    const copingAnchorX = px + pw / 2 + 0.04;
+    const copingTopY = poolTopY + 0.058;
+    const stepAnchorX = px + pw / 2 - 0.18 - stepDepth * 1.5;
+    const stepAnchorY = poolTopY - 0.32 - 0.26; // rests cleanly on 2nd shallow entry step
+    const railCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(copingAnchorX, copingTopY, railZ),
+      new THREE.Vector3(copingAnchorX, copingTopY + 0.56, railZ),
+      new THREE.Vector3(copingAnchorX - 0.14, copingTopY + 0.74, railZ),
+      new THREE.Vector3(stepAnchorX + 0.18, copingTopY + 0.62, railZ),
+      new THREE.Vector3(stepAnchorX, copingTopY + 0.38, railZ),
+      new THREE.Vector3(stepAnchorX, stepAnchorY, railZ),
+    ]);
+    const grabRail = new THREE.Mesh(new THREE.TubeGeometry(railCurve, 32, 0.021, 14, false), mats.stainlessSteel);
+    grabRail.castShadow = true;
+    poolGroup.add(grabRail);
+    // Flush circular brushed-stainless deck escutcheon flange on honed coral coping
+    const deckFlange = new THREE.Mesh(new THREE.CylinderGeometry(0.046, 0.052, 0.018, 18), mats.stainlessSteel);
+    deckFlange.position.set(copingAnchorX, copingTopY + 0.009, railZ);
+    poolGroup.add(deckFlange);
+    // Matching submerged step-anchor collar
+    const stepFlange = new THREE.Mesh(new THREE.CylinderGeometry(0.040, 0.044, 0.016, 16), mats.stainlessSteel);
+    stepFlange.position.set(stepAnchorX, stepAnchorY + 0.008, railZ);
+    poolGroup.add(stepFlange);
   }
 
   // Ocean-facing submerged baja / swim-out bench along the infinity weir wall (visible beneath shimmering water!)

@@ -2340,28 +2340,19 @@ function createMountainCanopyPBR(aniso: number): PBRMaps {
   };
 }
 
-// 17. Napo'onala Place Crushed-Coral Gravel Motor Court PBR with Subtle Driven Wheel Tracks (1024x1024)
+// 17. Napo'onala Place Crushed-Coral Gravel Motor Court PBR with Subtle Driven Wheel Tracks (2048x2048 Micro-Grain)
 function createMotorCourtPBR(aniso: number): PBRMaps {
-  const S = 1024;
+  const S = 2048;
   const [albedo, aCtx] = makeCanvas(S);
   const [height, hCtx] = makeCanvas(S);
   const [rough, rCtx] = makeCanvas(S);
   const rand = mulberry32(1717);
-  const nBroad = makeNoise2D(1721, 14);
-  const nFine = makeNoise2D(1733, 64);
+  const nBroad = makeNoise2D(1721, 16);
+  const nFine = makeNoise2D(1733, 128);
 
-  // Base warm Oahu crushed-coral limestone & volcanic-basalt permeable gravel
-  aCtx.fillStyle = '#baab94';
-  aCtx.fillRect(0, 0, S, S);
-  hCtx.fillStyle = '#848484';
-  hCtx.fillRect(0, 0, S, S);
-  rCtx.fillStyle = '#ececec';
-  rCtx.fillRect(0, 0, S, S);
-
-  // Broad mineral tone & compaction drift across the 20.4m x 24m court
-  const img = aCtx.getImageData(0, 0, S, S);
-  const hImg = hCtx.getImageData(0, 0, S, S);
-  const rImg = rCtx.getImageData(0, 0, S, S);
+  const img = aCtx.createImageData(S, S);
+  const hImg = hCtx.createImageData(S, S);
+  const rImg = rCtx.createImageData(S, S);
   const d = img.data;
   const hd = hImg.data;
   const rd = rImg.data;
@@ -2373,79 +2364,109 @@ function createMotorCourtPBR(aniso: number): PBRMaps {
 
   for (let y = 0; y < S; y++) {
     const v = y / S; // 0 = garage apron, 1 = Napo'onala Place street entry
+    const vFade = Math.min(1, v / 0.05) * Math.min(1, (1 - v) / 0.07);
+    const vPow = Math.pow(v, 1.3) * 0.65;
+    const vSin = Math.sin(v * Math.PI) * 0.018;
+    const apronShade = Math.max(0, 1 - v / 0.045) * 14;
+    const c0 = bayUs[0] + (0.64 - bayUs[0]) * vPow - vSin;
+    const c1 = bayUs[1] + (0.64 - bayUs[1]) * vPow;
+    const c2 = bayUs[2] + (0.64 - bayUs[2]) * vPow + vSin;
+
     for (let x = 0; x < S; x++) {
       const u = x / S;
       const idx = (y * S + x) * 4;
-      const broad = nBroad(u * 6.5, v * 5.0);
-      const fine = nFine(u * 32.0, v * 26.0);
+      const broad = nBroad(u * 7.0, v * 5.5);
+      const fine = nFine(u * 76.0, v * 64.0);
 
       // Compute recessed dual-wheel tire track compaction curving from Napo'onala Place into all 3 garage bays
       let trackWeight = 0;
       let crownWeight = 0;
-      for (let b = 0; b < bayUs.length; b++) {
-        const bayU = bayUs[b];
-        const centerU = bayU + (0.64 - bayU) * Math.pow(v, 1.3) * 0.65 + Math.sin(v * Math.PI) * (b - 1) * 0.018;
+      for (let b = 0; b < 3; b++) {
+        const centerU = b === 0 ? c0 : b === 1 ? c1 : c2;
         const dLeft = Math.abs(u - (centerU - halfAxleU));
         const dRight = Math.abs(u - (centerU + halfAxleU));
-        const dTire = Math.min(dLeft, dRight);
+        const dTire = dLeft < dRight ? dLeft : dRight;
         const dCenter = Math.abs(u - centerU);
-        const vFade = Math.min(1, v / 0.05) * Math.min(1, (1 - v) / 0.07);
-        const w = Math.exp(-(dTire * dTire) / (0.017 * 0.017)) * vFade * (b === 1 ? 1.0 : 0.82);
-        const cw = Math.exp(-(dCenter * dCenter) / (0.022 * 0.022)) * vFade * 0.45;
+        const w = Math.exp(-(dTire * dTire) / 0.000289) * vFade * (b === 1 ? 1.0 : 0.82);
+        const cw = Math.exp(-(dCenter * dCenter) / 0.000484) * vFade * 0.45;
         if (w > trackWeight) trackWeight = w;
         if (cw > crownWeight) crownWeight = cw;
       }
 
-      // Subtle warm darkened apron band along v < 0.045 meeting the garage threshold drain
-      const apronShade = Math.max(0, 1 - v / 0.045) * 14;
-
+      // Micro-sand grit noise (1px) for ultra-crisp foreground readability
+      const grit = (rand() - 0.5) * 18;
       // Darker compacted golden-taupe coral sand inside wheel ruts; paler raised loose gravel outside & on crown
-      const shade = (broad - 0.5) * 24 + (fine - 0.5) * 22 - trackWeight * 28 + crownWeight * 10 - apronShade;
+      const shade = (broad - 0.5) * 22 + (fine - 0.5) * 24 + grit - trackWeight * 28 + crownWeight * 10 - apronShade;
       d[idx] = clamp255(184 + shade + trackWeight * 3);
-      d[idx + 1] = clamp255(170 + shade - trackWeight * 2);
-      d[idx + 2] = clamp255(149 + shade - trackWeight * 10);
+      d[idx + 1] = clamp255(171 + shade - trackWeight * 2);
+      d[idx + 2] = clamp255(150 + shade - trackWeight * 10);
       d[idx + 3] = 255;
 
-      const hv = clamp255(132 + (fine - 0.5) * 74 - trackWeight * 38 + crownWeight * 18);
+      const hv = clamp255(130 + (fine - 0.5) * 66 + grit * 1.4 - trackWeight * 36 + crownWeight * 16);
       hd[idx] = hd[idx + 1] = hd[idx + 2] = hv;
       hd[idx + 3] = 255;
 
-      const rv = clamp255(238 - trackWeight * 18 + (fine - 0.5) * 20);
+      const rv = clamp255(236 - trackWeight * 18 + (fine - 0.5) * 22);
       rd[idx] = rd[idx + 1] = rd[idx + 2] = rv;
       rd[idx + 3] = 255;
     }
   }
+
+  // 220,000 fine 1-2 cm angular Oahu crushed-coral limestone & dark volcanic-basalt micro-aggregate chips
+  // Written directly to pixel buffers for razor-sharp 2048px micro-grain with fast startup
+  for (let i = 0; i < 220000; i++) {
+    const cx = (rand() * (S - 4) + 1) | 0;
+    const cy = (rand() * (S - 4) + 1) | 0;
+    const w = 1 + ((rand() * 2.15) | 0); // 1..3 px (~1.0..2.8 cm physical chip)
+    const h = 1 + ((rand() * 2.15) | 0);
+    const pick = rand();
+    const dv = (rand() - 0.5) * 34;
+    let cr: number, cg: number, cb: number, ch: number, alpha: number;
+    if (pick > 0.36) {
+      // Warm cream/ochre crushed coral-limestone chip
+      cr = clamp255(218 + dv);
+      cg = clamp255(204 + dv * 0.94);
+      cb = clamp255(180 + dv * 0.85);
+      ch = clamp255(198 + dv * 0.7);
+      alpha = 0.76;
+    } else if (pick > 0.14) {
+      // Weathered mid-dark Oahu volcanic basalt chip
+      cr = clamp255(98 + dv * 0.5);
+      cg = clamp255(92 + dv * 0.5);
+      cb = clamp255(86 + dv * 0.5);
+      ch = clamp255(88 + dv * 0.5);
+      alpha = 0.70;
+    } else {
+      // Crisp deep-charcoal lava-rock micro-fleck
+      cr = clamp255(60 + dv * 0.35);
+      cg = clamp255(56 + dv * 0.35);
+      cb = clamp255(52 + dv * 0.35);
+      ch = clamp255(62 + dv * 0.4);
+      alpha = 0.76;
+    }
+    const invA = 1 - alpha;
+    for (let dy = 0; dy < h; dy++) {
+      const row = (cy + dy) * S;
+      for (let dx = 0; dx < w; dx++) {
+        // Clip one corner on 3x3 chips to keep angular faceted silhouette
+        if (w === 3 && h === 3 && ((dx === 0 && dy === 0) || (dx === 2 && dy === 2))) continue;
+        const p = (row + cx + dx) * 4;
+        d[p] = (d[p] * invA + cr * alpha) | 0;
+        d[p + 1] = (d[p + 1] * invA + cg * alpha) | 0;
+        d[p + 2] = (d[p + 2] * invA + cb * alpha) | 0;
+        const nh = (hd[p] * 0.4 + ch * 0.6) | 0;
+        hd[p] = hd[p + 1] = hd[p + 2] = nh;
+      }
+    }
+  }
+
   aCtx.putImageData(img, 0, 0);
   hCtx.putImageData(hImg, 0, 0);
   rCtx.putImageData(rImg, 0, 0);
 
-  // Rich high-contrast Oahu crushed-coral limestone chips & angular dark volcanic-basalt flecks
-  for (let i = 0; i < 38000; i++) {
-    const px = rand() * S;
-    const py = rand() * S;
-    const sz = 1.1 + rand() * 2.9;
-    const pick = rand();
-    const dv = (rand() - 0.5) * 38;
-    if (pick > 0.34) {
-      // Warm cream/ochre crushed coral limestone aggregate
-      aCtx.fillStyle = 'rgba(' + clamp255(214 + dv) + ',' + clamp255(199 + dv * 0.95) + ',' + clamp255(174 + dv * 0.85) + ',0.72)';
-      hCtx.fillStyle = 'rgba(206,206,206,0.58)';
-    } else if (pick > 0.12) {
-      // Medium-dark weathered volcanic basalt aggregate
-      aCtx.fillStyle = 'rgba(' + clamp255(94 + dv * 0.5) + ',' + clamp255(88 + dv * 0.5) + ',' + clamp255(82 + dv * 0.5) + ',0.68)';
-      hCtx.fillStyle = 'rgba(78,78,78,0.55)';
-    } else {
-      // Deep charcoal lava-rock chip speckle for crisp permeable gravel contrast
-      aCtx.fillStyle = 'rgba(' + clamp255(58 + dv * 0.35) + ',' + clamp255(54 + dv * 0.35) + ',' + clamp255(50 + dv * 0.35) + ',0.74)';
-      hCtx.fillStyle = 'rgba(54,54,54,0.6)';
-    }
-    aCtx.fillRect(px, py, sz, sz * (0.7 + rand() * 0.55));
-    hCtx.fillRect(px, py, sz, sz);
-  }
-
   return {
     map: finalizeTexture(albedo, aniso, true, 1, 1),
-    normalMap: finalizeTexture(heightToNormalCanvas(height, 1.35), aniso, false, 1, 1),
+    normalMap: finalizeTexture(heightToNormalCanvas(height, 1.55), aniso, false, 1, 1),
     roughnessMap: finalizeTexture(rough, aniso, false, 1, 1),
   };
 }
