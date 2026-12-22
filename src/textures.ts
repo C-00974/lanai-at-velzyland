@@ -1150,36 +1150,81 @@ function createMirrorReflectionTex(aniso: number): THREE.CanvasTexture {
   return tex;
 }
 
-// 11. Bouclé Cream Linen Fabric (512x512)
+// 11. Coastal Woven Linen / Bouclé Upholstery Fabric (1024x1024 PBR)
 function createLinenPBR(aniso: number): PBRMaps {
-  const S = 512;
+  const S = 1024;
   const [albedo, aCtx] = makeCanvas(S);
   const [height, hCtx] = makeCanvas(S);
   const [rough, rCtx] = makeCanvas(S);
   const rand = mulberry32(1111);
+  const n = makeNoise2D(1119, 32);
 
-  aCtx.fillStyle = '#ede6d8';
-  aCtx.fillRect(0, 0, S, S);
-  hCtx.fillStyle = '#808080';
-  hCtx.fillRect(0, 0, S, S);
-  rCtx.fillStyle = '#eaeaea';
-  rCtx.fillRect(0, 0, S, S);
+  const aImg = aCtx.createImageData(S, S);
+  const hImg = hCtx.createImageData(S, S);
+  const rImg = rCtx.createImageData(S, S);
 
-  for (let i = 0; i < 6500; i++) {
-    const x = rand() * S;
-    const y = rand() * S;
-    const shade = (rand() - 0.5) * 20;
-    aCtx.fillStyle = 'rgb(' + ((234 + shade) | 0) + ',' + ((226 + shade) | 0) + ',' + ((210 + shade) | 0) + ')';
-    aCtx.fillRect(x, y, 3, 2);
-    const hv = Math.round(128 + shade * 2.5);
-    hCtx.fillStyle = 'rgb(' + hv + ',' + hv + ',' + hv + ')';
-    hCtx.fillRect(x, y, 3, 2);
+  // Per-thread organic slub variation (warp & weft)
+  const pitch = 8; // 8px thread pitch -> crisp woven linen grain at 1024px
+  const threadCount = S / pitch;
+  const warpTone = new Float32Array(threadCount);
+  const weftTone = new Float32Array(threadCount);
+  for (let i = 0; i < threadCount; i++) {
+    warpTone[i] = (rand() - 0.5) * 14;
+    weftTone[i] = (rand() - 0.5) * 14;
   }
 
+  for (let y = 0; y < S; y++) {
+    const ty = Math.floor(y / pitch);
+    const ly = (y % pitch) / pitch; // 0..1 across weft thread
+    const weftProfile = Math.sin(ly * Math.PI); // crown in center, valley at edge
+    for (let x = 0; x < S; x++) {
+      const tx = Math.floor(x / pitch);
+      const lx = (x % pitch) / pitch;
+      const warpProfile = Math.sin(lx * Math.PI);
+
+      // Plain/basket weave interlacing: alternating over/under
+      const overWarp = ((tx + ty) & 1) === 0;
+      const slub = fbm(n, (x / S) * 18, (y / S) * 18, 3);
+      const micro = (rand() - 0.5) * 7;
+
+      const crown = overWarp
+        ? warpProfile * 0.78 + weftProfile * 0.22
+        : weftProfile * 0.78 + warpProfile * 0.22;
+      const valley = 1.0 - crown;
+
+      // Subtle bouclé nubs where slub peaks
+      const nub = slub > 0.68 ? (slub - 0.68) * 34 : 0;
+      const threadTint = overWarp ? warpTone[tx] : weftTone[ty];
+      const shade = (crown - 0.5) * 20 - valley * 14 + threadTint * 0.55 + (slub - 0.5) * 10 + nub * 0.4 + micro;
+
+      const idx = (y * S + x) * 4;
+      aImg.data[idx] = clamp255(234 + shade);
+      aImg.data[idx + 1] = clamp255(226 + shade * 0.96);
+      aImg.data[idx + 2] = clamp255(211 + shade * 0.90);
+      aImg.data[idx + 3] = 255;
+
+      const hv = clamp255(78 + crown * 126 + nub * 1.4 + micro * 1.2);
+      hImg.data[idx] = hv;
+      hImg.data[idx + 1] = hv;
+      hImg.data[idx + 2] = hv;
+      hImg.data[idx + 3] = 255;
+
+      // Valleys are matte (0.96), raised linen yarn crowns have soft textile sheen (0.83)
+      const rv = clamp255(244 - crown * 28 - nub * 0.35 + micro);
+      rImg.data[idx] = rv;
+      rImg.data[idx + 1] = rv;
+      rImg.data[idx + 2] = rv;
+      rImg.data[idx + 3] = 255;
+    }
+  }
+  aCtx.putImageData(aImg, 0, 0);
+  hCtx.putImageData(hImg, 0, 0);
+  rCtx.putImageData(rImg, 0, 0);
+
   return {
-    map: finalizeTexture(albedo, aniso, true, 6, 6),
-    normalMap: finalizeTexture(heightToNormalCanvas(height, 1.5), aniso, false, 6, 6),
-    roughnessMap: finalizeTexture(rough, aniso, false, 6, 6),
+    map: finalizeTexture(albedo, aniso, true, 5, 5),
+    normalMap: finalizeTexture(heightToNormalCanvas(height, 2.4), aniso, false, 5, 5),
+    roughnessMap: finalizeTexture(rough, aniso, false, 5, 5),
   };
 }
 
@@ -2425,10 +2470,11 @@ export function createMaterialLibrary(renderer: THREE.WebGLRenderer): MaterialLi
     boucleLinen: new THREE.MeshStandardMaterial({
       map: linen.map,
       normalMap: linen.normalMap,
-      normalScale: new THREE.Vector2(0.75, 0.75),
+      normalScale: new THREE.Vector2(1.22, 1.22),
       roughnessMap: linen.roughnessMap,
-      roughness: 0.92,
+      roughness: 0.90,
       metalness: 0.0,
+      envMapIntensity: 0.42,
     }),
     sand: new THREE.MeshStandardMaterial({
       map: sand.map,
@@ -2472,26 +2518,30 @@ export function createMaterialLibrary(renderer: THREE.WebGLRenderer): MaterialLi
       metalness: 0.85,
     }),
     architecturalGlass: new THREE.MeshPhysicalMaterial({
-      color: new THREE.Color('#d8eef2'),
+      color: new THREE.Color('#c8e7ea'),
       transparent: true,
-      opacity: 0.22,
-      roughness: 0.05,
-      metalness: 0.05,
-      reflectivity: 0.95,
+      opacity: 0.24,
+      roughness: 0.035,
+      metalness: 0.08,
+      ior: 1.52,
+      reflectivity: 0.94,
       clearcoat: 1.0,
-      clearcoatRoughness: 0.04,
-      envMapIntensity: 1.65,
+      clearcoatRoughness: 0.025,
+      envMapIntensity: 1.9,
       depthWrite: false,
     }),
     balustradeGlass: new THREE.MeshPhysicalMaterial({
-      color: new THREE.Color('#dff4f6'),
+      color: new THREE.Color('#cbe9ec'),
       transparent: true,
-      opacity: 0.24,
-      roughness: 0.04,
-      metalness: 0.06,
+      opacity: 0.27,
+      roughness: 0.03,
+      metalness: 0.09,
+      ior: 1.52,
+      reflectivity: 0.96,
       clearcoat: 1.0,
-      clearcoatRoughness: 0.04,
-      envMapIntensity: 1.55,
+      clearcoatRoughness: 0.025,
+      envMapIntensity: 2.05,
+      side: THREE.DoubleSide,
       depthWrite: false,
     }),
     mirrorGlass: new THREE.MeshPhysicalMaterial({

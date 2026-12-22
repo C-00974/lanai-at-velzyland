@@ -34,13 +34,20 @@ interface AccentPalette {
   garmentMats: THREE.MeshStandardMaterial[];
 }
 
-function createAccentPalette(): AccentPalette {
+function createAccentPalette(mats: MaterialLibrary): AccentPalette {
   const bookHex = [0x8b3a2b, 0x2c4d63, 0x4b6e49, 0xc79a4b, 0x5c3e5e, 0xd4c8b4, 0x334756, 0xa8643f, 0x28545c, 0x6e5b47];
   const pillowHex = [0x4c9ba3, 0xc77752, 0xd8c3a5, 0x3b7a85, 0x8f9e8b, 0xbfa382];
   const garmentHex = [0xede6da, 0xd7cbb8, 0x7c979c, 0x56686b, 0xc4b59f, 0x3d4b52];
 
   return {
-    leather: new THREE.MeshStandardMaterial({ color: 0x8b522c, roughness: 0.48, metalness: 0.04 }),
+    leather: new THREE.MeshStandardMaterial({
+      color: 0x8b522c,
+      roughness: 0.44,
+      metalness: 0.05,
+      normalMap: mats.boucleLinen.normalMap,
+      normalScale: new THREE.Vector2(0.28, 0.28),
+      envMapIntensity: 0.72,
+    }),
     espressoLeather: new THREE.MeshStandardMaterial({ color: 0x4a2f1d, roughness: 0.46, metalness: 0.05 }),
     lampShade: new THREE.MeshStandardMaterial({
       color: 0xf9efe0,
@@ -71,7 +78,17 @@ function createAccentPalette(): AccentPalette {
     soilDark: new THREE.MeshStandardMaterial({ color: 0x342921, roughness: 0.95 }),
     matteBlack: new THREE.MeshStandardMaterial({ color: 0x1c1e21, roughness: 0.38, metalness: 0.45 }),
     bookMats: bookHex.map((c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.72 })),
-    pillowMats: pillowHex.map((c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.9 })),
+    pillowMats: pillowHex.map(
+      (c) =>
+        new THREE.MeshStandardMaterial({
+          color: c,
+          roughness: 0.88,
+          normalMap: mats.boucleLinen.normalMap,
+          normalScale: new THREE.Vector2(0.85, 0.85),
+          roughnessMap: mats.boucleLinen.roughnessMap,
+          envMapIntensity: 0.38,
+        })
+    ),
     garmentMats: garmentHex.map((c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.88 })),
   };
 }
@@ -1256,7 +1273,7 @@ export function buildFurniture(scene: THREE.Scene, mats: MaterialLibrary): Furni
   const F = LEVELS.MAIN;
   const G = LEVELS.GUEST;
   const U = LEVELS.UPPER;
-  const acc = createAccentPalette();
+  const acc = createAccentPalette(mats);
   const fans: THREE.Object3D[] = [];
 
   // =========================================================================

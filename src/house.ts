@@ -47,17 +47,40 @@ function buildKnifePlateJoint(
 ) {
   const g = new THREE.Group();
   g.position.set(x, y, z);
-  // Horizontal bearing plate seated flush on top of column, vertical saddle wrapping beam
-  addBox(g, 0.46, 0.032, 0.46, 0, -0.02, 0, mats.darkSteel);
-  addBox(g, 0.32, 0.38, 0.34, 0, 0.18, 0, mats.darkSteel);
-  // Side flitch plates + 3x2 hex bolt bosses on east/west faces
-  for (const sx of [-0.165, 0.165]) {
-    addBox(g, 0.022, 0.34, 0.44, sx, 0.18, 0, mats.darkSteel, false, false);
-    for (const bz of [-0.14, 0, 0.14]) {
-      for (const by of [0.10, 0.26]) {
-        const bolt = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.024, 6), mats.stainlessSteel);
-        bolt.rotation.z = Math.PI / 2;
-        bolt.position.set(sx + Math.sign(sx) * 0.012, by, bz);
+  // Chamfered dark-bronze architectural bearing seat plate + lower collar seated flush on pier cap (A013/A014)
+  addBox(g, 0.48, 0.028, 0.48, 0, -0.022, 0, mats.bronzeMetal);
+  addBox(g, 0.42, 0.018, 0.42, 0, -0.044, 0, mats.darkSteel, false, false);
+  // Core U-saddle wrapping glulam beam web
+  addBox(g, 0.325, 0.38, 0.38, 0, 0.18, 0, mats.bronzeMetal);
+  // Side architectural steel knife-plates + tapered gusset shoulders + 3x2 hex bolts w/ washer rings (E/W faces)
+  const boltGeoX = new THREE.CylinderGeometry(0.013, 0.013, 0.026, 6);
+  boltGeoX.rotateZ(Math.PI / 2);
+  const washerGeoX = new THREE.CylinderGeometry(0.021, 0.021, 0.008, 10);
+  washerGeoX.rotateZ(Math.PI / 2);
+  for (const sx of [-0.168, 0.168]) {
+    addBox(g, 0.024, 0.35, 0.48, sx, 0.18, 0, mats.bronzeMetal, false, false);
+    // Lower horizontal flange stiffener rib
+    addBox(g, 0.044, 0.024, 0.48, sx + Math.sign(sx) * 0.01, 0.012, 0, mats.bronzeMetal, false, false);
+    for (const bz of [-0.155, 0, 0.155]) {
+      for (const by of [0.095, 0.265]) {
+        const washer = new THREE.Mesh(washerGeoX, mats.darkSteel);
+        washer.position.set(sx + Math.sign(sx) * 0.013, by, bz);
+        g.add(washer);
+        const bolt = new THREE.Mesh(boltGeoX, mats.brushedBrass);
+        bolt.position.set(sx + Math.sign(sx) * 0.020, by, bz);
+        g.add(bolt);
+      }
+    }
+  }
+  // North/South face shear tabs + 2x2 hex bolts for cross-beam saddle continuity
+  const boltGeoZ = new THREE.CylinderGeometry(0.012, 0.012, 0.024, 6);
+  boltGeoZ.rotateX(Math.PI / 2);
+  for (const sz of [-0.195, 0.195]) {
+    addBox(g, 0.34, 0.32, 0.018, 0, 0.175, sz, mats.bronzeMetal, false, false);
+    for (const bx of [-0.095, 0.095]) {
+      for (const by of [0.10, 0.25]) {
+        const bolt = new THREE.Mesh(boltGeoZ, mats.brushedBrass);
+        bolt.position.set(bx, by, sz + Math.sign(sz) * 0.014);
         g.add(bolt);
       }
     }
@@ -164,6 +187,70 @@ function buildHippedRoof(
   addBox(group, w + 0.16, 0.036, 0.09, 0, 0.075, hd + 0.01, mats.bronzeMetal, false, false);
   addBox(group, 0.09, 0.036, d + 0.16, -hw - 0.01, 0.075, 0, mats.bronzeMetal, false, false);
   addBox(group, 0.09, 0.036, d + 0.16, hw + 0.01, 0.075, 0, mats.bronzeMetal, false, false);
+
+  // Permit A014 Detail 1: Stepped Western Red Cedar sub-fascia + dark-bronze continuous soffit vent strip
+  addBox(group, w - 0.04, 0.09, 0.055, 0, -0.155, -hd + 0.055, mats.glulam, false, true);
+  addBox(group, w - 0.04, 0.09, 0.055, 0, -0.155, hd - 0.055, mats.glulam, false, true);
+  addBox(group, 0.055, 0.09, d - 0.04, -hw + 0.055, -0.155, 0, mats.glulam, false, true);
+  addBox(group, 0.055, 0.09, d - 0.04, hw - 0.055, -0.155, 0, mats.glulam, false, true);
+  // Bronze soffit vent screen strip tucked cleanly beneath cedar T&G soffit
+  const ventInset = 0.28;
+  addBox(group, Math.max(0.4, w - ventInset * 2), 0.014, 0.055, 0, -0.156, -hd + ventInset, mats.darkSteel, false, false);
+  addBox(group, Math.max(0.4, w - ventInset * 2), 0.014, 0.055, 0, -0.156, hd - ventInset, mats.darkSteel, false, false);
+  addBox(group, 0.055, 0.014, Math.max(0.4, d - ventInset * 2), -hw + ventInset, -0.156, 0, mats.darkSteel, false, false);
+  addBox(group, 0.055, 0.014, Math.max(0.4, d - ventInset * 2), hw - ventInset, -0.156, 0, mats.darkSteel, false, false);
+
+  // Permit A014 Exposed Tapered Cedar/Glulam Eave Rafter Tails (2x6 architectural outlookers @ 0.84 m O.C.)
+  const tailLen = 0.54;
+  const tailShape = new THREE.Shape();
+  // Profile in local YZ (length along +X in shape space, depth along +Y, tapered upward at outer eave tip)
+  tailShape.moveTo(0, 0);
+  tailShape.lineTo(tailLen, 0);
+  tailShape.lineTo(tailLen, -0.065);
+  tailShape.lineTo(tailLen * 0.58, -0.125);
+  tailShape.lineTo(0, -0.125);
+  tailShape.closePath();
+  const tailGeoBase = new THREE.ExtrudeGeometry(tailShape, { depth: 0.062, bevelEnabled: false });
+  tailGeoBase.translate(0, 0, -0.031); // center thickness around local Z=0
+
+  const tailMatrices: THREE.Matrix4[] = [];
+  const tDummy = new THREE.Object3D();
+  const tailSpacing = 0.84;
+  const tailMargin = 0.68;
+  // North (-Z, pointing toward -Z) & South (+Z, pointing toward +Z) eaves
+  for (let tx = -hw + tailMargin; tx <= hw - tailMargin + 0.01; tx += tailSpacing) {
+    // North eave (-Z): rotate +PI/2 around Y so local +X points toward -Z
+    tDummy.position.set(tx, -0.148, -hd + 0.09 + tailLen);
+    tDummy.rotation.set(0, Math.PI / 2, 0);
+    tDummy.updateMatrix();
+    tailMatrices.push(tDummy.matrix.clone());
+    // South eave (+Z): rotate -PI/2 around Y so local +X points toward +Z
+    tDummy.position.set(tx, -0.148, hd - 0.09 - tailLen);
+    tDummy.rotation.set(0, -Math.PI / 2, 0);
+    tDummy.updateMatrix();
+    tailMatrices.push(tDummy.matrix.clone());
+  }
+  // West (-X, pointing toward -X) & East (+X, pointing toward +X) eaves
+  for (let tz = -hd + tailMargin; tz <= hd - tailMargin + 0.01; tz += tailSpacing) {
+    // West eave (-X): rotate PI around Y so local +X points toward -X
+    tDummy.position.set(-hw + 0.09 + tailLen, -0.148, tz);
+    tDummy.rotation.set(0, Math.PI, 0);
+    tDummy.updateMatrix();
+    tailMatrices.push(tDummy.matrix.clone());
+    // East eave (+X): local +X points toward +X
+    tDummy.position.set(hw - 0.09 - tailLen, -0.148, tz);
+    tDummy.rotation.set(0, 0, 0);
+    tDummy.updateMatrix();
+    tailMatrices.push(tDummy.matrix.clone());
+  }
+  if (tailMatrices.length > 0) {
+    const tailInst = new THREE.InstancedMesh(tailGeoBase, mats.glulam, tailMatrices.length);
+    for (let i = 0; i < tailMatrices.length; i++) tailInst.setMatrixAt(i, tailMatrices[i]);
+    tailInst.instanceMatrix.needsUpdate = true;
+    tailInst.castShadow = true;
+    tailInst.receiveShadow = true;
+    group.add(tailInst);
+  }
 
   // 16 oz Copper standing-seam ridge & 4 hip caps (A005)
   const addCap = (a: THREE.Vector3, b: THREE.Vector3, r = 0.055) => {
@@ -346,8 +433,14 @@ function buildCoralColumn(
 ) {
   const h = yTop - yBottom;
   addBox(parent, size, h, depth, x, yBottom + h / 2, z, mats.coralStone);
-  addBox(parent, size + 0.06, 0.08, depth + 0.06, x, yBottom + 0.04, z, mats.coralStone);
-  addBox(parent, size + 0.06, 0.08, depth + 0.06, x, yTop - 0.04, z, mats.coralStone);
+  // Two-tier honed coral-stone base plinth + crisp 16 mm dark-bronze shadow-reveal trim (A013)
+  addBox(parent, size + 0.085, 0.075, depth + 0.085, x, yBottom + 0.0375, z, mats.coralStone);
+  addBox(parent, size + 0.048, 0.032, depth + 0.048, x, yBottom + 0.091, z, mats.coralStone);
+  addBox(parent, size + 0.022, 0.016, depth + 0.022, x, yBottom + 0.115, z, mats.bronzeMetal, false, false);
+  // Two-tier honed coral-stone capital molding + dark-bronze neck reveal below beam knife-plate
+  addBox(parent, size + 0.022, 0.016, depth + 0.022, x, yTop - 0.115, z, mats.bronzeMetal, false, false);
+  addBox(parent, size + 0.052, 0.034, depth + 0.052, x, yTop - 0.090, z, mats.coralStone);
+  addBox(parent, size + 0.088, 0.074, depth + 0.088, x, yTop - 0.037, z, mats.coralStone);
 }
 
 // Authentic Horizontal Stainless Cable Railing with Teak/Cedar Cap Rail & Dark Bronze Posts
@@ -1672,9 +1765,15 @@ export function buildHouse(scene: THREE.Scene, mats: MaterialLibrary): HouseSyst
     buildCoralColumn(root, x, F, mainCeilY, 0.0, 0.54, mats);
     buildCoralColumn(root, x, F, mainCeilY, 6.096, 0.54, mats);
   }
-  // Oceanfront board-formed concrete corner columns (aligned cleanly with glulam grid & knife-plate seats)
+  // Oceanfront board-formed concrete lanai columns w/ honed coral-stone base plinths, bronze reveals & capitals (A013/Shot 01)
   for (const cx of [0.0, 6.096, 12.192, 18.29]) {
     addBox(root, 0.52, 3.05, 0.52, cx, F + 1.525, -10.35, mats.concrete);
+    // Honed coral-stone base plinth & dark-bronze shadow reveal at teak deck
+    addBox(root, 0.60, 0.072, 0.60, cx, F + 0.036, -10.35, mats.coralStone);
+    addBox(root, 0.545, 0.016, 0.545, cx, F + 0.080, -10.35, mats.bronzeMetal, false, false);
+    // Honed capital reveal collar beneath knife-plate bearing seat
+    addBox(root, 0.545, 0.016, 0.545, cx, mainCeilY - 0.086, -10.35, mats.bronzeMetal, false, false);
+    addBox(root, 0.59, 0.070, 0.59, cx, mainCeilY - 0.042, -10.35, mats.coralStone);
   }
 
   // Deep Cantilevered Douglas-Fir Glulam Beams + Bolted Dark-Steel Knife-Plate Connectors (A013/A014)

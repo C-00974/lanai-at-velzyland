@@ -3092,10 +3092,13 @@ export function buildEnvironment(
   ];
 
   const palmCrowns: THREE.Object3D[] = [];
+  const palmTrunks: THREE.Object3D[] = [];
   for (const [x, z, h, lx, lz, seed] of palmSpecs) {
     const palm = createCoconutPalm(h, lx, lz, seed, palmTrunkMat, palmFrondUpperMat, palmFrondLowerMat, coconutMat);
     palm.position.set(x, 0, z);
+    palm.userData.swayPhase = seed * 1.37 + x * 0.08 + z * 0.05;
     scene.add(palm);
+    palmTrunks.push(palm);
     if (palm.children[1]) palmCrowns.push(palm.children[1]);
   }
 
@@ -3272,10 +3275,22 @@ export function buildEnvironment(
     oceanUniforms.uTime.value = elapsed;
     poolUniforms.uTime.value = elapsed;
 
+    // Gentle multi-harmonic North Shore NE trade-wind sway (low-amplitude, smooth, phase-offset)
+    const tradeGust = 0.78 + 0.22 * Math.sin(elapsed * 0.27);
+    for (const palm of palmTrunks) {
+      const ph = palm.userData.swayPhase || 0;
+      // Subtle lower-trunk flex in the trade wind
+      palm.rotation.z = Math.sin(elapsed * 0.52 + ph) * 0.011 * tradeGust;
+      palm.rotation.x = Math.cos(elapsed * 0.41 + ph * 1.2) * 0.008 * tradeGust;
+    }
     for (const crown of palmCrowns) {
       const ph = crown.userData.swayPhase || 0;
-      crown.rotation.z = Math.sin(elapsed * 0.85 + ph) * 0.042;
-      crown.rotation.x = Math.cos(elapsed * 0.65 + ph * 1.3) * 0.026;
+      // Primary trade-wind swell + softer secondary frond flutter
+      crown.rotation.z =
+        (Math.sin(elapsed * 0.68 + ph) * 0.036 + Math.sin(elapsed * 1.42 + ph * 1.9) * 0.011) * tradeGust;
+      crown.rotation.x =
+        (Math.cos(elapsed * 0.54 + ph * 1.3) * 0.024 + Math.cos(elapsed * 1.18 + ph * 0.7) * 0.008) * tradeGust;
+      crown.rotation.y = Math.sin(elapsed * 0.38 + ph * 0.85) * 0.018 * tradeGust;
     }
 
     for (const c of clouds) {
