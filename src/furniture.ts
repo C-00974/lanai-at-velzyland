@@ -163,34 +163,87 @@ function createSculptedChair(
     g.add(leg);
   }
   if (seatH > 0.55) {
-    const bar = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.009, 0.009, spread * 2.1, 8).rotateZ(Math.PI / 2),
+    // 3-sided brushed-brass footrest stretcher + protective front kick-bar & brass leg ferrules
+    const frontBar = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.011, 0.011, spread * 2.08, 10).rotateZ(Math.PI / 2),
       mats.brushedBrass
     );
-    bar.position.set(0, 0.22, spread);
-    g.add(bar);
+    frontBar.position.set(0, 0.23, spread + 0.008);
+    g.add(frontBar);
+    for (const sx of [-spread, spread]) {
+      const sideBar = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.0085, 0.0085, spread * 2.0, 8).rotateX(Math.PI / 2),
+        mats.brushedBrass
+      );
+      sideBar.position.set(sx, 0.23, 0);
+      g.add(sideBar);
+    }
+    const backBar = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.0085, 0.0085, spread * 2.04, 8).rotateZ(Math.PI / 2),
+      mats.brushedBrass
+    );
+    backBar.position.set(0, 0.23, -spread);
+    g.add(backBar);
+    // Tapered brushed-brass foot ferrules on all 4 barstool legs
+    const ferruleGeo = new THREE.CylinderGeometry(0.015, 0.0135, 0.065, 10);
+    for (const [fx, fz] of [[-spread, -spread], [spread, -spread], [-spread, spread], [spread, spread]]) {
+      const fer = new THREE.Mesh(ferruleGeo, mats.brushedBrass);
+      fer.position.set(fx * 1.04, 0.032, fz * 1.04);
+      g.add(fer);
+    }
   }
+  // Sculpted teak seat apron rail beneath upholstered cushion
+  const apron = new THREE.Mesh(new RoundedBoxGeometry(0.42, 0.032, 0.41, 2, 0.01), woodMat);
+  apron.position.y = seatH - 0.008;
+  g.add(apron);
+
   const seat = new THREE.Mesh(
-    new RoundedBoxGeometry(0.45, 0.07, 0.44, 3, 0.025),
+    new RoundedBoxGeometry(0.45, 0.066, 0.44, 3, 0.024),
     seatMat ?? mats.boucleLinen
   );
-  seat.position.y = seatH + 0.03;
+  seat.position.y = seatH + 0.034;
   seat.castShadow = true;
   seat.receiveShadow = true;
   g.add(seat);
 
-  const backGeo = new THREE.TorusGeometry(0.22, 0.024, 10, 20, Math.PI * 0.92);
-  const back = new THREE.Mesh(backGeo, woodMat);
-  back.rotation.x = Math.PI / 2;
-  back.rotation.z = Math.PI * 0.04;
-  back.position.set(0, seatH + 0.28, -0.02);
-  back.castShadow = true;
-  g.add(back);
+  // Steam-bent curved teak crest rail + lower rail framing a woven-rattan cane backrest panel
+  const backH = seatH > 0.55 ? 0.24 : 0.30;
+  const topRail = new THREE.Mesh(new THREE.TorusGeometry(0.222, 0.021, 10, 22, Math.PI * 0.94), woodMat);
+  topRail.rotation.x = Math.PI / 2;
+  topRail.rotation.z = Math.PI * 0.03;
+  topRail.position.set(0, seatH + backH, -0.02);
+  topRail.castShadow = true;
+  g.add(topRail);
 
-  for (const sx of [-0.18, 0.18]) {
-    const sp = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.28, 8), woodMat);
-    sp.position.set(sx, seatH + 0.15, -0.14);
-    sp.rotation.x = -0.18;
+  const lowRail = new THREE.Mesh(new THREE.TorusGeometry(0.216, 0.014, 8, 20, Math.PI * 0.88), woodMat);
+  lowRail.rotation.x = Math.PI / 2;
+  lowRail.rotation.z = Math.PI * 0.06;
+  lowRail.position.set(0, seatH + 0.105, -0.02);
+  g.add(lowRail);
+
+  // Curved woven-rattan cane backrest panel spanning cleanly between lower and upper curved teak rails
+  const canePanelH = Math.max(0.11, backH - 0.11);
+  const caneGeo = new THREE.CylinderGeometry(
+    0.219,
+    0.215,
+    canePanelH,
+    18,
+    1,
+    true,
+    Math.PI * 0.58,
+    Math.PI * 0.84
+  );
+  const canePanel = new THREE.Mesh(caneGeo, mats.rattanCane);
+  canePanel.position.set(0, seatH + 0.105 + canePanelH * 0.5, -0.02);
+  canePanel.castShadow = true;
+  g.add(canePanel);
+
+  // Tapered curved rear stiles anchoring the crest rail to the seat frame
+  for (const sx of [-0.195, 0.195]) {
+    const sp = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.016, backH, 8), woodMat);
+    sp.position.set(sx, seatH + backH * 0.48, -0.13);
+    sp.rotation.x = -0.14;
+    sp.castShadow = true;
     g.add(sp);
   }
   return g;
@@ -338,12 +391,29 @@ function createPendantLight(
     globe.position.y = -dropLen - 0.095;
     g.add(globe);
   } else {
-    const shade = new THREE.Mesh(new THREE.ConeGeometry(0.17, 0.18, 18, 1, true), mats.brushedBrass);
-    shade.position.y = -dropLen - 0.07;
+    // Architectural brass socket neck & stepped collar
+    const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.036, 0.06, 14), mats.brushedBrass);
+    neck.position.y = -dropLen + 0.01;
+    g.add(neck);
+    // Outer spun brushed-brass cone shade + rolled lower rim
+    const shade = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.185, 22, 1, true), mats.brushedBrass);
+    shade.position.y = -dropLen - 0.085;
+    shade.castShadow = true;
     g.add(shade);
-    const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.055, 12, 10), acc.frostedGlass);
-    bulb.position.y = -dropLen - 0.13;
-    g.add(bulb);
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(0.179, 0.007, 8, 24), mats.brushedBrass);
+    rim.rotation.x = Math.PI / 2;
+    rim.position.y = -dropLen - 0.176;
+    g.add(rim);
+    // Translucent frosted-glass diffuser dome + warm glowing inner core
+    const diffuser = new THREE.Mesh(
+      new THREE.SphereGeometry(0.118, 16, 12, 0, Math.PI * 2, Math.PI * 0.46, Math.PI * 0.54),
+      acc.frostedGlass
+    );
+    diffuser.position.y = -dropLen - 0.142;
+    g.add(diffuser);
+    const innerGlow = new THREE.Mesh(new THREE.CylinderGeometry(0.105, 0.112, 0.016, 16), mats.coveGlow);
+    innerGlow.position.y = -dropLen - 0.152;
+    g.add(innerGlow);
   }
   return g;
 }
@@ -1343,12 +1413,41 @@ export function buildFurniture(scene: THREE.Scene, mats: MaterialLibrary): Furni
     [1.46, 0.56, 0.72, -0.58, 5],
     [-1.35, 0.56, -0.18, 0.95, 0],
   ];
+  const pipingMat = new THREE.MeshStandardMaterial({ color: 0xe6ddd0, roughness: 0.90 });
+  const creaseShadowMat = new THREE.MeshStandardMaterial({
+    color: 0x1a1714,
+    roughness: 1.0,
+    transparent: true,
+    opacity: 0.14,
+    depthWrite: false,
+  });
   for (const [px, py, pz, ry, mi] of pillowPos) {
-    const pil = new THREE.Mesh(new RoundedBoxGeometry(0.42, 0.38, 0.14, 4, 0.06), acc.pillowMats[mi]);
-    pil.position.set(px, py, pz);
-    pil.rotation.set(-0.22, ry, 0.08);
+    const pg = new THREE.Group();
+    pg.position.set(px, py, pz);
+    pg.rotation.set(-0.22, ry, 0.08);
+    // Plump dual-lobe pillow silhouette with gentle center hand-chopped pinch
+    const pil = new THREE.Mesh(new RoundedBoxGeometry(0.42, 0.38, 0.145, 4, 0.062), acc.pillowMats[mi]);
     pil.castShadow = true;
-    sofa.add(pil);
+    pg.add(pil);
+    // Tailored contrast linen welt piping around perimeter
+    const pipeTop = new THREE.Mesh(new THREE.CylinderGeometry(0.0085, 0.0085, 0.34, 8).rotateZ(Math.PI / 2), pipingMat);
+    pipeTop.position.set(0, 0.184, 0);
+    pg.add(pipeTop);
+    const pipeBot = pipeTop.clone();
+    pipeBot.position.set(0, -0.184, 0);
+    pg.add(pipeBot);
+    for (const sx of [-0.204, 0.204]) {
+      const pipeSide = new THREE.Mesh(new THREE.CylinderGeometry(0.0085, 0.0085, 0.30, 8), pipingMat);
+      pipeSide.position.set(sx, 0, 0);
+      pg.add(pipeSide);
+    }
+    // Subtle soft diagonal fabric crease shading on front & top crown
+    const crease = new THREE.Mesh(new THREE.PlaneGeometry(0.24, 0.045), creaseShadowMat);
+    crease.position.set(0, 0.02, -0.074);
+    crease.rotation.y = Math.PI;
+    crease.rotation.z = 0.18;
+    pg.add(crease);
+    sofa.add(pg);
   }
   root.add(sofa);
 
@@ -1734,21 +1833,51 @@ export function buildFurniture(scene: THREE.Scene, mats: MaterialLibrary): Furni
   }
 
   // =========================================================================
-  // 3. DINING BAY (x = 7.0..11.4, z = -4.6..-1.8 on F) — 10-Seat Live-Edge Teak Table & Sculptural Chandelier
+  // 3. DINING BAY (x = 7.0..11.4, z = -4.6..-1.8 on F) — 10-Seat Live-Edge Hawaiian Monkeypod Slab & Sculpted Trestle
   // =========================================================================
-  const dinTop = new THREE.Mesh(new RoundedBoxGeometry(3.55, 0.085, 1.18, 3, 0.028), mats.curlyKoa);
-  dinTop.position.set(9.2, F + 0.76, -3.28);
+  const dinTop = new THREE.Mesh(new RoundedBoxGeometry(3.62, 0.092, 1.22, 4, 0.032), mats.monkeypodSlab);
+  dinTop.position.set(9.2, F + 0.762, -3.28);
   dinTop.castShadow = true;
   dinTop.receiveShadow = true;
   root.add(dinTop);
-  for (const lx of [8.05, 10.35]) {
-    const trestle = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.72, 0.86), mats.bronzeMetal);
-    trestle.position.set(lx, F + 0.36, -3.28);
-    trestle.castShadow = true;
-    root.add(trestle);
+
+  // Sculpted dark-bronze architectural A-frame trapezoid trestle legs with brass end-cap bolts
+  for (const lx of [8.02, 10.38]) {
+    const tg = new THREE.Group();
+    tg.position.set(lx, F, -3.28);
+    // Chamfered floor plinth bar
+    const plinth = new THREE.Mesh(new RoundedBoxGeometry(0.13, 0.055, 0.96, 2, 0.01), mats.bronzeMetal);
+    plinth.position.y = 0.028;
+    plinth.castShadow = true;
+    tg.add(plinth);
+    // Upper slab-mounting saddle bar
+    const saddle = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.05, 0.74), mats.bronzeMetal);
+    saddle.position.y = 0.695;
+    tg.add(saddle);
+    // Pair of gracefully splayed trapezoid legs
+    for (const side of [-1, 1]) {
+      const leg = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.69, 0.095), mats.bronzeMetal);
+      leg.position.set(0, 0.365, side * 0.33);
+      leg.rotation.x = side * 0.16;
+      leg.castShadow = true;
+      tg.add(leg);
+    }
+    // Mid cross-brace
+    const brace = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.06, 0.64), mats.bronzeMetal);
+    brace.position.y = 0.24;
+    tg.add(brace);
+    // Brushed-brass decorative tie-rod bolt caps on outer trestle faces
+    const boltCap = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.018, 0.018, 0.11, 8).rotateZ(Math.PI / 2),
+      mats.brushedBrass
+    );
+    boltCap.position.y = 0.24;
+    tg.add(boltCap);
+    root.add(tg);
   }
-  const stretcher = new THREE.Mesh(new THREE.BoxGeometry(2.3, 0.08, 0.08), mats.bronzeMetal);
+  const stretcher = new THREE.Mesh(new THREE.BoxGeometry(2.36, 0.068, 0.072), mats.bronzeMetal);
   stretcher.position.set(9.2, F + 0.24, -3.28);
+  stretcher.castShadow = true;
   root.add(stretcher);
 
   // Low ceramic centerpiece vessel with delicate tropical greenery & ivory orchid stems + brass taper holders
@@ -2503,15 +2632,65 @@ export function buildFurniture(scene: THREE.Scene, mats: MaterialLibrary): Furni
   const cloth = new THREE.Mesh(new RoundedBoxGeometry(0.14, 0.03, 0.18, 2, 0.01), acc.towelCream);
   cloth.position.set(-0.08, 0.495, -0.2);
   tubAcc.add(cloth);
-  const candleJar = new THREE.Mesh(new THREE.CylinderGeometry(0.038, 0.036, 0.075, 14), acc.ceramicIvory);
-  candleJar.position.set(-0.08, 0.515, 0.02);
-  tubAcc.add(candleJar);
-  const candleFlame = new THREE.Mesh(new THREE.SphereGeometry(0.016, 8, 8), mats.coveGlow);
-  candleFlame.position.set(-0.08, 0.56, 0.02);
-  tubAcc.add(candleFlame);
+  // Honed coral-stone spa tray on the teak caddy with 3 warm glowing glass votive candles (wired to mats.coveGlow)
+  const spaTray = new THREE.Mesh(new RoundedBoxGeometry(0.175, 0.018, 0.30, 3, 0.006), mats.coralStone);
+  spaTray.position.set(-0.08, 0.489, 0.02);
+  spaTray.castShadow = true;
+  tubAcc.add(spaTray);
+
+  const votiveGlassMat = new THREE.MeshPhysicalMaterial({
+    color: 0xf4cfa0,
+    roughness: 0.18,
+    metalness: 0.02,
+    transparent: true,
+    opacity: 0.72,
+    clearcoat: 0.85,
+  });
+  const votiveSpecs: [number, number, number, number][] = [
+    [-0.085, -0.06, 0.068, 0.028],
+    [-0.055, 0.025, 0.086, 0.032],
+    [-0.105, 0.085, 0.054, 0.025],
+  ];
+  for (const [vx, vz, vh, vr] of votiveSpecs) {
+    const cup = new THREE.Mesh(new THREE.CylinderGeometry(vr, vr * 0.88, vh, 14), votiveGlassMat);
+    cup.position.set(vx, 0.498 + vh * 0.5, vz);
+    tubAcc.add(cup);
+    const waxGlow = new THREE.Mesh(new THREE.CylinderGeometry(vr * 0.68, vr * 0.62, vh * 0.52, 12), mats.coveGlow);
+    waxGlow.position.set(vx, 0.498 + vh * 0.42, vz);
+    tubAcc.add(waxGlow);
+    const flame = new THREE.Mesh(new THREE.SphereGeometry(0.013, 8, 8), mats.coveGlow);
+    flame.scale.set(0.85, 1.35, 0.85);
+    flame.position.set(vx, 0.498 + vh + 0.012, vz);
+    tubAcc.add(flame);
+  }
   const bathGlass = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.018, 0.09, 12), mats.architecturalGlass);
-  bathGlass.position.set(-0.08, 0.54, 0.22);
+  bathGlass.position.set(-0.08, 0.54, 0.25);
   tubAcc.add(bathGlass);
+
+  // Soft woven-linen bath mat with delicate fringe tassels beside the freestanding tub (aligned +30° on hardwood floor)
+  const bathMatGroup = new THREE.Group();
+  bathMatGroup.position.set(-0.18, 0.009, 1.02);
+  const matBody = new THREE.Mesh(new RoundedBoxGeometry(0.92, 0.016, 0.54, 3, 0.006), mats.boucleLinen);
+  matBody.receiveShadow = true;
+  bathMatGroup.add(matBody);
+  // Subtle stitched woven end-hem bands
+  for (const hx of [-0.41, 0.41]) {
+    const hem = new THREE.Mesh(new THREE.BoxGeometry(0.032, 0.0175, 0.52), acc.towelCream);
+    hem.position.set(hx, 0.001, 0);
+    bathMatGroup.add(hem);
+  }
+  // Delicate fringe tassels along both short ends of the woven-linen bath mat
+  const tasselGeo = new THREE.CylinderGeometry(0.0038, 0.0032, 0.058, 5).rotateZ(Math.PI / 2);
+  for (const side of [-1, 1]) {
+    for (let t = 0; t < 15; t++) {
+      const tz = -0.235 + (t / 14) * 0.47;
+      const tassel = new THREE.Mesh(tasselGeo, acc.towelCream);
+      tassel.position.set(side * 0.486, -0.001, tz);
+      tassel.rotation.y = ((t % 3) - 1) * 0.09;
+      bathMatGroup.add(tassel);
+    }
+  }
+  tubAcc.add(bathMatGroup);
   root.add(tubAcc);
 
   // Sculpted teak bath stool with 3 rolled linen bath towels on south-east side of tub (clear of corridor!)

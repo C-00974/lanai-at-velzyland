@@ -469,21 +469,48 @@ function buildCableRailing(
   // Subtle bottom steel bar
   addBox(g, 0.03, 0.025, len, 0, 0.08, len / 2, mats.bronzeMetal, false, false);
 
-  // 8 taut horizontal stainless steel cables (exact coastal Hawaiian spec)
-  const cableGeo = new THREE.CylinderGeometry(0.0045, 0.0045, len, 6);
-  cableGeo.rotateX(Math.PI / 2);
+  // Crisp vertical bronze posts every ~1.8 m
+  const postCount = Math.max(2, Math.round(len / 1.8) + 1);
+  const postZs: number[] = [];
+  for (let i = 0; i < postCount; i++) {
+    const pz = (i / (postCount - 1)) * len;
+    postZs.push(pz);
+    addBox(g, 0.055, height, 0.055, 0, height / 2, pz, mats.bronzeMetal);
+  }
+
+  // 8 taut horizontal stainless steel cables + crisp brushed-stainless end-post turnbuckles, swage studs & grommets
+  const cableGeo = new THREE.CylinderGeometry(0.0045, 0.0045, len, 6).rotateX(Math.PI / 2);
+  const turnbuckleGeo = new THREE.CylinderGeometry(0.0095, 0.0095, 0.072, 8).rotateX(Math.PI / 2);
+  const swageGeo = new THREE.CylinderGeometry(0.0068, 0.0068, 0.038, 6).rotateX(Math.PI / 2);
+  const lockNutGeo = new THREE.CylinderGeometry(0.0115, 0.0115, 0.014, 6).rotateX(Math.PI / 2);
+  const grommetGeo = new THREE.CylinderGeometry(0.0078, 0.0078, 0.068, 6).rotateX(Math.PI / 2);
+
   for (let i = 1; i <= 8; i++) {
     const cy = 0.09 + (i / 9) * (height - 0.14);
     const cable = new THREE.Mesh(cableGeo, mats.stainlessSteel);
     cable.position.set(0, cy, len / 2);
     g.add(cable);
-  }
 
-  // Crisp vertical bronze posts every ~1.8 m
-  const postCount = Math.max(2, Math.round(len / 1.8) + 1);
-  for (let i = 0; i < postCount; i++) {
-    const pz = (i / (postCount - 1)) * len;
-    addBox(g, 0.055, height, 0.055, 0, height / 2, pz, mats.bronzeMetal);
+    // End-post brushed-stainless turnbuckle barrels, tapered swage studs & hex lock-nuts (visible in Bath 31 D27 & lanai!)
+    if (len > 0.35) {
+      for (const [endZ, dir] of [[0, 1], [len, -1]] as [number, number][]) {
+        const nut = new THREE.Mesh(lockNutGeo, mats.stainlessSteel);
+        nut.position.set(0, cy, endZ + dir * 0.034);
+        g.add(nut);
+        const barrel = new THREE.Mesh(turnbuckleGeo, mats.stainlessSteel);
+        barrel.position.set(0, cy, endZ + dir * 0.078);
+        g.add(barrel);
+        const swage = new THREE.Mesh(swageGeo, mats.stainlessSteel);
+        swage.position.set(0, cy, endZ + dir * 0.132);
+        g.add(swage);
+      }
+    }
+    // Stainless pass-through protective grommet sleeves at intermediate bronze posts
+    for (let p = 1; p < postZs.length - 1; p++) {
+      const grom = new THREE.Mesh(grommetGeo, mats.stainlessSteel);
+      grom.position.set(0, cy, postZs[p]);
+      g.add(grom);
+    }
   }
 
   parent.add(g);
@@ -1263,13 +1290,34 @@ function buildSculptedOvalTub(parent: THREE.Object3D, mats: MaterialLibrary) {
     new THREE.Vector3(0.6, 0.88, -0.36),
     new THREE.Vector3(0.52, 0.82, -0.24),
   ];
+  // High-polish architectural satin-brass finish for foreground Primary Bath 31 freestanding tub filler
+  const tubBrassMat = new THREE.MeshStandardMaterial({
+    color: 0xd9b36c,
+    roughness: 0.16,
+    metalness: 0.94,
+    envMapIntensity: 1.55,
+  });
   const fillerCurve = new THREE.CatmullRomCurve3(fillerPts);
-  const filler = new THREE.Mesh(new THREE.TubeGeometry(fillerCurve, 24, 0.018, 10, false), mats.brushedBrass);
+  const filler = new THREE.Mesh(new THREE.TubeGeometry(fillerCurve, 28, 0.0185, 14, false), tubBrassMat);
   filler.castShadow = true;
   tubGroup.add(filler);
-  const fillerBase = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.068, 0.03, 16), mats.brushedBrass);
-  fillerBase.position.set(0.65, 0.015, -0.48);
+  // Stepped floor escutcheon flange & standpipe collar ring
+  const fillerBase = new THREE.Mesh(new THREE.CylinderGeometry(0.062, 0.072, 0.026, 20), tubBrassMat);
+  fillerBase.position.set(0.65, 0.013, -0.48);
   tubGroup.add(fillerBase);
+  const escRing = new THREE.Mesh(new THREE.CylinderGeometry(0.034, 0.044, 0.028, 18), tubBrassMat);
+  escRing.position.set(0.65, 0.036, -0.48);
+  tubGroup.add(escRing);
+  const bendCollar = new THREE.Mesh(new THREE.TorusGeometry(0.021, 0.0045, 8, 16), tubBrassMat);
+  bendCollar.rotation.x = Math.PI / 2;
+  bendCollar.position.set(0.65, 0.72, -0.48);
+  tubGroup.add(bendCollar);
+  // Crisp tapered spout aerator nozzle bezel
+  const aerator = new THREE.Mesh(new THREE.CylinderGeometry(0.019, 0.016, 0.028, 14), tubBrassMat);
+  aerator.position.set(0.518, 0.816, -0.236);
+  aerator.rotation.x = 0.52;
+  aerator.rotation.z = 0.25;
+  tubGroup.add(aerator);
   const wand = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.010, 0.20, 10), mats.brushedBrass);
   wand.position.set(0.58, 0.66, -0.50);
   wand.rotation.z = 0.16;
@@ -1494,6 +1542,36 @@ export function buildHouse(scene: THREE.Scene, mats: MaterialLibrary): HouseSyst
   // 4x D2 pedestrian openings (36" x 80" = 0.914 x 2.032 m)
   buildSwingDoor(root, -9.2, 0, 6.1, 0.914, 2.032, 'x', mats, 0.0);
   buildSwingDoor(root, -6.8, 0, 6.1, 0.914, 2.032, 'x', mats, 0.0);
+
+  // Architectural dark-bronze slotted linear trench drain recessed cleanly across the D1/D2 garage apron threshold (z = 6.42, zero z-fighting over motor court y = 0.008)
+  {
+    const drainX1 = -22.25;
+    const drainX2 = -6.05;
+    const drainLen = drainX2 - drainX1;
+    const drainCX = (drainX1 + drainX2) * 0.5;
+    const drainZ = 6.42;
+    const drainTroughMat = new THREE.MeshStandardMaterial({ color: 0x161412, roughness: 0.96, metalness: 0.08 });
+    // Recessed dark drain shadow channel
+    addBox(root, drainLen, 0.008, 0.16, drainCX, 0.012, drainZ, drainTroughMat, false, true);
+    // Crisp dark-bronze outer L-angle edge rails framing the slotted grate
+    addBox(root, drainLen + 0.04, 0.013, 0.022, drainCX, 0.0155, drainZ - 0.09, mats.bronzeMetal, false, true);
+    addBox(root, drainLen + 0.04, 0.013, 0.022, drainCX, 0.0155, drainZ + 0.09, mats.bronzeMetal, false, true);
+    // Heel-proof longitudinal dark-bronze slot rails & instanced cross-grate bars
+    addBox(root, drainLen, 0.011, 0.014, drainCX, 0.0165, drainZ - 0.032, mats.bronzeMetal, false, true);
+    addBox(root, drainLen, 0.011, 0.014, drainCX, 0.0165, drainZ + 0.032, mats.bronzeMetal, false, true);
+    const barCount = Math.floor(drainLen / 0.085);
+    const barGeo = new THREE.BoxGeometry(0.016, 0.010, 0.165);
+    const barInst = new THREE.InstancedMesh(barGeo, mats.bronzeMetal, barCount);
+    barInst.receiveShadow = true;
+    const dObj = new THREE.Object3D();
+    for (let i = 0; i < barCount; i++) {
+      dObj.position.set(drainX1 + 0.045 + i * (drainLen / barCount), 0.0168, drainZ);
+      dObj.updateMatrix();
+      barInst.setMatrixAt(i, dObj.matrix);
+    }
+    barInst.instanceMatrix.needsUpdate = true;
+    root.add(barInst);
+  }
   buildSwingDoor(root, -11.4, 0, -0.19, 0.914, 2.032, 'x', mats, 0.0);
   buildSwingDoor(root, -5.36, 0, 2.4, 0.914, 2.032, 'z', mats, 0.0);
 

@@ -2185,21 +2185,242 @@ function createMountainCanopyPBR(aniso: number): PBRMaps {
   };
 }
 
-// 17. Napo'onala Place Coral-Gravel & Basalt Paver Motor Court Texture
-function createMotorCourtTexture(aniso: number): THREE.CanvasTexture {
-  const S = 512;
-  const [c, ctx] = makeCanvas(S);
+// 17. Napo'onala Place Crushed-Coral Gravel Motor Court PBR with Subtle Driven Wheel Tracks (1024x1024)
+function createMotorCourtPBR(aniso: number): PBRMaps {
+  const S = 1024;
+  const [albedo, aCtx] = makeCanvas(S);
+  const [height, hCtx] = makeCanvas(S);
+  const [rough, rCtx] = makeCanvas(S);
   const rand = mulberry32(1717);
-  ctx.fillStyle = '#bfb4a2';
-  ctx.fillRect(0, 0, S, S);
-  for (let i = 0; i < 9000; i++) {
-    const x = rand() * S;
-    const y = rand() * S;
-    const d = (rand() - 0.5) * 42;
-    ctx.fillStyle = 'rgb(' + ((186 + d) | 0) + ',' + ((175 + d) | 0) + ',' + ((158 + d) | 0) + ')';
-    ctx.fillRect(x, y, 2 + rand() * 3, 2 + rand() * 3);
+  const nBroad = makeNoise2D(1721, 14);
+  const nFine = makeNoise2D(1733, 64);
+
+  // Base warm Oahu crushed-coral gravel
+  aCtx.fillStyle = '#c2b7a5';
+  aCtx.fillRect(0, 0, S, S);
+  hCtx.fillStyle = '#848484';
+  hCtx.fillRect(0, 0, S, S);
+  rCtx.fillStyle = '#e8e8e8';
+  rCtx.fillRect(0, 0, S, S);
+
+  // Broad mineral tone & compaction drift across the 34m x 24m court
+  const img = aCtx.getImageData(0, 0, S, S);
+  const hImg = hCtx.getImageData(0, 0, S, S);
+  const rImg = rCtx.getImageData(0, 0, S, S);
+  const d = img.data;
+  const hd = hImg.data;
+  const rd = rImg.data;
+
+  // Plane spans world x = -31.5..+2.5 (u = 0..1), z = 6.5..30.5 (v = 0..1, top of canvas = garage apron z = 6.5)
+  // Garage bay centers: x = -19.8 (u=0.344), -16.15 (u=0.451), -12.5 (u=0.559)
+  const bayUs = [0.344, 0.451, 0.559];
+  const halfAxleU = 0.025; // ~0.85 m half-track width on 34 m span
+
+  for (let y = 0; y < S; y++) {
+    const v = y / S; // 0 = garage apron, 1 = Napo'onala Place street entry
+    for (let x = 0; x < S; x++) {
+      const u = x / S;
+      const idx = (y * S + x) * 4;
+      const broad = nBroad(u * 6.5, v * 5.0);
+      const fine = nFine(u * 28.0, v * 22.0);
+
+      // Compute subtle dual-wheel tire track compaction curving from street toward garage bays
+      let trackWeight = 0;
+      for (let b = 0; b < bayUs.length; b++) {
+        const bayU = bayUs[b];
+        // Gentle S-curve merging slightly toward center drive (u ~ 0.43) as v approaches street
+        const centerU = bayU + (0.43 - bayU) * Math.pow(v, 1.35) * 0.72 + Math.sin(v * Math.PI) * (b - 1) * 0.015;
+        const dLeft = Math.abs(u - (centerU - halfAxleU));
+        const dRight = Math.abs(u - (centerU + halfAxleU));
+        const dTire = Math.min(dLeft, dRight);
+        // Fade smoothly near garage threshold (v < 0.04) and street edge (v > 0.96)
+        const vFade = Math.min(1, v / 0.07) * Math.min(1, (1 - v) / 0.08);
+        const w = Math.exp(-(dTire * dTire) / (0.013 * 0.013)) * vFade * (b === 1 ? 0.95 : 0.72);
+        if (w > trackWeight) trackWeight = w;
+      }
+
+      // Slightly darker, compacted golden-taupe gravel inside wheel tracks; paler loose coral chips outside
+      const shade = (broad - 0.5) * 18 + (fine - 0.5) * 16 - trackWeight * 19;
+      d[idx] = clamp255(194 + shade + trackWeight * 4);
+      d[idx + 1] = clamp255(183 + shade - trackWeight * 1);
+      d[idx + 2] = clamp255(166 + shade - trackWeight * 8);
+      d[idx + 3] = 255;
+
+      const hv = clamp255(132 + (fine - 0.5) * 58 - trackWeight * 26);
+      hd[idx] = hd[idx + 1] = hd[idx + 2] = hv;
+      hd[idx + 3] = 255;
+
+      const rv = clamp255(234 - trackWeight * 16 + (fine - 0.5) * 18);
+      rd[idx] = rd[idx + 1] = rd[idx + 2] = rv;
+      rd[idx + 3] = 255;
+    }
   }
-  return finalizeTexture(c, aniso, true, 6, 4);
+  aCtx.putImageData(img, 0, 0);
+  hCtx.putImageData(hImg, 0, 0);
+  rCtx.putImageData(rImg, 0, 0);
+
+  // Crisp scattered crushed-coral chips & dark volcanic basalt flecks
+  for (let i = 0; i < 24000; i++) {
+    const px = rand() * S;
+    const py = rand() * S;
+    const sz = 1.2 + rand() * 2.6;
+    const isCoralChip = rand() > 0.24;
+    const dv = (rand() - 0.5) * 34;
+    if (isCoralChip) {
+      aCtx.fillStyle = 'rgba(' + clamp255(208 + dv) + ',' + clamp255(198 + dv) + ',' + clamp255(180 + dv) + ',0.62)';
+      hCtx.fillStyle = 'rgba(188,188,188,0.45)';
+    } else {
+      aCtx.fillStyle = 'rgba(' + clamp255(132 + dv * 0.6) + ',' + clamp255(124 + dv * 0.6) + ',' + clamp255(114 + dv * 0.6) + ',0.55)';
+      hCtx.fillStyle = 'rgba(92,92,92,0.45)';
+    }
+    aCtx.fillRect(px, py, sz, sz * (0.75 + rand() * 0.5));
+    hCtx.fillRect(px, py, sz, sz);
+  }
+
+  return {
+    map: finalizeTexture(albedo, aniso, true, 1, 1),
+    normalMap: finalizeTexture(heightToNormalCanvas(height, 1.35), aniso, false, 1, 1),
+    roughnessMap: finalizeTexture(rough, aniso, false, 1, 1),
+  };
+}
+
+// 18. Live-Edge Hawaiian Monkeypod / Suar Wood Slab PBR (1024x1024 — golden sapwood edges -> rich chocolate-walnut heartwood)
+function createMonkeypodSlabPBR(aniso: number): PBRMaps {
+  const S = 1024;
+  const [albedo, aCtx] = makeCanvas(S);
+  const [height, hCtx] = makeCanvas(S);
+  const [rough, rCtx] = makeCanvas(S);
+  const nGrain = makeNoise2D(1801, 20);
+  const nEdge = makeNoise2D(1819, 10);
+  const nPore = makeNoise2D(1831, 96);
+
+  const img = aCtx.createImageData(S, S);
+  const hImg = hCtx.createImageData(S, S);
+  const rImg = rCtx.createImageData(S, S);
+  const d = img.data;
+  const hd = hImg.data;
+  const rd = rImg.data;
+
+  for (let y = 0; y < S; y++) {
+    const v = y / S; // across slab width (0 & 1 = live sapwood edges, 0.5 = heartwood center)
+    const distFromEdge = Math.min(v, 1 - v);
+    for (let x = 0; x < S; x++) {
+      const u = x / S; // along slab length
+      const idx = (y * S + x) * 4;
+
+      // Sinuous live-edge sapwood-to-heartwood transition boundary
+      const edgeWave = (nEdge(u * 4.5, v * 2.0) - 0.5) * 0.065;
+      const sapBand = 0.145 + edgeWave;
+      // 0 = golden sapwood outer edge, 1 = deep chocolate heartwood interior
+      const heartMix = Math.max(0, Math.min(1, (distFromEdge - sapBand * 0.65) / 0.085));
+
+      // Sweeping cathedral grain waves & subtle monkeypod chatoyancy
+      const warp = nGrain(u * 2.6, v * 5.2) * 3.8 + nGrain(u * 6.5, v * 14.0) * 0.9;
+      const ring = 0.5 + 0.5 * Math.sin((v * 26.0 + warp) * Math.PI);
+      const fineStreak = nPore(u * 22.0, v * 92.0);
+      const chatoyancy = 0.5 + 0.5 * Math.sin(u * 18.0 + nGrain(u * 3.2, v * 3.2) * 4.0);
+
+      // Sapwood (warm golden honey #c99d5e) -> Heartwood (rich chocolate walnut #4d2e1a with amber veins)
+      const sapR = 198 + (ring - 0.5) * 26 + (chatoyancy - 0.5) * 14;
+      const sapG = 154 + (ring - 0.5) * 22 + (chatoyancy - 0.5) * 11;
+      const sapB = 94 + (ring - 0.5) * 16 + (chatoyancy - 0.5) * 6;
+
+      const heartR = 104 + (ring - 0.5) * 38 + (chatoyancy - 0.5) * 18 - (1 - fineStreak) * 12;
+      const heartG = 58 + (ring - 0.5) * 24 + (chatoyancy - 0.5) * 11 - (1 - fineStreak) * 9;
+      const heartB = 28 + (ring - 0.5) * 14 + (chatoyancy - 0.5) * 6 - (1 - fineStreak) * 6;
+
+      // Subtle dark mineral transition line right where sapwood meets heartwood
+      const seamDip = Math.exp(-Math.pow((heartMix - 0.5) / 0.18, 2)) * 18;
+
+      d[idx] = clamp255(sapR * (1 - heartMix) + heartR * heartMix - seamDip);
+      d[idx + 1] = clamp255(sapG * (1 - heartMix) + heartG * heartMix - seamDip * 0.85);
+      d[idx + 2] = clamp255(sapB * (1 - heartMix) + heartB * heartMix - seamDip * 0.7);
+      d[idx + 3] = 255;
+
+      const hv = clamp255(128 + (ring - 0.5) * 34 + (fineStreak - 0.5) * 24);
+      hd[idx] = hd[idx + 1] = hd[idx + 2] = hv;
+      hd[idx + 3] = 255;
+
+      const rv = clamp255(104 + (1 - ring) * 22 + (1 - fineStreak) * 24);
+      rd[idx] = rd[idx + 1] = rd[idx + 2] = rv;
+      rd[idx + 3] = 255;
+    }
+  }
+  aCtx.putImageData(img, 0, 0);
+  hCtx.putImageData(hImg, 0, 0);
+  rCtx.putImageData(rImg, 0, 0);
+
+  return {
+    map: finalizeTexture(albedo, aniso, true, 1, 1),
+    normalMap: finalizeTexture(heightToNormalCanvas(height, 0.9), aniso, false, 1, 1),
+    roughnessMap: finalizeTexture(rough, aniso, false, 1, 1),
+  };
+}
+
+// 19. Woven Natural Rattan Cane Backrest PBR (512x512 — traditional coastal octagonal/hexagonal cane weave)
+function createRattanCanePBR(aniso: number): PBRMaps {
+  const S = 512;
+  const [albedo, aCtx] = makeCanvas(S);
+  const [height, hCtx] = makeCanvas(S);
+  const [rough, rCtx] = makeCanvas(S);
+  const rand = mulberry32(1909);
+
+  // Dark warm recessed interstices between woven cane strands
+  aCtx.fillStyle = '#4e3923';
+  aCtx.fillRect(0, 0, S, S);
+  hCtx.fillStyle = '#242424';
+  hCtx.fillRect(0, 0, S, S);
+  rCtx.fillStyle = '#d8d8d8';
+  rCtx.fillRect(0, 0, S, S);
+
+  const pitch = 32; // 16 cells across 512px -> crisp woven cane scale
+  const drawStrand = (x1: number, y1: number, x2: number, y2: number, w: number, toneShift: number) => {
+    aCtx.strokeStyle = 'rgb(' + clamp255(204 + toneShift) + ',' + clamp255(168 + toneShift * 0.85) + ',' + clamp255(112 + toneShift * 0.65) + ')';
+    aCtx.lineWidth = w;
+    aCtx.beginPath();
+    aCtx.moveTo(x1, y1);
+    aCtx.lineTo(x2, y2);
+    aCtx.stroke();
+
+    // Subtle specular crown along strand center
+    aCtx.strokeStyle = 'rgba(240, 214, 166, 0.38)';
+    aCtx.lineWidth = Math.max(1.2, w * 0.34);
+    aCtx.beginPath();
+    aCtx.moveTo(x1, y1);
+    aCtx.lineTo(x2, y2);
+    aCtx.stroke();
+
+    hCtx.strokeStyle = '#dcdcdc';
+    hCtx.lineWidth = w;
+    hCtx.beginPath();
+    hCtx.moveTo(x1, y1);
+    hCtx.lineTo(x2, y2);
+    hCtx.stroke();
+
+    rCtx.strokeStyle = '#9e9e9e';
+    rCtx.lineWidth = w;
+    rCtx.beginPath();
+    rCtx.moveTo(x1, y1);
+    rCtx.lineTo(x2, y2);
+    rCtx.stroke();
+  };
+
+  // Horizontal & vertical cane strands
+  for (let i = 0; i <= S; i += pitch) {
+    drawStrand(0, i, S, i, 7.2, (rand() - 0.5) * 18);
+    drawStrand(i, 0, i, S, 7.2, (rand() - 0.5) * 18);
+  }
+  // Diagonal cross-strands forming classic coastal hexagonal/octagonal cane webbing
+  for (let offset = -S; offset <= S * 2; offset += pitch) {
+    drawStrand(offset, 0, offset + S, S, 5.4, (rand() - 0.5) * 20);
+    drawStrand(offset, 0, offset - S, S, 5.4, (rand() - 0.5) * 20);
+  }
+
+  return {
+    map: finalizeTexture(albedo, aniso, true, 3.2, 1.4),
+    normalMap: finalizeTexture(heightToNormalCanvas(height, 1.5), aniso, false, 3.2, 1.4),
+    roughnessMap: finalizeTexture(rough, aniso, false, 3.2, 1.4),
+  };
 }
 
 
@@ -2270,6 +2491,8 @@ export interface MaterialLibrary {
   hardwoodFloor: THREE.MeshStandardMaterial;
   stairWood: THREE.MeshStandardMaterial;
   curlyKoa: THREE.MeshPhysicalMaterial;
+  monkeypodSlab: THREE.MeshPhysicalMaterial;
+  rattanCane: THREE.MeshStandardMaterial;
   coralStone: THREE.MeshStandardMaterial;
   concrete: THREE.MeshStandardMaterial;
   cedarTG: THREE.MeshStandardMaterial;
@@ -2353,7 +2576,9 @@ export function createMaterialLibrary(renderer: THREE.WebGLRenderer): MaterialLi
   const mossRock = createMossRockPBR(aniso, 4.5, 1.1);
   const poolWeir = createPoolWeirMosaicPBR(aniso);
   const mtnPBR = createMountainCanopyPBR(aniso);
-  const courtTex = createMotorCourtTexture(aniso);
+  const courtPBR = createMotorCourtPBR(aniso);
+  const monkeypodPBR = createMonkeypodSlabPBR(aniso);
+  const rattanPBR = createRattanCanePBR(aniso);
   const aoTex = createContactShadowTexture();
 
   const [ptC, ptCtx] = makeCanvas(256);
@@ -2666,9 +2891,33 @@ export function createMaterialLibrary(renderer: THREE.WebGLRenderer): MaterialLi
       envMapIntensity: 0.22,
     }),
     motorCourt: new THREE.MeshStandardMaterial({
-      map: courtTex,
-      roughness: 0.9,
+      map: courtPBR.map,
+      normalMap: courtPBR.normalMap,
+      normalScale: new THREE.Vector2(0.85, 0.85),
+      roughnessMap: courtPBR.roughnessMap,
+      roughness: 0.92,
       metalness: 0.02,
+      envMapIntensity: 0.32,
+    }),
+    monkeypodSlab: new THREE.MeshPhysicalMaterial({
+      map: monkeypodPBR.map,
+      normalMap: monkeypodPBR.normalMap,
+      normalScale: new THREE.Vector2(0.75, 0.75),
+      roughnessMap: monkeypodPBR.roughnessMap,
+      roughness: 0.52,
+      metalness: 0.02,
+      clearcoat: 0.35,
+      clearcoatRoughness: 0.44,
+      envMapIntensity: 0.34,
+    }),
+    rattanCane: new THREE.MeshStandardMaterial({
+      map: rattanPBR.map,
+      normalMap: rattanPBR.normalMap,
+      normalScale: new THREE.Vector2(1.15, 1.15),
+      roughnessMap: rattanPBR.roughnessMap,
+      roughness: 0.78,
+      metalness: 0.0,
+      side: THREE.DoubleSide,
       envMapIntensity: 0.35,
     }),
     tropicalLawn: new THREE.MeshStandardMaterial({

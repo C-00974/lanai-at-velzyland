@@ -1302,6 +1302,65 @@ function createTropicalShrubBelt(scene: THREE.Scene) {
     }
   }
 
+  // 4c. Far-East & Far-West Pupukea Coastal Ironwood / Kamani Tree Line screening neighbor horizons (x = -112..-50 & +50..+112)
+  // Closes the bright open lawn strip behind beachfront neighbors in dollhouse aerials for a continuous North Shore canopy
+  const horizonTrunkMat = new THREE.MeshStandardMaterial({ color: 0x4b3d30, roughness: 0.92 });
+  const horizonTrunkGeo = new THREE.CylinderGeometry(0.18, 0.34, 4.4, 7);
+  const horizonTrunks: [number, number, number, number][] = [];
+  for (const side of [-1, 1]) {
+    for (let i = 0; i < 42; i++) {
+      const hx = side * (50 + rand() * 64);
+      const hz = -12 + rand() * 54;
+      // Keep clear of neighboring beachfront home footprints ((-68,-2), (-45,2), (43,3.5), (66,-1.5))
+      const nearWestHouse = Math.hypot(hx + 68, hz + 2) < 10.5 || Math.hypot(hx + 45, hz - 2) < 10.5;
+      const nearEastHouse = Math.hypot(hx - 66, hz + 1.5) < 10.5 || Math.hypot(hx - 43, hz - 3.5) < 10.5;
+      if (nearWestHouse || nearEastHouse) continue;
+
+      const tElev = Math.max(0, (hz - 23) / 190);
+      const groundY = Math.pow(tElev, 1.45) * 24;
+      const sc = 2.6 + rand() * 2.8;
+      const crownY = groundY + 3.0 + rand() * 2.8;
+      canopyItems.push({
+        x: hx,
+        y: crownY,
+        z: hz,
+        sx: sc * 1.48,
+        sy: sc * 0.92,
+        sz: sc * 1.48,
+        ry: rand() * Math.PI * 2,
+        tilt: (rand() - 0.5) * 0.16,
+        m: i % 4 === 0 ? 0 : i % 3 === 0 ? 2 : 1,
+      });
+      // Layered lower Kamani / Naupaka understory skirt beneath coastal ironwoods
+      shrubItems.push({
+        x: hx + (rand() - 0.5) * 2.4,
+        y: groundY + 0.85,
+        z: hz + (rand() - 0.5) * 2.4,
+        sx: 1.6 + rand() * 1.1,
+        sy: 1.1 + rand() * 0.7,
+        sz: 1.6 + rand() * 1.1,
+        ry: rand() * Math.PI * 2,
+        tilt: (rand() - 0.5) * 0.12,
+        m: i % 2 === 0 ? 1 : 2,
+      });
+      horizonTrunks.push([hx, groundY + 2.0, hz, (rand() - 0.5) * 0.14]);
+    }
+  }
+  if (horizonTrunks.length > 0) {
+    const trunkInst = new THREE.InstancedMesh(horizonTrunkGeo, horizonTrunkMat, horizonTrunks.length);
+    trunkInst.castShadow = true;
+    const td = new THREE.Object3D();
+    horizonTrunks.forEach(([tx, ty, tz, lean], idx) => {
+      td.position.set(tx, ty, tz);
+      td.rotation.set(lean, idx * 1.3, lean * 0.7);
+      td.scale.set(1, 0.9 + (idx % 4) * 0.18, 1);
+      td.updateMatrix();
+      trunkInst.setMatrixAt(idx, td.matrix);
+    });
+    trunkInst.instanceMatrix.needsUpdate = true;
+    scene.add(trunkInst);
+  }
+
   // 5. Multi-Canopy Pupukea Foothill Forest Belt (layered Kukui, Ironwood & Koa canopies — zero blob spheres!)
   for (let i = 0; i < 115; i++) {
     const fx = -118 + rand() * 236;
@@ -2760,6 +2819,111 @@ export function buildEnvironment(
   const warmStoneEdgeMat = new THREE.MeshStandardMaterial({ color: 0x8d8476, roughness: 0.86, metalness: 0.02 });
   const lavaMulchMat = new THREE.MeshStandardMaterial({ color: 0x56493d, roughness: 0.96, metalness: 0.0 });
 
+  // Lush low tropical border plantings (Hawaiian crimson Ti plants, bird's-nest ferns & dwarf Heliconia)
+  // tucked neatly along the junction where the left coral-gravel drive meets the west moss-rock retaining wall
+  {
+    const tiLeafMat = new THREE.MeshStandardMaterial({ color: 0x6b2130, roughness: 0.56, side: THREE.DoubleSide });
+    const tiEdgeMat = new THREE.MeshStandardMaterial({ color: 0x456b2e, roughness: 0.58, side: THREE.DoubleSide });
+    const fernMat = new THREE.MeshStandardMaterial({ color: 0x4e8532, roughness: 0.52, side: THREE.DoubleSide });
+    const heliLeafMat = new THREE.MeshStandardMaterial({ color: 0x2c6628, roughness: 0.54, side: THREE.DoubleSide });
+    const heliBractMat = new THREE.MeshStandardMaterial({ color: 0xd9381e, roughness: 0.44 });
+    const heliTipMat = new THREE.MeshStandardMaterial({ color: 0xf0b829, roughness: 0.46 });
+
+    // Low volcanic-mulch border strip hugging the west corner & south-west base of the moss-rock retaining wall
+    const wallBorderBed = new THREE.Mesh(new THREE.BoxGeometry(2.65, 0.022, 0.58), lavaMulchMat);
+    wallBorderBed.position.set(-11.65, 0.014, 11.56);
+    wallBorderBed.receiveShadow = true;
+    scene.add(wallBorderBed);
+
+    // Bird's-nest fern rosettes (arching lime-emerald lanceolate fronds)
+    const fernBladeGeo = new THREE.PlaneGeometry(0.11, 0.42, 1, 3);
+    const fPos = fernBladeGeo.attributes.position;
+    for (let i = 0; i < fPos.count; i++) {
+      const vy = (fPos.getY(i) + 0.21) / 0.42;
+      fPos.setX(i, fPos.getX(i) * Math.sin(vy * Math.PI) * 1.15);
+      fPos.setZ(i, Math.pow(vy, 1.8) * 0.16);
+    }
+    fernBladeGeo.computeVertexNormals();
+
+    const fernClusters: [number, number, number][] = [
+      [-13.06, 10.22, 0.92],
+      [-13.08, 11.15, 1.05],
+      [-12.42, 11.58, 0.95],
+      [-11.45, 11.58, 0.88],
+      [-10.68, 11.55, 0.82],
+    ];
+    fernClusters.forEach(([fx, fz, sc], ci) => {
+      const fg = new THREE.Group();
+      fg.position.set(fx, 0.02, fz);
+      for (let b = 0; b < 9; b++) {
+        const ang = (b / 9) * Math.PI * 2 + ci * 0.4;
+        const blade = new THREE.Mesh(fernBladeGeo, fernMat);
+        blade.scale.setScalar(sc * (0.82 + (b % 3) * 0.14));
+        blade.rotation.order = 'YXZ';
+        blade.rotation.y = ang;
+        blade.rotation.x = 0.62 + (b % 2) * 0.18;
+        blade.position.set(Math.sin(ang) * 0.06, 0.16 * sc, Math.cos(ang) * 0.06);
+        blade.castShadow = true;
+        fg.add(blade);
+      }
+      scene.add(fg);
+    });
+
+    // Hawaiian crimson & emerald Ti plant rosettes (Cordyline fruticosa) framing the retaining-wall corner
+    const tiSpots: [number, number, number, boolean][] = [
+      [-13.08, 10.68, 1.0, true],
+      [-12.82, 11.52, 0.92, true],
+      [-11.92, 11.56, 0.86, false],
+      [-11.02, 11.52, 0.90, true],
+    ];
+    tiSpots.forEach(([tx, tz, sc, crimson], idx) => {
+      const tg = new THREE.Group();
+      tg.position.set(tx, 0.02, tz);
+      const cane = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.022, 0.34 * sc, 6), lavaMulchMat);
+      cane.position.y = 0.17 * sc;
+      tg.add(cane);
+      for (let b = 0; b < 8; b++) {
+        const ang = (b / 8) * Math.PI * 2 + idx * 0.5;
+        const leaf = new THREE.Mesh(fernBladeGeo, crimson && b % 3 !== 0 ? tiLeafMat : tiEdgeMat);
+        leaf.scale.set(1.15 * sc, 1.18 * sc, 1.0);
+        leaf.rotation.order = 'YXZ';
+        leaf.rotation.y = ang;
+        leaf.rotation.x = 0.42 + (b % 3) * 0.16;
+        leaf.position.set(Math.sin(ang) * 0.05, (0.32 + (b % 2) * 0.07) * sc, Math.cos(ang) * 0.05);
+        leaf.castShadow = true;
+        tg.add(leaf);
+      }
+      scene.add(tg);
+    });
+
+    // Dwarf red-gold Heliconia shoots tucked against the west corner of the moss-rock wall
+    for (const [hx, hz, sc] of [[-12.96, 11.38, 0.95], [-12.16, 11.54, 0.88]] as [number, number, number][]) {
+      const hg = new THREE.Group();
+      hg.position.set(hx, 0.02, hz);
+      for (let l = 0; l < 4; l++) {
+        const ang = l * 1.55 + 0.3;
+        const hl = new THREE.Mesh(fernBladeGeo, heliLeafMat);
+        hl.scale.set(1.25 * sc, 1.48 * sc, 1.0);
+        hl.rotation.order = 'YXZ';
+        hl.rotation.y = ang;
+        hl.rotation.x = 0.34 + (l % 2) * 0.14;
+        hl.position.set(Math.sin(ang) * 0.06, 0.36 * sc, Math.cos(ang) * 0.06);
+        hl.castShadow = true;
+        hg.add(hl);
+      }
+      // Lobster-claw crimson & gold bract spike
+      const bract = new THREE.Mesh(new THREE.ConeGeometry(0.036 * sc, 0.18 * sc, 6), heliBractMat);
+      bract.position.set(0.03, 0.56 * sc, 0.02);
+      bract.rotation.z = -0.18;
+      hg.add(bract);
+      const tip = new THREE.Mesh(new THREE.ConeGeometry(0.022 * sc, 0.07 * sc, 6), heliTipMat);
+      tip.position.set(0.045, 0.65 * sc, 0.02);
+      tip.rotation.z = -0.18;
+      hg.add(tip);
+      scene.add(hg);
+    }
+  }
+
   // Subtle sun-baked volcanic soil planting pocket tucked cleanly at the moss-rock wall corner (no harsh dark ovals on gravel)
   const cornerBed = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 1.05, 0.024, 18), lavaMulchMat);
   cornerBed.scale.set(1.05, 1, 0.92);
@@ -3369,6 +3533,16 @@ export function buildEnvironment(
     [26.5, 18.5, 12.2, 1.4, 1.2, 20],
     [-14.5, 34.0, 13.0, -1.1, 0.8, 21],
     [16.0, 35.5, 12.5, 1.2, 0.9, 22],
+    // Far-west & far-east Velzyland coastal horizon coconut palm clusters framing neighboring parcels
+    [-55.5, -14.5, 12.2, -2.0, -1.6, 23],
+    [-61.0, 12.5, 11.4, -1.4, 0.9, 24],
+    [-77.5, -11.0, 13.2, -2.3, -1.5, 25],
+    [-82.0, 9.5, 11.8, -1.6, 1.1, 26],
+    [-91.5, -3.5, 12.6, -1.9, -0.8, 27],
+    [54.0, -14.0, 12.0, 2.1, -1.5, 28],
+    [60.5, 11.0, 11.6, 1.5, 1.0, 29],
+    [76.0, -10.5, 12.8, 2.2, -1.4, 30],
+    [84.5, 8.0, 11.5, 1.6, 0.9, 31],
   ];
 
   const palmCrowns: THREE.Object3D[] = [];
