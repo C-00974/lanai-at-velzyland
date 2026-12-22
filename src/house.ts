@@ -467,40 +467,44 @@ function buildGarageDoorD1(
   g.position.set(x, yBase, z);
   if (facingZ === -1) g.rotation.y = Math.PI;
 
-  // Recessed bronze perimeter jambs & header reveal
-  addBox(g, w + 0.22, 0.14, 0.3, 0, h + 0.07, -0.04, mats.bronzeMetal);
-  addBox(g, 0.12, h + 0.14, 0.3, -w / 2 - 0.05, h / 2, -0.04, mats.bronzeMetal);
-  addBox(g, 0.12, h + 0.14, 0.3, w / 2 + 0.05, h / 2, -0.04, mats.bronzeMetal);
+  // Recessed bronze perimeter jambs & header reveal (proud of garage wall face so door never clips!)
+  const zFace = 0.075;
+  addBox(g, w + 0.22, 0.14, 0.26, 0, h + 0.07, zFace + 0.02, mats.bronzeMetal);
+  addBox(g, 0.12, h + 0.14, 0.26, -w / 2 - 0.05, h / 2, zFace + 0.02, mats.bronzeMetal);
+  addBox(g, 0.12, h + 0.14, 0.26, w / 2 + 0.05, h / 2, zFace + 0.02, mats.bronzeMetal);
 
-  // 4 lower horizontal Western Red Cedar sectional panels with crisp shadow joints
+  // Dark interior recess backing behind top glass lites (gives crisp dark frosted window contrast as in entry4.jpg)
+  addBox(g, w - 0.04, h - 0.04, 0.04, 0, h / 2, zFace - 0.03, mats.darkSteel, false, false);
+
+  // 4 lower horizontal Western Red Cedar sectional panels with crisp shadow joints (entry4.jpg!)
   const lowerH = h * 0.78;
   const secH = lowerH / 4;
   for (let i = 0; i < 4; i++) {
-    addBox(g, w - 0.04, secH - 0.018, 0.07, 0, i * secH + secH / 2, -0.06, mats.cedarTG);
+    addBox(g, w - 0.04, secH - 0.02, 0.07, 0, i * secH + secH / 2, zFace, mats.cedarTG);
     // Horizontal plank seam reveal
-    addBox(g, w - 0.02, 0.016, 0.075, 0, (i + 1) * secH, -0.058, mats.bronzeMetal, false, false);
+    addBox(g, w - 0.02, 0.018, 0.076, 0, (i + 1) * secH, zFace + 0.004, mats.bronzeMetal, false, false);
   }
 
-  // Top section: cedar header/rail framing 6 distinct horizontal clear glass lites (entry5.jpg!)
+  // Top section: cedar header/rail framing 6 distinct horizontal dark-tinted transom glass lites (entry4.jpg!)
   const topY = lowerH;
   const topH = h - lowerH;
-  addBox(g, w - 0.04, 0.085, 0.07, 0, h - 0.042, -0.06, mats.cedarTG);
-  addBox(g, w - 0.04, 0.085, 0.07, 0, topY + 0.042, -0.06, mats.cedarTG);
+  addBox(g, w - 0.04, 0.09, 0.07, 0, h - 0.045, zFace, mats.cedarTG);
+  addBox(g, w - 0.04, 0.09, 0.07, 0, topY + 0.045, zFace, mats.cedarTG);
   const liteCount = 6;
-  const liteH = topH - 0.17;
+  const liteH = topH - 0.18;
   const liteW = (w - 0.18) / liteCount;
   for (let i = 0; i < liteCount; i++) {
     const lx = -w / 2 + 0.09 + (i + 0.5) * liteW;
     const lite = new THREE.Mesh(new THREE.BoxGeometry(liteW - 0.065, liteH, 0.024), mats.architecturalGlass);
-    lite.position.set(lx, topY + topH / 2, -0.055);
+    lite.position.set(lx, topY + topH / 2, zFace + 0.012);
     g.add(lite);
-    // Crisp dark bronze/cedar stile between lites
+    // Crisp cedar stile between lites
     if (i < liteCount - 1) {
-      addBox(g, 0.065, liteH + 0.02, 0.07, lx + liteW / 2, topY + topH / 2, -0.06, mats.cedarTG);
+      addBox(g, 0.065, liteH + 0.02, 0.07, lx + liteW / 2, topY + topH / 2, zFace, mats.cedarTG);
     }
   }
-  addBox(g, 0.09, liteH + 0.02, 0.07, -w / 2 + 0.045, topY + topH / 2, -0.06, mats.cedarTG);
-  addBox(g, 0.09, liteH + 0.02, 0.07, w / 2 - 0.045, topY + topH / 2, -0.06, mats.cedarTG);
+  addBox(g, 0.09, liteH + 0.02, 0.07, -w / 2 + 0.045, topY + topH / 2, zFace, mats.cedarTG);
+  addBox(g, 0.09, liteH + 0.02, 0.07, w / 2 - 0.045, topY + topH / 2, zFace, mats.cedarTG);
 
   parent.add(g);
 }
@@ -1139,9 +1143,44 @@ export function buildHouse(scene: THREE.Scene, mats: MaterialLibrary): HouseSyst
   buildSwingDoor(root, -11.4, 0, -0.19, 0.914, 2.032, 'x', mats, 0.0);
   buildSwingDoor(root, -5.36, 0, 2.4, 0.914, 2.032, 'z', mats, 0.0);
 
-  // Coral-stone garden planter retaining walls flanking the Garden Stair (entry5.jpg & A009)
-  addBox(root, 9.6, 1.05, 1.5, -8.1, 0.525, 10.6, mats.coralStone);
-  addBox(root, 10.8, 1.05, 1.5, 4.9, 0.525, 10.6, mats.coralStone);
+  // Hawaiian moss-rock fieldstone garden planter retaining walls flanking the Garden Stair (entry4.jpg & A009)
+  addBox(root, 9.6, 1.02, 1.55, -8.1, 0.51, 10.6, mats.mossRock);
+  addBox(root, 9.72, 0.07, 1.66, -8.1, 1.055, 10.6, mats.coralStone);
+  addBox(root, 10.8, 1.02, 1.55, 4.9, 0.51, 10.6, mats.mossRock);
+  addBox(root, 10.92, 0.07, 1.66, 4.9, 1.055, 10.6, mats.coralStone);
+
+  // 3-Tier Stepped Cascading Entry Water Feature beside the Garden Stair (entry4.jpg!)
+  const cascadeBaseX = -3.65;
+  const cascadeBaseZ = 11.48;
+  for (let t = 0; t < 3; t++) {
+    const tierW = 1.65 - t * 0.14;
+    const tierH = 0.42 + (2 - t) * 0.34;
+    const tierZ = cascadeBaseZ - (2 - t) * 0.42;
+    addBox(root, tierW, tierH, 0.46, cascadeBaseX, tierH / 2, tierZ, mats.mossRock);
+    addBox(root, tierW + 0.06, 0.045, 0.50, cascadeBaseX, tierH + 0.02, tierZ, mats.basaltRock);
+    // Shimmering turquoise cascade water sheet spilling over front lip
+    const waterLip = new THREE.Mesh(
+      new THREE.PlaneGeometry(tierW - 0.16, 0.34),
+      mats.poolWeirMosaic
+    );
+    waterLip.position.set(cascadeBaseX, tierH - 0.16, tierZ + 0.24);
+    root.add(waterLip);
+  }
+
+  // Subtle architectural contact-AO shadow decals grounding key interior piers & Y-stair base at midday
+  const addAO = (x: number, y: number, z: number, w: number, d: number, opacity = 0.58) => {
+    const mat = mats.aoShadow.clone();
+    mat.opacity = opacity;
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d).rotateX(-Math.PI / 2), mat);
+    m.position.set(x, y + 0.008, z);
+    root.add(m);
+  };
+  // Ground main interior structural columns on F (Main Floor)
+  for (const [cx, cz] of [[0, 0], [6.096, 0], [12.192, 0], [0, -6.096], [6.096, -6.096], [12.192, -6.096], [0, 6.096], [6.096, 6.096]]) {
+    addAO(cx, F, cz, 1.55, 1.55, 0.48);
+  }
+  // Ground Y-staircase lower atrium footprint & planter base
+  addAO(1.8, F, 2.2, 4.4, 3.8, 0.46);
 
   // Garden Entry Stair (x = -1.97, z = 13.94 -> 9.10, 2.04 m wide, 15 rises)
   for (let i = 0; i < 15; i++) {

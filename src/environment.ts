@@ -35,17 +35,17 @@ const TIME_CONFIGS: Record<
   }
 > = {
   midday: {
-    elevation: 46,
-    azimuth: -136,
-    sunColor: 0xfff6e3,
-    sunIntensity: 2.25,
-    hemiSky: 0x72bef0,
-    hemiGround: 0xa8865c,
-    hemiIntensity: 0.48,
+    elevation: 45,
+    azimuth: -134,
+    sunColor: 0xfff5e0,
+    sunIntensity: 2.42,
+    hemiSky: 0x76c0f0,
+    hemiGround: 0x946f45,
+    hemiIntensity: 0.36,
     fogColor: 0xbde0f2,
-    fogDensity: 0.00145,
-    exposure: 0.96,
-    interiorGlow: 0.48,
+    fogDensity: 0.00155,
+    exposure: 0.91,
+    interiorGlow: 0.64,
     oceanDeep: [0.015, 0.16, 0.40],
     oceanShallow: [0.07, 0.68, 0.72],
     oceanReef: [0.03, 0.25, 0.30],
@@ -110,29 +110,40 @@ const TIME_CONFIGS: Record<
 
 function createRingedPalmTrunkTexture(): THREE.CanvasTexture {
   const c = document.createElement('canvas');
-  c.width = 256;
-  c.height = 512;
+  c.width = 512;
+  c.height = 1024;
   const ctx = c.getContext('2d')!;
-  ctx.fillStyle = '#826e5c';
-  ctx.fillRect(0, 0, 256, 512);
+  // Weathered coastal silver-grey & warm tan coconut bark (matching IMG_1354.jpeg)
+  ctx.fillStyle = '#8b8072';
+  ctx.fillRect(0, 0, 512, 1024);
   let s = 919;
   const rand = () => {
     s = (s * 16807) % 2147483647;
     return (s - 1) / 2147483646;
   };
-  for (let y = 0; y < 512; y += 14) {
-    const shade = (rand() - 0.5) * 24;
-    ctx.fillStyle = 'rgb(' + ((132 + shade) | 0) + ',' + ((114 + shade * 0.85) | 0) + ',' + ((94 + shade * 0.75) | 0) + ')';
-    ctx.fillRect(0, y, 256, 11);
-    ctx.fillStyle = 'rgba(54, 42, 32, 0.68)';
-    ctx.fillRect(0, y + 11, 256, 3);
-    ctx.fillStyle = 'rgba(186, 170, 148, 0.25)';
-    ctx.fillRect(0, y + 1, 256, 2);
+  for (let y = 0; y < 1024; y += 16) {
+    const shade = (rand() - 0.5) * 28;
+    const warm = (rand() - 0.5) * 10;
+    const r = Math.max(40, Math.min(220, (142 + shade + warm) | 0));
+    const g = Math.max(40, Math.min(220, (133 + shade + warm * 0.5) | 0));
+    const b = Math.max(40, Math.min(220, (120 + shade) | 0));
+    ctx.fillStyle = `rgb(${r},${g},${b})`;
+    ctx.fillRect(0, y, 512, 12);
+    ctx.fillStyle = 'rgba(48, 40, 32, 0.72)';
+    ctx.fillRect(0, y + 12, 512, 3);
+    ctx.fillStyle = 'rgba(205, 196, 182, 0.34)';
+    ctx.fillRect(0, y + 1, 512, 2);
+  }
+  for (let i = 0; i < 1400; i++) {
+    const x = rand() * 512;
+    const y = rand() * 1024;
+    ctx.fillStyle = rand() > 0.5 ? 'rgba(42,36,30,0.22)' : 'rgba(195,192,182,0.18)';
+    ctx.fillRect(x, y, 1 + rand() * 2, 6 + rand() * 14);
   }
   const tex = new THREE.CanvasTexture(c);
   tex.wrapS = THREE.RepeatWrapping;
   tex.wrapT = THREE.RepeatWrapping;
-  tex.repeat.set(1, 3);
+  tex.repeat.set(1, 3.2);
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
 }
@@ -150,21 +161,21 @@ function createCoconutPalm(
   const group = new THREE.Group();
 
   const p0 = new THREE.Vector3(0, 0, 0);
-  const p1 = new THREE.Vector3(leanX * 0.28, height * 0.34, leanZ * 0.28);
-  const p2 = new THREE.Vector3(leanX * 0.72, height * 0.72, leanZ * 0.72);
+  const p1 = new THREE.Vector3(leanX * 0.25, height * 0.33, leanZ * 0.25);
+  const p2 = new THREE.Vector3(leanX * 0.70, height * 0.72, leanZ * 0.70);
   const p3 = new THREE.Vector3(leanX, height, leanZ);
   const curve = new THREE.CatmullRomCurve3([p0, p1, p2, p3]);
 
-  const segs = 22;
-  const radial = 8;
-  const trunkGeo = new THREE.TubeGeometry(curve, segs, 0.23, radial, false);
+  const segs = 26;
+  const radial = 10;
+  const trunkGeo = new THREE.TubeGeometry(curve, segs, 0.22, radial, false);
   const pos = trunkGeo.attributes.position;
   for (let i = 0; i <= segs; i++) {
     const t = i / segs;
     const center = curve.getPointAt(t);
-    const flare = t < 0.12 ? (0.12 - t) * 2.2 : 0;
-    const ring = 1 + Math.sin(t * 62) * 0.055;
-    const scale = (1.32 + flare - t * 0.74) * ring;
+    const flare = t < 0.14 ? (0.14 - t) * 2.4 : 0;
+    const ring = 1 + Math.sin(t * 78) * 0.045;
+    const scale = (1.34 + flare - t * 0.72) * ring;
     for (let j = 0; j <= radial; j++) {
       const idx = i * (radial + 1) + j;
       const vx = pos.getX(idx) - center.x;
@@ -184,66 +195,150 @@ function createCoconutPalm(
   crown.userData.swayPhase = seed * 1.7;
   group.add(crown);
 
-  for (let c = 0; c < 7; c++) {
-    const ang = (c / 7) * Math.PI * 2 + seed;
-    const nut = new THREE.Mesh(new THREE.SphereGeometry(0.115, 8, 6), coconutMat);
+  const crownCollar = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.18, 0.23, 0.52, 8),
+    coconutMat
+  );
+  crownCollar.position.set(0, -0.14, 0);
+  crown.add(crownCollar);
+
+  for (let c = 0; c < 10; c++) {
+    const ang = (c / 10) * Math.PI * 2 + seed;
+    const nut = new THREE.Mesh(new THREE.SphereGeometry(0.11, 8, 6), coconutMat);
     nut.scale.set(0.88, 1.18, 0.88);
-    nut.position.set(Math.cos(ang) * 0.23, -0.18 - (c % 2) * 0.11, Math.sin(ang) * 0.23);
+    nut.position.set(Math.cos(ang) * 0.24, -0.22 - (c % 3) * 0.09, Math.sin(ang) * 0.24);
     crown.add(nut);
   }
 
-  const buildTier = (count: number, tierType: 'upper' | 'lower', mat: THREE.Material) => {
+  let sRng = Math.floor(seed * 9973 + 137) & 0x7fffffff;
+  const rand = () => {
+    sRng = (sRng * 16807) % 2147483647;
+    return (sRng - 1) / 2147483646;
+  };
+
+  const buildTier = (count: number, tierType: 'upper' | 'mid' | 'lower', mat: THREE.Material) => {
     const frondPositions: number[] = [];
     const frondNormals: number[] = [];
+    const frondColors: number[] = [];
     const frondIndices: number[] = [];
     let vOff = 0;
 
-    const addTri = (a: THREE.Vector3, b: THREE.Vector3, c: THREE.Vector3) => {
+    const addTri = (
+      a: THREE.Vector3,
+      b: THREE.Vector3,
+      c: THREE.Vector3,
+      ca: [number, number, number],
+      cb: [number, number, number],
+      cc: [number, number, number]
+    ) => {
       const ab = new THREE.Vector3().subVectors(b, a);
       const ac = new THREE.Vector3().subVectors(c, a);
-      const n = new THREE.Vector3().crossVectors(ab, ac).normalize();
+      const n = new THREE.Vector3().crossVectors(ab, ac);
+      if (n.lengthSq() > 1e-8) n.normalize();
+      else n.set(0, 1, 0);
       frondPositions.push(a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z);
       frondNormals.push(n.x, n.y, n.z, n.x, n.y, n.z, n.x, n.y, n.z);
+      frondColors.push(ca[0], ca[1], ca[2], cb[0], cb[1], cb[2], cc[0], cc[1], cc[2]);
       frondIndices.push(vOff, vOff + 1, vOff + 2);
       vOff += 3;
     };
 
     for (let f = 0; f < count; f++) {
       const isUp = tierType === 'upper';
-      const yaw = (f / count) * Math.PI * 2 + seed * 0.9 + (isUp ? 0.32 : 0);
-      const length = isUp ? 2.45 + (f % 3) * 0.25 : 3.4 + (f % 4) * 0.24;
-      const lift = isUp ? 1.38 : 0.52;
-      const droop = isUp ? 1.05 : 2.15;
+      const isMid = tierType === 'mid';
+      const yawJitter = (rand() - 0.5) * 0.28;
+      const yaw = (f / count) * Math.PI * 2 + seed * 0.9 + (isUp ? 0.35 : isMid ? 0.16 : 0) + yawJitter;
+      const length = isUp ? 2.6 + rand() * 0.5 : isMid ? 3.55 + rand() * 0.55 : 3.85 + rand() * 0.65;
+      const lift = isUp ? 1.85 + rand() * 0.3 : isMid ? 1.05 + rand() * 0.25 : 0.38 + rand() * 0.22;
+      const droop = isUp ? 1.25 : isMid ? 2.15 : 2.95;
 
       const dirX = Math.cos(yaw);
       const dirZ = Math.sin(yaw);
       const sideX = -dirZ;
       const sideZ = dirX;
+      const roll = (rand() - 0.5) * 0.32;
+      const sunBleach = tierType === 'lower' ? 0.22 + rand() * 0.24 : isMid ? 0.08 + rand() * 0.1 : 0.0;
+
+      // Linear-space PBR tropical palm greens (deep emerald base -> lush olive mid -> warm sun-kissed tips)
+      const baseCol: [number, number, number] = isUp
+        ? [0.045, 0.145, 0.018]
+        : isMid
+          ? [0.032, 0.105, 0.014]
+          : [0.026, 0.082, 0.012];
+      const midCol: [number, number, number] = isUp
+        ? [0.085, 0.225, 0.028]
+        : isMid
+          ? [0.062, 0.172, 0.022]
+          : [0.058 + sunBleach * 0.14, 0.135 + sunBleach * 0.06, 0.018];
+      const tipCol: [number, number, number] = [
+        Math.min(1, midCol[0] + 0.075 + sunBleach * 0.22),
+        Math.min(1, midCol[1] + 0.065 + sunBleach * 0.11),
+        Math.min(1, midCol[2] + 0.015 + sunBleach * 0.04),
+      ];
+      const rachisCol: [number, number, number] = [0.16, 0.19, 0.04];
 
       const rachisPts: THREE.Vector3[] = [];
-      const steps = 13;
+      const steps = 16;
       for (let s = 0; s <= steps; s++) {
         const t = s / steps;
         const r = t * length;
-        const y = lift * t - droop * t * t;
-        rachisPts.push(new THREE.Vector3(dirX * r, y, dirZ * r));
+        const y = lift * Math.pow(t, 0.78) - droop * Math.pow(t, 2.15);
+        const swayLat = Math.sin(t * Math.PI) * roll * 0.35;
+        rachisPts.push(new THREE.Vector3(dirX * r + sideX * swayLat, y, dirZ * r + sideZ * swayLat));
       }
 
-      for (let s = 1; s < steps; s++) {
+      for (let s = 0; s < steps; s++) {
+        const t = s / steps;
+        const w0 = (1 - t * 0.82) * 0.045;
+        const w1 = (1 - ((s + 1) / steps) * 0.82) * 0.045;
+        const pA = rachisPts[s];
+        const pB = rachisPts[s + 1];
+        const aL = pA.clone().add(new THREE.Vector3(sideX * -w0, 0.015, sideZ * -w0));
+        const aR = pA.clone().add(new THREE.Vector3(sideX * w0, 0.015, sideZ * w0));
+        const bL = pB.clone().add(new THREE.Vector3(sideX * -w1, 0.01, sideZ * -w1));
+        const bR = pB.clone().add(new THREE.Vector3(sideX * w1, 0.01, sideZ * w1));
+        addTri(aL, aR, bR, rachisCol, rachisCol, rachisCol);
+        addTri(aL, bR, bL, rachisCol, rachisCol, rachisCol);
+      }
+
+      for (let s = 2; s < steps; s++) {
         const t = s / steps;
         const pA = rachisPts[s];
         const pNext = rachisPts[s + 1];
-        const leafLen = Math.sin(t * Math.PI) * 0.96 + 0.14;
-        const leafDrop = 0.20 + t * 0.38;
+        const env = Math.sin(Math.pow((t - 0.08) / 0.92, 0.82) * Math.PI);
+        const leafLen = Math.max(0.18, env * (isUp ? 0.82 : 1.05));
+        const midLift = isUp ? 0.14 : 0.07;
+        const tipDrop = (isUp ? 0.28 : 0.48) + t * 0.42;
 
         for (const side of [-1, 1]) {
           const base1 = pA.clone();
-          const base2 = pA.clone().lerp(pNext, 0.72);
+          const base2 = pA.clone().lerp(pNext, 0.68);
+          const fwdShift = 0.26 + t * 0.22;
+          const midPt = pA
+            .clone()
+            .lerp(pNext, 0.55)
+            .add(
+              new THREE.Vector3(
+                sideX * side * leafLen * 0.54 + dirX * fwdShift * 0.38,
+                midLift - tipDrop * 0.24,
+                sideZ * side * leafLen * 0.54 + dirZ * fwdShift * 0.38
+              )
+            );
+          const midPt2 = midPt.clone().add(new THREE.Vector3(dirX * 0.055, -0.015, dirZ * 0.055));
           const tip = pA
             .clone()
-            .lerp(pNext, 0.98)
-            .add(new THREE.Vector3(sideX * side * leafLen, -leafDrop, sideZ * side * leafLen));
-          addTri(base1, base2, tip);
+            .lerp(pNext, 0.95)
+            .add(
+              new THREE.Vector3(
+                sideX * side * leafLen + dirX * fwdShift,
+                -tipDrop,
+                sideZ * side * leafLen + dirZ * fwdShift
+              )
+            );
+
+          addTri(base1, base2, midPt2, baseCol, baseCol, midCol);
+          addTri(base1, midPt2, midPt, baseCol, midCol, midCol);
+          addTri(midPt, midPt2, tip, midCol, midCol, tipCol);
         }
       }
     }
@@ -251,6 +346,7 @@ function createCoconutPalm(
     const frondsGeo = new THREE.BufferGeometry();
     frondsGeo.setAttribute('position', new THREE.Float32BufferAttribute(frondPositions, 3));
     frondsGeo.setAttribute('normal', new THREE.Float32BufferAttribute(frondNormals, 3));
+    frondsGeo.setAttribute('color', new THREE.Float32BufferAttribute(frondColors, 3));
     frondsGeo.setIndex(frondIndices);
     const frondsMesh = new THREE.Mesh(frondsGeo, mat);
     frondsMesh.castShadow = true;
@@ -258,8 +354,9 @@ function createCoconutPalm(
     crown.add(frondsMesh);
   };
 
-  buildTier(9, 'upper', frondMatUpper);
-  buildTier(13, 'lower', frondMatLower);
+  buildTier(8, 'upper', frondMatUpper);
+  buildTier(10, 'mid', frondMatUpper);
+  buildTier(10, 'lower', frondMatLower);
 
   return group;
 }
@@ -1877,12 +1974,12 @@ export function buildEnvironment(
   sunLight.shadow.mapSize.set(2048, 2048);
   sunLight.shadow.camera.near = 2;
   sunLight.shadow.camera.far = 120;
-  sunLight.shadow.camera.left = -30;
-  sunLight.shadow.camera.right = 30;
-  sunLight.shadow.camera.top = 24;
-  sunLight.shadow.camera.bottom = -24;
-  sunLight.shadow.bias = -0.0003;
-  sunLight.shadow.normalBias = 0.028;
+  sunLight.shadow.camera.left = -27;
+  sunLight.shadow.camera.right = 27;
+  sunLight.shadow.camera.top = 22;
+  sunLight.shadow.camera.bottom = -22;
+  sunLight.shadow.bias = -0.00025;
+  sunLight.shadow.normalBias = 0.022;
   scene.add(sunLight);
   scene.add(sunLight.target);
   sunLight.target.position.set(2, 2.5, -2);
@@ -1904,15 +2001,24 @@ export function buildEnvironment(
   addWarmLight(12.2, LEVELS.UPPER + 2.4, -1.5, 0xffe1b5, 5.0, 14);
   addWarmLight(17.1, LEVELS.UPPER + 2.5, 1.8, 0xffe5be, 6.5, 12);
   addWarmLight(-1.5, LEVELS.MAIN - 0.1, -13.2, 0x45e8f0, 4.5, 14);
+  // Warm indirect architectural bounce lights (cedar ceiling & travertine floor radiosity fill at midday)
+  const addBounceLight = (x: number, y: number, z: number, color: number, intensity: number, dist: number) => {
+    const pt = new THREE.PointLight(color, intensity, dist, 1.6);
+    pt.position.set(x, y, z);
+    scene.add(pt);
+  };
+  addBounceLight(3.2, LEVELS.MAIN + 1.35, -1.6, 0xffd59c, 2.6, 11);
+  addBounceLight(9.8, LEVELS.MAIN + 1.55, 1.2, 0xffcf8e, 2.8, 12);
+  addBounceLight(1.6, LEVELS.MAIN + 1.8, 2.6, 0xffd699, 2.4, 11);
+  addBounceLight(16.8, LEVELS.UPPER + 1.4, 2.6, 0xffe0b5, 2.2, 9);
 
   const fog = new THREE.FogExp2(0xcfe8f5, 0.0018);
   scene.fog = fog;
 
-  // Lush Pupukea coastal ground plane
+  // Rich Textured North Shore Hawaiian Tropical Grass Lawn (PBR map + normal + roughness)
   const lawnGeo = new THREE.PlaneGeometry(580, 185);
   lawnGeo.rotateX(-Math.PI / 2);
-  const lawnMat = new THREE.MeshStandardMaterial({ color: 0x3b6327, roughness: 0.95 });
-  const lawn = new THREE.Mesh(lawnGeo, lawnMat);
+  const lawn = new THREE.Mesh(lawnGeo, mats.tropicalLawn);
   lawn.position.set(0, -0.06, 84);
   lawn.receiveShadow = true;
   scene.add(lawn);
@@ -2121,46 +2227,145 @@ export function buildEnvironment(
     vertexShader: CAUSTIC_VERT,
     fragmentShader: WEIR_FRAG,
   });
-  const weirSheet = new THREE.Mesh(new THREE.PlaneGeometry(pw - 0.45, shellH - 0.16), weirShaderMat);
+  // Shimmering turquoise glass mosaic waterfall weir cladding behind animated water curtain (1.4.jpg & 2.4.jpg!)
+  const weirMosaic = new THREE.Mesh(
+    new THREE.PlaneGeometry(pw - 0.24, shellH - 0.08),
+    mats.poolWeirMosaic
+  );
+  weirMosaic.rotation.y = Math.PI;
+  weirMosaic.position.set(px, (shellH - 0.08) / 2, pz - pd / 2 - 0.145);
+  poolGroup.add(weirMosaic);
+
+  const weirSheet = new THREE.Mesh(new THREE.PlaneGeometry(pw - 0.38, shellH - 0.14), weirShaderMat);
   weirSheet.rotation.y = Math.PI;
-  weirSheet.position.set(px, (shellH - 0.16) / 2, pz - pd / 2 - 0.165);
+  weirSheet.position.set(px, (shellH - 0.14) / 2, pz - pd / 2 - 0.168);
   poolGroup.add(weirSheet);
+
+  // Raised Hawaiian moss-rock oceanfront planter bed flanking east end of pool (1.4.jpg!)
+  const eastPoolPlanter = new THREE.Mesh(new THREE.BoxGeometry(6.8, 0.88, 2.2), mats.mossRock);
+  eastPoolPlanter.position.set(px + pw / 2 + 3.6, 0.44, pz - 0.35);
+  eastPoolPlanter.castShadow = true;
+  eastPoolPlanter.receiveShadow = true;
+  poolGroup.add(eastPoolPlanter);
   scene.add(poolGroup);
 
-  // Sculpted Pupukea / Ko'olau Volcanic Ridgeline with Eroded Pali Flutes & Valleys
-  const ridgeGeo = new THREE.PlaneGeometry(600, 210, 128, 48);
+  // Photographic Pupukea / Ko'olau Volcanic Ridgeline with Eroded Pali Flutes, Strata & Atmospheric Depth Haze
+  const ridgeGeo = new THREE.PlaneGeometry(620, 220, 160, 64);
   ridgeGeo.rotateX(-Math.PI / 2);
   const rPos = ridgeGeo.attributes.position;
+  const rColors = new Float32Array(rPos.count * 3);
+  const ridgeHeightAt = (x: number, zLocal: number) => {
+    const t = Math.max(0, (zLocal + 110) / 220);
+    const valley = Math.sin(x * 0.017 + 0.5) * 15.5 + Math.cos(x * 0.041 - zLocal * 0.018) * 8.2;
+    const flute = Math.pow(Math.abs(Math.sin(x * 0.054 + Math.sin(zLocal * 0.030) * 1.7)), 0.68) * 15.0;
+    const spur = Math.abs(Math.cos(x * 0.105 + zLocal * 0.042)) * 4.8;
+    const crag = Math.sin(x * 0.21 + zLocal * 0.14) * 2.1 + Math.cos(x * 0.35 - zLocal * 0.23) * 1.25;
+    return Math.pow(t, 1.32) * (36 + valley + flute + spur + crag) - 0.35;
+  };
   for (let i = 0; i < rPos.count; i++) {
     const x = rPos.getX(i);
     const z = rPos.getZ(i);
-    const t = Math.max(0, (z + 105) / 210);
-    // Sharp Ko'olau eroded ridge flutes, terraced valleys & volcanic pali crags
-    const valley = Math.sin(x * 0.019 + 0.5) * 14.0 + Math.cos(x * 0.044 - z * 0.018) * 7.5;
-    const flute = Math.pow(Math.abs(Math.sin(x * 0.056 + Math.sin(z * 0.032) * 1.6)), 0.72) * 13.5;
-    const spur = Math.abs(Math.cos(x * 0.11 + z * 0.045)) * 4.2;
-    const crag = Math.sin(x * 0.22 + z * 0.15) * 1.9 + Math.cos(x * 0.34 - z * 0.24) * 1.1;
-    const h = Math.pow(t, 1.38) * (34 + valley + flute + spur + crag);
-    rPos.setY(i, h - 0.35);
+    const t = Math.max(0, (z + 110) / 220);
+    const h = ridgeHeightAt(x, z);
+    rPos.setY(i, h);
+    const hx = ridgeHeightAt(x + 2.2, z) - h;
+    const hz = ridgeHeightAt(x, z + 2.2) - h;
+    const slope = Math.min(1, Math.sqrt(hx * hx + hz * hz) / 2.6);
+    const elev = Math.min(1, Math.max(0, h / 56));
+    const haze = Math.pow(t, 1.55) * 0.34;
+    let cr = 0.78 + elev * 0.14 - (1 - elev) * 0.10 + slope * 0.16;
+    let cg = 0.84 + elev * 0.10 - slope * 0.08;
+    let cb = 0.76 + elev * 0.14 + slope * 0.06;
+    cr = cr * (1 - haze) + 0.62 * haze;
+    cg = cg * (1 - haze) + 0.76 * haze;
+    cb = cb * (1 - haze) + 0.86 * haze;
+    rColors[i * 3] = cr;
+    rColors[i * 3 + 1] = cg;
+    rColors[i * 3 + 2] = cb;
   }
+  ridgeGeo.setAttribute('color', new THREE.BufferAttribute(rColors, 3));
   ridgeGeo.computeVertexNormals();
   const ridge = new THREE.Mesh(ridgeGeo, mats.mountainCanopy);
-  ridge.position.set(0, 0, 124);
+  ridge.position.set(0, 0, 126);
   scene.add(ridge);
 
-  // Sculpted Ringed Coconut Palms (varied heights & authentic ocean-breeze lean)
+  // Layered Hillside Tropical Canopy Clusters (alpha-tested leafy foliage cards — zero low-poly facets!)
+  {
+    const rngH = makeBotanicalRng(5501);
+    const hillFoliageTex = createTropicalSprayTexture('canopy', 5511);
+    // Build crossed-card organic leafy tree crown cluster (3 intersecting arched cards)
+    const cardGeos: THREE.BufferGeometry[] = [];
+    for (let k = 0; k < 3; k++) {
+      const g = new THREE.PlaneGeometry(11.5, 7.2, 2, 2);
+      const p = g.attributes.position;
+      for (let vi = 0; vi < p.count; vi++) {
+        const px = p.getX(vi);
+        const py = p.getY(vi);
+        p.setZ(vi, -Math.pow(px / 5.75, 2) * 1.2 - Math.pow(py / 3.6, 2) * 0.6);
+      }
+      g.translate(0, 3.1, 0);
+      g.rotateY((k / 3) * Math.PI);
+      g.computeVertexNormals();
+      cardGeos.push(g);
+    }
+    const crownGeo = mergeIndexedGeometries(cardGeos);
+    const crownMat = new THREE.MeshStandardMaterial({
+      map: hillFoliageTex,
+      alphaTest: 0.42,
+      roughness: 0.92,
+      metalness: 0.0,
+      side: THREE.DoubleSide,
+    });
+    const crownCount = 260;
+    const crowns = new THREE.InstancedMesh(crownGeo, crownMat, crownCount);
+    const dummy = new THREE.Object3D();
+    const colTmp = new THREE.Color();
+    for (let i = 0; i < crownCount; i++) {
+      const rx = -210 + rngH() * 420;
+      const rzLocal = -68 + rngH() * 165;
+      const ry = ridgeHeightAt(rx, rzLocal);
+      const tDist = Math.max(0, (rzLocal + 110) / 220);
+      dummy.position.set(rx, Math.max(0.5, ry - 0.8), 126 + rzLocal);
+      const sc = 0.72 + rngH() * 1.18;
+      // Slightly taller silhouette near ridge crest (evoking Pupukea ironwood/Cook pine tree line)
+      const tall = tDist > 0.62 ? 1.25 + rngH() * 0.55 : 0.75 + rngH() * 0.35;
+      dummy.scale.set(sc, sc * tall, sc);
+      dummy.rotation.y = rngH() * Math.PI * 2;
+      dummy.updateMatrix();
+      crowns.setMatrixAt(i, dummy.matrix);
+      const pick = rngH();
+      const haze = Math.pow(tDist, 1.6) * 0.32;
+      let rr = pick < 0.38 ? 0.55 : pick < 0.75 ? 0.74 : 0.86;
+      let gg = pick < 0.38 ? 0.66 : pick < 0.75 ? 0.82 : 0.92;
+      let bb = pick < 0.38 ? 0.52 : pick < 0.75 ? 0.62 : 0.74;
+      rr = rr * (1 - haze) + 0.68 * haze;
+      gg = gg * (1 - haze) + 0.80 * haze;
+      bb = bb * (1 - haze) + 0.90 * haze;
+      colTmp.setRGB(rr, gg, bb);
+      crowns.setColorAt(i, colTmp);
+    }
+    crowns.instanceMatrix.needsUpdate = true;
+    if (crowns.instanceColor) crowns.instanceColor.needsUpdate = true;
+    scene.add(crowns);
+  }
+
+  // Sculpted Ringed Coconut Palms (varied heights, weathered silver-tan ringed trunks & rich arching fronds)
   const palmTrunkMat = new THREE.MeshStandardMaterial({
     map: createRingedPalmTrunkTexture(),
-    roughness: 0.9,
+    roughness: 0.92,
   });
   const palmFrondUpperMat = new THREE.MeshStandardMaterial({
-    color: 0x528f32,
-    roughness: 0.62,
+    color: 0xffffff,
+    vertexColors: true,
+    roughness: 0.56,
+    metalness: 0.02,
     side: THREE.DoubleSide,
   });
   const palmFrondLowerMat = new THREE.MeshStandardMaterial({
-    color: 0x356922,
-    roughness: 0.72,
+    color: 0xffffff,
+    vertexColors: true,
+    roughness: 0.68,
+    metalness: 0.0,
     side: THREE.DoubleSide,
   });
   const coconutMat = new THREE.MeshStandardMaterial({ color: 0x5c3e20, roughness: 0.76 });
@@ -2178,7 +2383,7 @@ export function buildEnvironment(
     [-23.5, -12.5, 10.8, -2.1, -1.2, 10],
     [-18.8, 11.2, 10.2, -1.4, 1.2, 11],
     [8.8, 13.5, 11.5, 1.2, 1.4, 12],
-    [21.8, 3.8, 10.6, -1.0, 0.9, 13],
+    [24.2, 5.4, 11.2, 0.9, 1.1, 13],
     [23.2, -1.8, 9.8, 1.2, -1.1, 14],
     // Extended Velzyland coastal & neighborhood palms
     [-32.5, -16.5, 12.6, -2.4, -1.9, 15],
@@ -2222,7 +2427,7 @@ export function buildEnvironment(
     [15.8, 0.34, -16.6, 0.78],
     [16.6, 0.24, -17.3, 0.52],
     [21.6, 0.32, -16.2, 0.68],
-    [-4.2, 0.38, 11.2, 0.68],
+    [-5.3, 0.34, 11.55, 0.58],
     [1.4, 0.32, 11.4, 0.60],
     [-25.5, 0.42, -18.5, 1.15],
     [26.8, 0.40, -18.8, 1.08],

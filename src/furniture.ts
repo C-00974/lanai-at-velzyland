@@ -2268,6 +2268,36 @@ export function buildFurniture(scene: THREE.Scene, mats: MaterialLibrary): Furni
   root.add(bathMat);
 
   // =========================================================================
+  // 10. MIDDAY CONTACT-AO GROUNDING DECALS (Living, Dining, Kitchen, Bath 31)
+  // =========================================================================
+  const addFurnAO = (x: number, y: number, z: number, w: number, d: number, opacity = 0.56, rotY = 0) => {
+    const mat = mats.aoShadow.clone();
+    mat.opacity = opacity;
+    const plane = new THREE.Mesh(new THREE.PlaneGeometry(w, d).rotateX(-Math.PI / 2), mat);
+    plane.position.set(x, y + 0.007, z);
+    plane.rotation.y = rotY;
+    root.add(plane);
+  };
+  // Living 22: L-sectional sofa, live-edge coffee table, accent leather chair
+  addFurnAO(2.75, F, -1.85, 4.2, 2.35, 0.62);
+  addFurnAO(4.35, F, -3.35, 2.0, 2.55, 0.58);
+  addFurnAO(2.55, F, -3.45, 2.05, 1.35, 0.52);
+  addFurnAO(5.65, F, -3.65, 1.35, 1.35, 0.50);
+  // Dining Bay: 10-seat live-edge teak table + surrounding chairs
+  addFurnAO(9.2, F, -3.35, 4.6, 2.55, 0.60);
+  // Kitchen 18: Double Curly-Koa islands, counter stools & back cabinetry toe-kick shadow
+  addFurnAO(10.0, F, 0.75, 4.4, 1.75, 0.64);
+  addFurnAO(10.0, F, 2.85, 4.2, 1.55, 0.62);
+  addFurnAO(10.2, F, 5.25, 6.2, 1.35, 0.58);
+  // Family Lounge sofa & coffee table
+  addFurnAO(15.2, F, -2.05, 2.85, 1.35, 0.56);
+  addFurnAO(15.2, F, -3.28, 1.4, 1.4, 0.48);
+  // Primary Bath 31: +30° freestanding tub, bath stool & dual vanity toe-kick
+  addFurnAO(17.008, U, 1.89, 2.35, 1.38, 0.62, THREE.MathUtils.degToRad(30));
+  addFurnAO(17.42, U, 2.92, 0.65, 0.65, 0.48);
+  addFurnAO(16.95, U, 5.55, 2.75, 1.05, 0.60);
+
+  // =========================================================================
   // 9. OCEANFRONT LANAI, POOL DECK LOUNGERS, OUTDOOR DINING & PLANTERS
   // =========================================================================
   // 4 Teak lounge chaises with cream cushions along east infinity pool deck + side tables between pairs

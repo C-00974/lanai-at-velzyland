@@ -941,57 +941,359 @@ function createSandPBR(aniso: number): PBRMaps {
   };
 }
 
-// 13. Organic Coral Stepping Stones in Tropical Grass (entry5.jpg)
-function createSteppingStoneTexture(aniso: number): THREE.CanvasTexture {
+// 13. Organic Sandstone/Travertine Flagstones in Textured Tropical Grass (entry4.jpg — Nov 2024 Source Pack)
+function createSteppingStonePBR(aniso: number): PBRMaps {
   const S = 1024;
-  const [c, ctx] = makeCanvas(S);
-  const rand = mulberry32(1313);
+  const [albedo, aCtx] = makeCanvas(S);
+  const [height, hCtx] = makeCanvas(S);
+  const [rough, rCtx] = makeCanvas(S);
+  const rand = mulberry32(1319);
+  const nGrass = makeNoise2D(1321, 64);
+  const nTuft = makeNoise2D(1322, 128);
+  const nStone = makeNoise2D(1323, 64);
 
-  ctx.fillStyle = '#335c22';
-  ctx.fillRect(0, 0, S, S);
-  for (let i = 0; i < 6000; i++) {
-    ctx.fillStyle = rand() > 0.5 ? 'rgba(72,116,42,0.38)' : 'rgba(32,62,20,0.38)';
-    ctx.fillRect(rand() * S, rand() * S, 4, 4);
+  // Base layer: rich, deeply textured North Shore tropical grass between stone joints
+  const aImg = aCtx.createImageData(S, S);
+  const hImg = hCtx.createImageData(S, S);
+  const rImg = rCtx.createImageData(S, S);
+  for (let y = 0; y < S; y++) {
+    const v = y / S;
+    for (let x = 0; x < S; x++) {
+      const u = x / S;
+      const macro = fbm(nGrass, u * 12, v * 12, 4);
+      const blade = fbm(nTuft, u * 64, v * 64, 3);
+      const sunPatch = fbm(nGrass, u * 5 + 3.2, v * 5 + 1.1, 3);
+      const r = 46 + macro * 34 + blade * 24 + sunPatch * 14;
+      const g = 78 + macro * 44 + blade * 32 + sunPatch * 18;
+      const b = 22 + macro * 14 + blade * 10;
+      const idx = (y * S + x) * 4;
+      aImg.data[idx] = clamp255(r);
+      aImg.data[idx + 1] = clamp255(g);
+      aImg.data[idx + 2] = clamp255(b);
+      aImg.data[idx + 3] = 255;
+      const hVal = clamp255(55 + blade * 55 + macro * 25);
+      hImg.data[idx] = hImg.data[idx + 1] = hImg.data[idx + 2] = hVal;
+      hImg.data[idx + 3] = 255;
+      const rVal = clamp255(232 + (blade - 0.5) * 28);
+      rImg.data[idx] = rImg.data[idx + 1] = rImg.data[idx + 2] = rVal;
+      rImg.data[idx + 3] = 255;
+    }
   }
+  aCtx.putImageData(aImg, 0, 0);
+  hCtx.putImageData(hImg, 0, 0);
+  rCtx.putImageData(rImg, 0, 0);
 
-  const stones = [
-    [150, 145, 138, 92, 0.12],
-    [475, 155, 160, 102, -0.09],
-    [825, 150, 148, 95, 0.16],
-    [195, 435, 156, 98, -0.14],
-    [545, 445, 142, 92, 0.08],
-    [860, 440, 132, 88, -0.11],
-    [165, 735, 148, 96, 0.11],
-    [495, 745, 165, 104, -0.06],
-    [835, 740, 152, 94, 0.15],
-    [330, 955, 145, 74, 0.04],
-    [700, 955, 155, 78, -0.08],
+  // Large organic warm sandstone/travertine flagstone slabs (tighter grass ribbons matching entry4.jpg!)
+  const stones: [number, number, number, number, number][] = [
+    [135, 118, 138, 86, 0.08],
+    [430, 112, 168, 92, -0.06],
+    [760, 122, 178, 94, 0.10],
+    [980, 118, 96, 82, -0.05],
+    [165, 325, 172, 96, -0.09],
+    [515, 330, 185, 98, 0.05],
+    [855, 328, 162, 94, -0.08],
+    [110, 540, 136, 94, 0.07],
+    [405, 548, 176, 98, -0.05],
+    [745, 545, 182, 96, 0.09],
+    [995, 540, 92, 86, -0.04],
+    [175, 760, 178, 96, -0.07],
+    [535, 762, 184, 98, 0.06],
+    [870, 758, 158, 92, -0.10],
+    [155, 962, 164, 78, 0.04],
+    [495, 965, 186, 80, -0.04],
+    [840, 962, 170, 78, 0.07],
   ];
+
+  // Build reusable stone polygon paths so albedo, height, and roughness align 100%
   for (const [cx, cy, rx, ry, rot] of stones) {
-    ctx.save();
-    ctx.translate(cx, cy);
-    ctx.rotate(rot);
-    const shade = (rand() - 0.5) * 20;
-    ctx.fillStyle = 'rgb(' + ((188 + shade) | 0) + ',' + ((176 + shade) | 0) + ',' + ((154 + shade) | 0) + ')';
-    ctx.beginPath();
-    const pts = 11;
+    const pts = 14;
+    const poly: [number, number][] = [];
     for (let k = 0; k < pts; k++) {
       const a = (k / pts) * Math.PI * 2;
-      const jitter = 0.84 + rand() * 0.28;
-      const px = Math.cos(a) * rx * jitter;
-      const py = Math.sin(a) * ry * jitter;
-      if (k === 0) ctx.moveTo(px, py);
-      else ctx.lineTo(px, py);
+      const jitter = 0.88 + rand() * 0.20;
+      const lx = Math.cos(a) * rx * jitter;
+      const ly = Math.sin(a) * ry * jitter;
+      const wx = cx + lx * Math.cos(rot) - ly * Math.sin(rot);
+      const wy = cy + lx * Math.sin(rot) + ly * Math.cos(rot);
+      poly.push([wx, wy]);
     }
-    ctx.closePath();
-    ctx.fill();
-    ctx.strokeStyle = 'rgba(65, 58, 46, 0.52)';
-    ctx.lineWidth = 4;
-    ctx.stroke();
-    ctx.restore();
+
+    const traceSmooth = (ctx: CanvasRenderingContext2D) => {
+      ctx.beginPath();
+      for (let k = 0; k < pts; k++) {
+        const p0 = poly[k];
+        const p1 = poly[(k + 1) % pts];
+        const mx = (p0[0] + p1[0]) * 0.5;
+        const my = (p0[1] + p1[1]) * 0.5;
+        if (k === 0) ctx.moveTo(mx, my);
+        else ctx.quadraticCurveTo(p0[0], p0[1], mx, my);
+      }
+      ctx.closePath();
+    };
+
+    // Soft ambient occlusion halo in the grass hugging each slab edge
+    aCtx.save();
+    traceSmooth(aCtx);
+    aCtx.strokeStyle = 'rgba(24, 38, 14, 0.52)';
+    aCtx.lineWidth = 10;
+    aCtx.stroke();
+
+    // Warm honed travertine/sandstone slab fill with subtle tonal variation
+    const warm = (rand() - 0.5) * 18;
+    const grad = aCtx.createRadialGradient(cx - rx * 0.2, cy - ry * 0.2, rx * 0.1, cx, cy, Math.max(rx, ry));
+    grad.addColorStop(0, 'rgb(' + clamp255(204 + warm) + ',' + clamp255(191 + warm) + ',' + clamp255(168 + warm) + ')');
+    grad.addColorStop(1, 'rgb(' + clamp255(180 + warm) + ',' + clamp255(167 + warm) + ',' + clamp255(146 + warm) + ')');
+    aCtx.fillStyle = grad;
+    aCtx.fill();
+
+    // Organic stone mottling & fossil-coral pores clipped inside the slab
+    aCtx.clip();
+    for (let s = 0; s < 55; s++) {
+      const sx = cx + (rand() - 0.5) * rx * 2.1;
+      const sy = cy + (rand() - 0.5) * ry * 2.1;
+      const nv = nStone((sx / S) * 18, (sy / S) * 18);
+      aCtx.fillStyle = nv > 0.5 ? 'rgba(230,220,200,0.16)' : 'rgba(132,118,98,0.18)';
+      aCtx.beginPath();
+      aCtx.ellipse(sx, sy, 8 + rand() * 24, 5 + rand() * 14, rand() * Math.PI, 0, Math.PI * 2);
+      aCtx.fill();
+    }
+    aCtx.strokeStyle = 'rgba(95, 84, 68, 0.42)';
+    aCtx.lineWidth = 3;
+    traceSmooth(aCtx);
+    aCtx.stroke();
+    aCtx.restore();
+
+    // Height: raised slab bevel above recessed grass joints
+    hCtx.save();
+    traceSmooth(hCtx);
+    hCtx.fillStyle = '#dadada';
+    hCtx.fill();
+    hCtx.strokeStyle = '#707070';
+    hCtx.lineWidth = 6;
+    hCtx.stroke();
+    hCtx.restore();
+
+    // Roughness: stone smoother (~0.70) than matte grass (~0.95)
+    rCtx.save();
+    traceSmooth(rCtx);
+    rCtx.fillStyle = '#b4b4b4';
+    rCtx.fill();
+    rCtx.restore();
   }
 
-  return finalizeTexture(c, aniso, true, 2, 2);
+  const normal = heightToNormalCanvas(height, 2.4);
+  return {
+    map: finalizeTexture(albedo, aniso, true, 2.2, 1.8),
+    normalMap: finalizeTexture(normal, aniso, false, 2.2, 1.8),
+    roughnessMap: finalizeTexture(rough, aniso, false, 2.2, 1.8),
+  };
+}
+
+// 13b. Rich North Shore Hawaiian Tropical Grass Lawn PBR (Seashore Paspalum / Zoysia Turf, 1024x1024)
+function createTropicalGrassPBR(aniso: number, repeatX = 28, repeatY = 12): PBRMaps {
+  const S = 1024;
+  const [albedo, aCtx] = makeCanvas(S);
+  const [height, hCtx] = makeCanvas(S);
+  const [rough, rCtx] = makeCanvas(S);
+  const nMacro = makeNoise2D(2401, 24);
+  const nMid = makeNoise2D(2402, 64);
+  const nFine = makeNoise2D(2403, 128);
+  const aImg = aCtx.createImageData(S, S);
+  const hImg = hCtx.createImageData(S, S);
+  const rImg = rCtx.createImageData(S, S);
+
+  for (let y = 0; y < S; y++) {
+    const v = y / S;
+    for (let x = 0; x < S; x++) {
+      const u = x / S;
+      // Soft organic coastal mowing & trade-wind sheen bands
+      const mow = Math.sin((u * 3.0 + v * 1.0) * Math.PI * 2) * 0.5 + 0.5;
+      const macro = fbm(nMacro, u * 6.5, v * 6.5, 4);
+      const patch = fbm(nMid, u * 18.0 + 2.3, v * 18.0, 3);
+      const tuft = fbm(nFine, u * 72.0, v * 72.0, 3);
+      const blade = nFine(u * 165.0, v * 165.0);
+      // Occasional warm sun-cured thatch & olive-gold variation
+      const warmThatch = Math.max(0, (patch - 0.58) * 2.4);
+
+      const r = 56 + macro * 34 + tuft * 24 + blade * 16 + warmThatch * 36 + mow * 8;
+      const g = 92 + macro * 44 + tuft * 32 + blade * 20 + warmThatch * 22 + mow * 11;
+      const b = 26 + macro * 14 + tuft * 10 + blade * 7 + warmThatch * 8;
+
+      const idx = (y * S + x) * 4;
+      aImg.data[idx] = clamp255(r);
+      aImg.data[idx + 1] = clamp255(g);
+      aImg.data[idx + 2] = clamp255(b);
+      aImg.data[idx + 3] = 255;
+
+      const hVal = clamp255(70 + tuft * 95 + blade * 70);
+      hImg.data[idx] = hImg.data[idx + 1] = hImg.data[idx + 2] = hVal;
+      hImg.data[idx + 3] = 255;
+
+      const rVal = clamp255(212 + (1 - blade) * 34 - mow * 10);
+      rImg.data[idx] = rImg.data[idx + 1] = rImg.data[idx + 2] = rVal;
+      rImg.data[idx + 3] = 255;
+    }
+  }
+  aCtx.putImageData(aImg, 0, 0);
+  hCtx.putImageData(hImg, 0, 0);
+  rCtx.putImageData(rImg, 0, 0);
+  const normal = heightToNormalCanvas(height, 2.2);
+
+  return {
+    map: finalizeTexture(albedo, aniso, true, repeatX, repeatY),
+    normalMap: finalizeTexture(normal, aniso, false, repeatX, repeatY),
+    roughnessMap: finalizeTexture(rough, aniso, false, repeatX, repeatY),
+  };
+}
+
+// 13c. Hawaiian Moss-Rock / Dry-Stacked Fieldstone Veneer PBR (entry4.jpg & 1.4.jpg planter retaining walls)
+function createMossRockPBR(aniso: number, repeatX = 4, repeatY = 1.2): PBRMaps {
+  const S = 1024;
+  const [albedo, aCtx] = makeCanvas(S);
+  const [height, hCtx] = makeCanvas(S);
+  const [rough, rCtx] = makeCanvas(S);
+  const rand = mulberry32(2501);
+  const n1 = makeNoise2D(2502, 48);
+
+  // Voronoi-style polygonal irregular fieldstone grid with warm tan/basalt/ochre stones & deep recessed joints
+  const cols = 10;
+  const rows = 6;
+  const pts: { x: number; y: number; tone: number; warm: number; moss: number }[] = [];
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) {
+      pts.push({
+        x: ((c + 0.18 + rand() * 0.64) / cols) * S,
+        y: ((r + 0.18 + rand() * 0.64) / rows) * S,
+        tone: (rand() - 0.5) * 44,
+        warm: (rand() - 0.35) * 24,
+        moss: rand() > 0.72 ? rand() * 0.35 : 0,
+      });
+    }
+  }
+
+  const aImg = aCtx.createImageData(S, S);
+  const hImg = hCtx.createImageData(S, S);
+  const rImg = rCtx.createImageData(S, S);
+
+  for (let y = 0; y < S; y++) {
+    const v = y / S;
+    for (let x = 0; x < S; x++) {
+      const u = x / S;
+      let d1 = 1e9;
+      let d2 = 1e9;
+      let best = pts[0];
+      for (let i = 0; i < pts.length; i++) {
+        let dx = Math.abs(x - pts[i].x);
+        if (dx > S * 0.5) dx = S - dx;
+        let dy = Math.abs(y - pts[i].y);
+        if (dy > S * 0.5) dy = S - dy;
+        const dist = Math.sqrt(dx * dx + dy * dy * 1.45);
+        if (dist < d1) {
+          d2 = d1;
+          d1 = dist;
+          best = pts[i];
+        } else if (dist < d2) {
+          d2 = dist;
+        }
+      }
+      const edge = d2 - d1;
+      const joint = edge < 7 ? 0.0 : edge < 14 ? (edge - 7) / 7 : 1.0;
+      const grain = fbm(n1, u * 36, v * 36, 3);
+
+      let rr = 148 + best.tone + best.warm + (grain - 0.5) * 32;
+      let gg = 136 + best.tone + best.warm * 0.6 + (grain - 0.5) * 28;
+      let bb = 114 + best.tone * 0.85 + (grain - 0.5) * 24;
+      if (best.moss > 0) {
+        rr = rr * (1 - best.moss) + 68 * best.moss;
+        gg = gg * (1 - best.moss) + 84 * best.moss;
+        bb = bb * (1 - best.moss) + 46 * best.moss;
+      }
+
+      // Dark recessed dry-stack mortar shadow in joints
+      rr = rr * joint + 52 * (1 - joint);
+      gg = gg * joint + 47 * (1 - joint);
+      bb = bb * joint + 40 * (1 - joint);
+
+      const idx = (y * S + x) * 4;
+      aImg.data[idx] = clamp255(rr);
+      aImg.data[idx + 1] = clamp255(gg);
+      aImg.data[idx + 2] = clamp255(bb);
+      aImg.data[idx + 3] = 255;
+
+      const hVal = clamp255(joint * (165 + grain * 65) + (1 - joint) * 28);
+      hImg.data[idx] = hImg.data[idx + 1] = hImg.data[idx + 2] = hVal;
+      hImg.data[idx + 3] = 255;
+
+      const rVal = clamp255(218 + (1 - joint) * 30 - grain * 18);
+      rImg.data[idx] = rImg.data[idx + 1] = rImg.data[idx + 2] = rVal;
+      rImg.data[idx + 3] = 255;
+    }
+  }
+  aCtx.putImageData(aImg, 0, 0);
+  hCtx.putImageData(hImg, 0, 0);
+  rCtx.putImageData(rImg, 0, 0);
+  const normal = heightToNormalCanvas(height, 3.0);
+
+  return {
+    map: finalizeTexture(albedo, aniso, true, repeatX, repeatY),
+    normalMap: finalizeTexture(normal, aniso, false, repeatX, repeatY),
+    roughnessMap: finalizeTexture(rough, aniso, false, repeatX, repeatY),
+  };
+}
+
+// 13d. Oceanfront Infinity Pool Turquoise Glass Mosaic Weir Tile PBR (1.4.jpg & 2.4.jpg)
+function createPoolWeirMosaicPBR(aniso: number): PBRMaps {
+  const S = 512;
+  const [albedo, aCtx] = makeCanvas(S);
+  const [height, hCtx] = makeCanvas(S);
+  const [rough, rCtx] = makeCanvas(S);
+  const rand = mulberry32(2601);
+
+  aCtx.fillStyle = '#c8e4ea';
+  aCtx.fillRect(0, 0, S, S);
+  hCtx.fillStyle = '#555555';
+  hCtx.fillRect(0, 0, S, S);
+  rCtx.fillStyle = '#c0c0c0';
+  rCtx.fillRect(0, 0, S, S);
+
+  const step = 16;
+  for (let y = 0; y < S; y += step) {
+    for (let x = 0; x < S; x += step) {
+      const t = rand();
+      const shimmer = (rand() - 0.5) * 36;
+      const r = t < 0.25 ? 36 + shimmer * 0.5 : t < 0.72 ? 58 + shimmer * 0.6 : 118 + shimmer * 0.5;
+      const g = t < 0.25 ? 148 + shimmer : t < 0.72 ? 186 + shimmer : 216 + shimmer * 0.6;
+      const b = t < 0.25 ? 196 + shimmer : t < 0.72 ? 218 + shimmer : 234 + shimmer * 0.5;
+      aCtx.fillStyle = 'rgb(' + clamp255(r) + ',' + clamp255(g) + ',' + clamp255(b) + ')';
+      aCtx.fillRect(x + 1, y + 1, step - 2, step - 2);
+      hCtx.fillStyle = '#dedede';
+      hCtx.fillRect(x + 1, y + 1, step - 2, step - 2);
+      rCtx.fillStyle = '#282828';
+      rCtx.fillRect(x + 1, y + 1, step - 2, step - 2);
+    }
+  }
+  const normal = heightToNormalCanvas(height, 1.8);
+  return {
+    map: finalizeTexture(albedo, aniso, true, 9, 2.2),
+    normalMap: finalizeTexture(normal, aniso, false, 9, 2.2),
+    roughnessMap: finalizeTexture(rough, aniso, false, 9, 2.2),
+  };
+}
+
+// 13e. Soft Feathered Contact-AO Shadow Decal Texture (for grounding midday interiors & furniture)
+export function createContactShadowTexture(): THREE.CanvasTexture {
+  const S = 256;
+  const [c, ctx] = makeCanvas(S);
+  const g = ctx.createRadialGradient(S / 2, S / 2, S * 0.08, S / 2, S / 2, S * 0.5);
+  g.addColorStop(0.0, 'rgba(22, 16, 11, 0.52)');
+  g.addColorStop(0.45, 'rgba(22, 16, 11, 0.34)');
+  g.addColorStop(0.78, 'rgba(22, 16, 11, 0.11)');
+  g.addColorStop(1.0, 'rgba(22, 16, 11, 0.0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, S, S);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
 }
 
 export function createCoastalArtTexture(variant: number): THREE.CanvasTexture {
@@ -1091,42 +1393,74 @@ export function createCloudTexture(): THREE.CanvasTexture {
   return tex;
 }
 
-// 16. Volcanic Tropical Mountain Canopy & Eroded Ko'olau Ridge Crease Texture (Pupukea / Ko'olau hills)
-function createMountainCanopyTexture(aniso: number): THREE.CanvasTexture {
+// 16. Photographic Pupukea / Ko'olau Volcanic Ridgeline & Layered Tropical Canopy PBR (1.4.jpg & IMG_1354.jpeg)
+function createMountainCanopyPBR(aniso: number): PBRMaps {
   const S = 1024;
-  const [c, ctx] = makeCanvas(S);
+  const [albedo, aCtx] = makeCanvas(S);
+  const [height, hCtx] = makeCanvas(S);
+  const [rough, rCtx] = makeCanvas(S);
   const n1 = makeNoise2D(1616, 32);
   const n2 = makeNoise2D(1617, 64);
-  const img = ctx.createImageData(S, S);
+  const n3 = makeNoise2D(1618, 128);
+  const aImg = aCtx.createImageData(S, S);
+  const hImg = hCtx.createImageData(S, S);
+  const rImg = rCtx.createImageData(S, S);
+
   for (let y = 0; y < S; y++) {
     const v = y / S;
     for (let x = 0; x < S; x++) {
       const u = x / S;
-      const macro = fbm(n1, u * 10, v * 10, 4);
-      const canopy = fbm(n2, u * 48, v * 48, 3);
-      const flute = Math.pow(Math.abs(fbm(n1, u * 16 + 3.1, v * 5.5, 4) - 0.5) * 2, 0.75);
-      // Silvery-green Hawaiian kukui nut clusters nestled in valleys
-      const kukui = Math.max(0, (fbm(n2, u * 22 + 1.7, v * 22, 3) - 0.58) * 3.0);
-      // Exposed dark volcanic basalt cliff streaks on sharpest ridge flutes
-      const basalt = flute < 0.16 ? (0.16 - flute) * 4.2 : 0;
+      const macro = fbm(n1, u * 9, v * 9, 4);
+      const canopy = fbm(n2, u * 44, v * 44, 3);
+      const crown = n3(u * 120, v * 120);
+      // Deeply eroded vertical Ko'olau volcanic pali flutes
+      const flute = Math.pow(Math.abs(fbm(n1, u * 18 + 3.1, v * 4.8, 4) - 0.5) * 2, 0.72);
+      // Sunlit grassy volcanic ridge clearings & warm red-brown Hawaiian soil strata
+      const grassy = Math.max(0, (fbm(n2, u * 14 + 5.2, v * 14, 3) - 0.56) * 2.8);
+      // Silvery-sage kukui nut clusters nestled in moist ravines
+      const kukui = Math.max(0, (fbm(n2, u * 24 + 1.7, v * 24, 3) - 0.60) * 3.0);
+      // Exposed dark volcanic basalt cliff faces on steep ridge creases
+      const basalt = flute < 0.22 ? Math.min(1, (0.22 - flute) * 3.8) : 0;
+      const strata = Math.sin(v * 95 + macro * 14) * 0.5 + 0.5;
 
-      let r = 30 + macro * 38 + canopy * 26 + kukui * 52 - (1 - flute) * 18;
-      let g = 64 + macro * 52 + canopy * 38 + kukui * 56 - (1 - flute) * 24;
-      let b = 26 + macro * 20 + canopy * 14 + kukui * 36 - (1 - flute) * 10;
+      // Deep pine-olive-emerald canopy (more natural, less neon green)
+      let r = 34 + macro * 34 + canopy * 26 + crown * 12 + grassy * 48 + kukui * 46 - (1 - flute) * 20;
+      let g = 56 + macro * 42 + canopy * 34 + crown * 16 + grassy * 46 + kukui * 52 - (1 - flute) * 26;
+      let b = 28 + macro * 18 + canopy * 14 + crown * 8 + grassy * 16 + kukui * 38 - (1 - flute) * 12;
 
-      r = r * (1 - basalt) + 54 * basalt;
-      g = g * (1 - basalt) + 52 * basalt;
-      b = b * (1 - basalt) + 48 * basalt;
+      // Blend dark charcoal-ochre volcanic basalt strata on sheer pali faces
+      const br = 68 + strata * 26 + canopy * 14;
+      const bg = 62 + strata * 20 + canopy * 12;
+      const bb = 56 + strata * 16 + canopy * 10;
+      r = r * (1 - basalt) + br * basalt;
+      g = g * (1 - basalt) + bg * basalt;
+      b = b * (1 - basalt) + bb * basalt;
 
       const idx = (y * S + x) * 4;
-      img.data[idx] = clamp255(r);
-      img.data[idx + 1] = clamp255(g);
-      img.data[idx + 2] = clamp255(b);
-      img.data[idx + 3] = 255;
+      aImg.data[idx] = clamp255(r);
+      aImg.data[idx + 1] = clamp255(g);
+      aImg.data[idx + 2] = clamp255(b);
+      aImg.data[idx + 3] = 255;
+
+      const hVal = clamp255(flute * 135 + canopy * 75 + crown * 40);
+      hImg.data[idx] = hImg.data[idx + 1] = hImg.data[idx + 2] = hVal;
+      hImg.data[idx + 3] = 255;
+
+      const rVal = clamp255(232 - basalt * 28 + (1 - crown) * 16);
+      rImg.data[idx] = rImg.data[idx + 1] = rImg.data[idx + 2] = rVal;
+      rImg.data[idx + 3] = 255;
     }
   }
-  ctx.putImageData(img, 0, 0);
-  return finalizeTexture(c, aniso, true, 6, 4);
+  aCtx.putImageData(aImg, 0, 0);
+  hCtx.putImageData(hImg, 0, 0);
+  rCtx.putImageData(rImg, 0, 0);
+  const normal = heightToNormalCanvas(height, 2.8);
+
+  return {
+    map: finalizeTexture(albedo, aniso, true, 6, 4),
+    normalMap: finalizeTexture(normal, aniso, false, 6, 4),
+    roughnessMap: finalizeTexture(rough, aniso, false, 6, 4),
+  };
 }
 
 // 17. Napo'onala Place Coral-Gravel & Basalt Paver Motor Court Texture
@@ -1177,6 +1511,10 @@ export interface MaterialLibrary {
   basaltRock: THREE.MeshStandardMaterial;
   mountainCanopy: THREE.MeshStandardMaterial;
   motorCourt: THREE.MeshStandardMaterial;
+  tropicalLawn: THREE.MeshStandardMaterial;
+  mossRock: THREE.MeshStandardMaterial;
+  poolWeirMosaic: THREE.MeshPhysicalMaterial;
+  aoShadow: THREE.MeshBasicMaterial;
 }
 
 export function createMaterialLibrary(renderer: THREE.WebGLRenderer): MaterialLibrary {
@@ -1207,9 +1545,13 @@ export function createMaterialLibrary(renderer: THREE.WebGLRenderer): MaterialLi
   const seagrass = createSeagrassPBR(aniso);
   const linen = createLinenPBR(aniso);
   const sand = createSandPBR(aniso);
-  const stepping = createSteppingStoneTexture(aniso);
-  const mtnTex = createMountainCanopyTexture(aniso);
+  const stepping = createSteppingStonePBR(aniso);
+  const tropicalGrass = createTropicalGrassPBR(aniso, 32, 12);
+  const mossRock = createMossRockPBR(aniso, 4.5, 1.1);
+  const poolWeir = createPoolWeirMosaicPBR(aniso);
+  const mtnPBR = createMountainCanopyPBR(aniso);
   const courtTex = createMotorCourtTexture(aniso);
+  const aoTex = createContactShadowTexture();
 
   const [ptC, ptCtx] = makeCanvas(256);
   const rand = mulberry32(1515);
@@ -1361,9 +1703,13 @@ export function createMaterialLibrary(renderer: THREE.WebGLRenderer): MaterialLi
       envMapIntensity: 0.55,
     }),
     steppingDrive: new THREE.MeshStandardMaterial({
-      map: stepping,
-      roughness: 0.88,
-      metalness: 0.0,
+      map: stepping.map,
+      normalMap: stepping.normalMap,
+      normalScale: new THREE.Vector2(1.05, 1.05),
+      roughnessMap: stepping.roughnessMap,
+      roughness: 0.9,
+      metalness: 0.02,
+      envMapIntensity: 0.32,
     }),
     bronzeMetal: new THREE.MeshStandardMaterial({
       color: new THREE.Color('#342a24'),
@@ -1451,16 +1797,58 @@ export function createMaterialLibrary(renderer: THREE.WebGLRenderer): MaterialLi
       metalness: 0.04,
     }),
     mountainCanopy: new THREE.MeshStandardMaterial({
-      map: mtnTex,
-      roughness: 0.95,
+      map: mtnPBR.map,
+      normalMap: mtnPBR.normalMap,
+      normalScale: new THREE.Vector2(1.35, 1.35),
+      roughnessMap: mtnPBR.roughnessMap,
+      roughness: 0.96,
       metalness: 0.0,
-      envMapIntensity: 0.28,
+      vertexColors: true,
+      envMapIntensity: 0.22,
     }),
     motorCourt: new THREE.MeshStandardMaterial({
       map: courtTex,
       roughness: 0.9,
       metalness: 0.02,
       envMapIntensity: 0.35,
+    }),
+    tropicalLawn: new THREE.MeshStandardMaterial({
+      map: tropicalGrass.map,
+      normalMap: tropicalGrass.normalMap,
+      normalScale: new THREE.Vector2(1.15, 1.15),
+      roughnessMap: tropicalGrass.roughnessMap,
+      roughness: 0.94,
+      metalness: 0.0,
+      envMapIntensity: 0.24,
+    }),
+    mossRock: new THREE.MeshStandardMaterial({
+      map: mossRock.map,
+      normalMap: mossRock.normalMap,
+      normalScale: new THREE.Vector2(1.35, 1.35),
+      roughnessMap: mossRock.roughnessMap,
+      roughness: 0.9,
+      metalness: 0.02,
+      envMapIntensity: 0.28,
+    }),
+    poolWeirMosaic: new THREE.MeshPhysicalMaterial({
+      map: poolWeir.map,
+      normalMap: poolWeir.normalMap,
+      normalScale: new THREE.Vector2(0.85, 0.85),
+      roughnessMap: poolWeir.roughnessMap,
+      roughness: 0.16,
+      metalness: 0.08,
+      clearcoat: 0.95,
+      clearcoatRoughness: 0.06,
+      envMapIntensity: 1.45,
+    }),
+    aoShadow: new THREE.MeshBasicMaterial({
+      map: aoTex,
+      transparent: true,
+      opacity: 0.82,
+      depthWrite: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -2,
+      polygonOffsetUnits: -2,
     }),
   };
 }
