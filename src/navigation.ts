@@ -102,8 +102,11 @@ function sampleWalkFloorY(x: number, z: number, currentFloorY: number): number {
   return LEVELS.MAIN;
 }
 
-function easeInOutCubic(t: number): number {
-  return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+function easeInOutSilky(t: number): number {
+  // C2-continuous quintic smootherstep blended with cubic for zero-jerk steadicam starts & landings
+  const s = t * t * t * (t * (t * 6 - 15) + 10);
+  const c = t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+  return s * 0.65 + c * 0.35;
 }
 
 export function createNavigation(
@@ -134,7 +137,8 @@ export function createNavigation(
   // Smooth Matterport-style glide animation
   let glideActive = false;
   let glideElapsed = 0;
-  const glideDuration = 1.05;
+  let glideDuration = 1.15;
+  let glideArcLift = 0;
   const glideStartPos = new THREE.Vector3();
   const glideEndPos = new THREE.Vector3();
   let glideStartYaw = 0;
@@ -366,6 +370,9 @@ export function createNavigation(
     }
     glideStartPos.copy(camera.position);
     glideEndPos.set(pos[0], pos[1], pos[2]);
+    const dist = glideStartPos.distanceTo(glideEndPos);
+    glideDuration = THREE.MathUtils.clamp(0.82 + dist * 0.032, 0.85, 1.65);
+    glideArcLift = dist > 3.5 ? Math.min(0.24, (dist - 3.5) * 0.012) : 0;
     const [endY, endP] = computeYawPitchFromLook(glideEndPos, new THREE.Vector3(...target));
     glideStartYaw = yaw;
     glideEndYaw = yaw + shortestAngleDelta(yaw, endY);
@@ -434,8 +441,11 @@ export function createNavigation(
     if (glideActive) {
       glideElapsed += safeDt;
       const t = Math.min(1, glideElapsed / glideDuration);
-      const e = easeInOutCubic(t);
+      const e = easeInOutSilky(t);
       camera.position.lerpVectors(glideStartPos, glideEndPos, e);
+      if (glideArcLift > 0) {
+        camera.position.y += Math.sin(e * Math.PI) * glideArcLift;
+      }
       yaw = targetYaw = THREE.MathUtils.lerp(glideStartYaw, glideEndYaw, e);
       pitch = targetPitch = THREE.MathUtils.lerp(glideStartPitch, glideEndPitch, e);
       euler.set(pitch, yaw, 0, 'YXZ');

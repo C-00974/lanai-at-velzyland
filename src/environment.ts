@@ -1755,37 +1755,44 @@ function createSurfboardRack(scene: THREE.Scene, teakMat: THREE.Material) {
   scene.add(rack);
 }
 
-// Tasteful Neighboring North Shore Coastal Homes (partially screened by Pupukea palms & trees)
+// Authentic Pupukea / Velzyland North Shore Coastal Homes (weathered cedar/sand stucco, shaded lanais & palm/hedge screening)
 function createNeighborHomes(
   scene: THREE.Scene,
   mats: MaterialLibrary,
   neighborWindowMat: THREE.MeshStandardMaterial
 ) {
   const wallPalette = [
-    new THREE.MeshStandardMaterial({ color: 0xe9e1d2, roughness: 0.86 }), // Warm coastal board-and-batten cream
-    new THREE.MeshStandardMaterial({ color: 0xc2b7a5, roughness: 0.88 }), // Weathered beach sand stucco
-    new THREE.MeshStandardMaterial({ color: 0x8f6b4a, roughness: 0.82 }), // Weathered North Shore cedar
+    new THREE.MeshStandardMaterial({ color: 0xcabca6, roughness: 0.88 }), // Warm Oahu coral-sand stucco
+    new THREE.MeshStandardMaterial({ color: 0xa69b8b, roughness: 0.89 }), // Weathered driftwood-taupe board-and-batten
+    mats.cedarTG, // Warm weathered North Shore horizontal cedar siding
+    new THREE.MeshStandardMaterial({ color: 0x87684e, roughness: 0.84 }), // Deep koa-stained coastal cedar
   ];
   const roofPalette = [
     mats.slateRoof,
     mats.copperRoof,
-    new THREE.MeshStandardMaterial({ color: 0x3b484d, roughness: 0.52, metalness: 0.45 }),
+    new THREE.MeshStandardMaterial({ color: 0x354246, roughness: 0.54, metalness: 0.44 }),
   ];
-  const fasciaMat = new THREE.MeshStandardMaterial({ color: 0x3a2d22, roughness: 0.72 });
-  const mullionMat = new THREE.MeshStandardMaterial({ color: 0x26282a, roughness: 0.42, metalness: 0.45 });
-  const cedarPostMat = new THREE.MeshStandardMaterial({ color: 0x7c5335, roughness: 0.78 });
+  const fasciaMat = new THREE.MeshStandardMaterial({ color: 0x32261d, roughness: 0.70 });
+  const mullionMat = new THREE.MeshStandardMaterial({ color: 0x222528, roughness: 0.40, metalness: 0.48 });
+  const cedarPostMat = new THREE.MeshStandardMaterial({ color: 0x734b2f, roughness: 0.78 });
+  const soffitMat = new THREE.MeshStandardMaterial({ color: 0x8c5e3c, roughness: 0.80 });
+  const recessShadowMat = new THREE.MeshStandardMaterial({ color: 0x25201b, roughness: 0.94 });
+  const screenFoliageA = new THREE.MeshStandardMaterial({ color: 0x3d6b35, roughness: 0.82 });
+  const screenFoliageB = new THREE.MeshStandardMaterial({ color: 0x2e5829, roughness: 0.85 });
+  const screenTrunkMat = new THREE.MeshStandardMaterial({ color: 0x5c4b3b, roughness: 0.92 });
+  const bushGeo = new THREE.DodecahedronGeometry(1.0, 1);
 
-  const specs: { x: number; z: number; w: number; d: number; h: number; rotY: number; wi: number; ri: number }[] = [
-    // West Velzyland beach flank (low-slung, well outside ocean sightlines)
-    { x: -45, z: 2.0, w: 12.5, d: 9.2, h: 4.8, rotY: 0.05, wi: 2, ri: 0 },
-    { x: -68, z: -2.0, w: 11.8, d: 8.6, h: 4.6, rotY: -0.06, wi: 0, ri: 2 },
-    // East Velzyland beach flank
-    { x: 43, z: 3.5, w: 12.2, d: 9.0, h: 4.7, rotY: -0.04, wi: 0, ri: 1 },
-    { x: 66, z: -1.5, w: 11.5, d: 8.4, h: 4.5, rotY: 0.05, wi: 1, ri: 0 },
+  const specs: { x: number; z: number; w: number; d: number; h: number; rotY: number; wi: number; ri: number; screen: boolean }[] = [
+    // West Velzyland beach flank (low-slung, screened by coastal trees/hedges)
+    { x: -45, z: 2.0, w: 12.6, d: 9.2, h: 4.8, rotY: 0.05, wi: 2, ri: 0, screen: true },
+    { x: -68, z: -2.0, w: 11.8, d: 8.6, h: 4.6, rotY: -0.06, wi: 0, ri: 2, screen: true },
+    // East Velzyland beach flank (prominent in dollhouse ocean aerial — rich cedar/sand coastal architecture)
+    { x: 43, z: 3.5, w: 12.4, d: 9.2, h: 4.7, rotY: -0.04, wi: 2, ri: 1, screen: true },
+    { x: 66, z: -1.5, w: 11.6, d: 8.6, h: 4.5, rotY: 0.05, wi: 1, ri: 0, screen: true },
     // Inland across Napo'onala Place (+Z = 40..48, tucked behind mature tree canopy)
-    { x: -34, z: 43, w: 13.0, d: 9.5, h: 5.2, rotY: 0.04, wi: 1, ri: 2 },
-    { x: -4, z: 47, w: 14.0, d: 9.8, h: 5.4, rotY: -0.03, wi: 0, ri: 0 },
-    { x: 27, z: 43, w: 12.4, d: 9.0, h: 5.0, rotY: 0.05, wi: 2, ri: 1 },
+    { x: -34, z: 43, w: 13.0, d: 9.5, h: 5.2, rotY: 0.04, wi: 1, ri: 2, screen: false },
+    { x: -4, z: 47, w: 14.0, d: 9.8, h: 5.4, rotY: -0.03, wi: 0, ri: 0, screen: false },
+    { x: 27, z: 43, w: 12.4, d: 9.0, h: 5.0, rotY: 0.05, wi: 3, ri: 1, screen: false },
   ];
 
   for (const sp of specs) {
@@ -1793,118 +1800,391 @@ function createNeighborHomes(
     g.position.set(sp.x, 0, sp.z);
     g.rotation.y = sp.rotY;
 
-    // Raised concrete plinth / coastal post-and-pier base
-    const base = new THREE.Mesh(new THREE.BoxGeometry(sp.w + 0.6, 1.3, sp.d + 0.6), mats.concrete);
-    base.position.y = 0.65;
+    // Raised honed coral-stone coastal post-and-pier base
+    const base = new THREE.Mesh(new THREE.BoxGeometry(sp.w + 0.7, 1.32, sp.d + 0.7), mats.coralStone);
+    base.position.y = 0.66;
     base.receiveShadow = true;
     g.add(base);
 
-    // Main residence volume
-    const body = new THREE.Mesh(new THREE.BoxGeometry(sp.w, sp.h - 1.2, sp.d), wallPalette[sp.wi]);
-    body.position.y = 1.2 + (sp.h - 1.2) / 2;
+    // Main residence volume + horizontal cedar accent band at roofline
+    const body = new THREE.Mesh(new THREE.BoxGeometry(sp.w, sp.h - 1.22, sp.d), wallPalette[sp.wi]);
+    body.position.y = 1.22 + (sp.h - 1.22) / 2;
     body.castShadow = true;
     body.receiveShadow = true;
     g.add(body);
 
-    // Shaded teak lanai apron facing ocean (-Z) with warm wood posts, header beam & coastal railing
-    const lanaiW = sp.w * 0.86;
-    const lanaiD = 2.6;
+    const upperBand = new THREE.Mesh(new THREE.BoxGeometry(sp.w + 0.14, 0.36, sp.d + 0.14), cedarPostMat);
+    upperBand.position.y = sp.h - 0.18;
+    g.add(upperBand);
+
+    // Deep recessed shaded teak lanai apron facing ocean (-Z)
+    const lanaiW = sp.w * 0.90;
+    const lanaiD = 2.9;
     const lanaiZ = -sp.d / 2 - lanaiD * 0.5;
-    const lanai = new THREE.Mesh(new THREE.BoxGeometry(lanaiW, 0.16, lanaiD), mats.teakDeck);
-    lanai.position.set(0, 1.32, lanaiZ);
+    const lanai = new THREE.Mesh(new THREE.BoxGeometry(lanaiW, 0.18, lanaiD), mats.teakDeck);
+    lanai.position.set(0, 1.34, lanaiZ);
     lanai.receiveShadow = true;
     g.add(lanai);
 
-    // Warm cedar lanai posts & header beam
+    // Subtle shaded interior recess backing behind the oceanfront sliders
+    const recessBack = new THREE.Mesh(new THREE.PlaneGeometry(sp.w * 0.76, sp.h - 1.55), recessShadowMat);
+    recessBack.position.set(0, 1.35 + (sp.h - 1.55) * 0.5, -sp.d / 2 - 0.02);
+    recessBack.rotation.y = Math.PI;
+    g.add(recessBack);
+
+    // Warm cedar lanai posts, header beam & slim dark-bronze cable railing
     const postH = sp.h - 1.38;
     const postZ = -sp.d / 2 - lanaiD + 0.18;
-    const postCount = 4;
+    const postCount = 5;
     for (let i = 0; i < postCount; i++) {
-      const px = -lanaiW * 0.46 + (i / (postCount - 1)) * lanaiW * 0.92;
-      const post = new THREE.Mesh(new THREE.BoxGeometry(0.16, postH, 0.16), cedarPostMat);
+      const px = -lanaiW * 0.47 + (i / (postCount - 1)) * lanaiW * 0.94;
+      const post = new THREE.Mesh(new THREE.BoxGeometry(0.17, postH, 0.17), cedarPostMat);
       post.position.set(px, 1.38 + postH * 0.5, postZ);
       post.castShadow = true;
       g.add(post);
     }
-    const headerBeam = new THREE.Mesh(new THREE.BoxGeometry(lanaiW + 0.25, 0.22, 0.20), cedarPostMat);
+    const headerBeam = new THREE.Mesh(new THREE.BoxGeometry(lanaiW + 0.35, 0.24, 0.22), cedarPostMat);
     headerBeam.position.set(0, sp.h - 0.12, postZ);
     g.add(headerBeam);
 
-    // Slim horizontal lanai handrail
-    const rail = new THREE.Mesh(new THREE.BoxGeometry(lanaiW, 0.06, 0.08), cedarPostMat);
-    rail.position.set(0, 2.34, postZ);
-    g.add(rail);
+    // Top teak cap rail & 2 slim dark-bronze mid rails
+    const topRail = new THREE.Mesh(new THREE.BoxGeometry(lanaiW, 0.06, 0.08), cedarPostMat);
+    topRail.position.set(0, 2.34, postZ);
+    g.add(topRail);
+    for (const ry of [1.72, 2.02]) {
+      const cable = new THREE.Mesh(new THREE.BoxGeometry(lanaiW, 0.022, 0.025), mullionMat);
+      cable.position.set(0, ry, postZ);
+      g.add(cable);
+    }
 
-    // Crisp overhanging roof soffit & dark cedar fascia eave box
-    const eaveW = sp.w + 1.8;
-    const eaveD = sp.d + 3.6;
-    const eaveZ = -0.65;
-    const soffit = new THREE.Mesh(new THREE.BoxGeometry(eaveW, 0.18, eaveD), cedarPostMat);
+    // Generous overhanging Hawaiian roof soffit & dark-bronze fascia eave box
+    const eaveW = sp.w + 2.4;
+    const eaveD = sp.d + 4.1;
+    const eaveZ = -0.85;
+    const soffit = new THREE.Mesh(new THREE.BoxGeometry(eaveW, 0.18, eaveD), soffitMat);
     soffit.position.set(0, sp.h + 0.02, eaveZ);
     soffit.castShadow = true;
     g.add(soffit);
-    const fascia = new THREE.Mesh(new THREE.BoxGeometry(eaveW + 0.08, 0.22, eaveD + 0.08), fasciaMat);
-    fascia.position.set(0, sp.h + 0.10, eaveZ);
+    const fascia = new THREE.Mesh(new THREE.BoxGeometry(eaveW + 0.10, 0.24, eaveD + 0.10), fasciaMat);
+    fascia.position.set(0, sp.h + 0.11, eaveZ);
     g.add(fascia);
 
-    // Overhanging Hawaiian hipped roof with ridge cap
+    // Overhanging Hawaiian hipped standing-seam roof with dark-bronze ridge cap
     const roof = new THREE.Mesh(
-      new THREE.ConeGeometry(Math.max(eaveW, eaveD) * 0.72, 2.25, 4),
+      new THREE.ConeGeometry(Math.max(eaveW, eaveD) * 0.72, 2.35, 4),
       roofPalette[sp.ri]
     );
     roof.rotation.y = Math.PI / 4;
     roof.scale.set(eaveW / Math.max(eaveW, eaveD), 1.0, eaveD / Math.max(eaveW, eaveD));
-    roof.position.set(0, sp.h + 1.26, eaveZ);
+    roof.position.set(0, sp.h + 1.32, eaveZ);
     roof.castShadow = true;
     g.add(roof);
 
-    const ridgeCap = new THREE.Mesh(new THREE.BoxGeometry(sp.w * 0.34, 0.14, 0.18), fasciaMat);
-    ridgeCap.position.set(0, sp.h + 2.34, eaveZ);
+    const ridgeCap = new THREE.Mesh(new THREE.BoxGeometry(sp.w * 0.36, 0.15, 0.18), fasciaMat);
+    ridgeCap.position.set(0, sp.h + 2.44, eaveZ);
     g.add(ridgeCap);
 
-    // Framed architectural windows with dark mullions (front, back & side elevations)
-    const winW = sp.w * 0.72;
-    const winH = 1.85;
-    const winY = sp.h - 1.55;
-    for (const wz of [-sp.d / 2 - 0.04, sp.d / 2 + 0.04]) {
+    // Glazed architectural windows with dark-bronze mullions & transom bar (front, back & sides)
+    const winW = sp.w * 0.74;
+    const winH = 2.05;
+    const winY = sp.h - 1.52;
+    for (const wz of [-sp.d / 2 - 0.05, sp.d / 2 + 0.05]) {
       const win = new THREE.Mesh(new THREE.PlaneGeometry(winW, winH), neighborWindowMat);
       win.position.set(0, winY, wz);
       if (wz < 0) win.rotation.y = Math.PI;
       g.add(win);
 
-      // Top & bottom window frames + 5 vertical mullions
       const dir = wz < 0 ? -1 : 1;
-      for (const fy of [winY + winH * 0.5, winY - winH * 0.5]) {
-        const bar = new THREE.Mesh(new THREE.BoxGeometry(winW + 0.14, 0.08, 0.08), mullionMat);
+      for (const fy of [winY + winH * 0.5, winY + winH * 0.22, winY - winH * 0.5]) {
+        const bar = new THREE.Mesh(new THREE.BoxGeometry(winW + 0.14, 0.075, 0.08), mullionMat);
         bar.position.set(0, fy, wz + dir * 0.02);
         g.add(bar);
       }
-      for (let m = 0; m < 5; m++) {
-        const mx = -winW * 0.5 + (m / 4) * winW;
+      for (let m = 0; m < 6; m++) {
+        const mx = -winW * 0.5 + (m / 5) * winW;
         const mull = new THREE.Mesh(new THREE.BoxGeometry(0.06, winH, 0.08), mullionMat);
         mull.position.set(mx, winY, wz + dir * 0.02);
         g.add(mull);
       }
     }
 
-    // Side-elevation clerestory windows
-    const sideWinW = sp.d * 0.46;
+    // Side-elevation glazed clerestory windows
+    const sideWinW = sp.d * 0.48;
     for (const sx of [-sp.w / 2 - 0.04, sp.w / 2 + 0.04]) {
-      const sw = new THREE.Mesh(new THREE.PlaneGeometry(sideWinW, 1.15), neighborWindowMat);
-      sw.position.set(sx, winY + 0.25, 0);
+      const sw = new THREE.Mesh(new THREE.PlaneGeometry(sideWinW, 1.2), neighborWindowMat);
+      sw.position.set(sx, winY + 0.24, 0);
       sw.rotation.y = sx < 0 ? -Math.PI / 2 : Math.PI / 2;
       g.add(sw);
-      const frame = new THREE.Mesh(new THREE.BoxGeometry(0.07, 1.22, sideWinW + 0.1), mullionMat);
-      frame.position.set(sx + (sx < 0 ? -0.01 : 0.01), winY + 0.25, 0);
-      // Thin center divider
-      const midDiv = new THREE.Mesh(new THREE.BoxGeometry(0.08, 1.18, 0.06), mullionMat);
-      midDiv.position.set(sx + (sx < 0 ? -0.02 : 0.02), winY + 0.25, 0);
+      const midDiv = new THREE.Mesh(new THREE.BoxGeometry(0.08, 1.24, 0.06), mullionMat);
+      midDiv.position.set(sx + (sx < 0 ? -0.02 : 0.02), winY + 0.24, 0);
       g.add(midDiv);
-      void frame;
+    }
+
+    // Lush coastal hedge & shade-tree screening flanking beachfront neighbors
+    if (sp.screen) {
+      const hedgeSpecs: [number, number, number, number, number][] = [
+        [-sp.w * 0.62, 1.35, -1.8, 2.5, 1.5],
+        [-sp.w * 0.58, 1.65, 2.6, 2.8, 1.8],
+        [sp.w * 0.62, 1.45, -1.4, 2.6, 1.6],
+        [sp.w * 0.64, 1.75, 3.2, 3.1, 2.1],
+        [sp.w * 0.15, 1.55, sp.d * 0.72, 3.4, 2.0],
+        [-sp.w * 0.28, 1.85, sp.d * 0.76, 3.2, 2.3],
+      ];
+      for (let hi = 0; hi < hedgeSpecs.length; hi++) {
+        const [hx, hy, hz, rx, ry] = hedgeSpecs[hi];
+        const bush = new THREE.Mesh(bushGeo, hi % 2 === 0 ? screenFoliageA : screenFoliageB);
+        bush.position.set(hx, hy, hz);
+        bush.scale.set(rx, ry, rx * 0.88);
+        bush.rotation.set(0.15, hi * 1.1, 0.1);
+        bush.castShadow = true;
+        bush.receiveShadow = true;
+        g.add(bush);
+      }
+      // Coastal Kamani / Milo shade tree beside the neighbor house
+      const treeSide = sp.x > 0 ? 1 : -1;
+      const tx = treeSide * (sp.w * 0.68 + 1.8);
+      const tz = 1.6;
+      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.28, 4.2, 7), screenTrunkMat);
+      trunk.position.set(tx, 2.1, tz);
+      trunk.rotation.z = -treeSide * 0.08;
+      g.add(trunk);
+      const crown = new THREE.Mesh(bushGeo, screenFoliageB);
+      crown.position.set(tx + treeSide * 0.4, 4.9, tz);
+      crown.scale.set(3.8, 2.1, 3.4);
+      crown.castShadow = true;
+      g.add(crown);
     }
 
     scene.add(g);
   }
+}
+
+// Velzyland Beachfront Storytelling: Worn Sand Beach-Access Footpath, Bleached Driftwood, Tide-Line Basalt & Distant Longboard Surfers
+interface OffshoreSurfer {
+  group: THREE.Group;
+  baseY: number;
+  phase: number;
+}
+
+function createVelzylandBeachDetails(
+  scene: THREE.Scene,
+  mats: MaterialLibrary,
+  shoreZAt: (x: number) => number
+): OffshoreSurfer[] {
+  const beachYAt = (x: number, worldZ: number) => {
+    const sz = shoreZAt(x);
+    if (worldZ > sz + 5.5) {
+      return 0.16 + Math.sin(x * 0.045) * 0.10;
+    }
+    const t = Math.min(1, Math.max(0, (sz + 5.5 - worldZ) / 18.5));
+    return 0.16 * (1 - t) - t * 1.55 + Math.sin(x * 0.08) * 0.05;
+  };
+
+  // 1. Subtle worn golden-sand beach-access footpath winding from Beach Stair landing (x=18.1, z=-20.6) toward shorebreak
+  const pathPts = [
+    new THREE.Vector3(18.10, 0, -19.8),
+    new THREE.Vector3(18.18, 0, -21.2),
+    new THREE.Vector3(17.85, 0, -22.7),
+    new THREE.Vector3(18.25, 0, -24.4),
+    new THREE.Vector3(18.85, 0, -26.2),
+    new THREE.Vector3(19.20, 0, -27.8),
+  ];
+  const pathCurve = new THREE.CatmullRomCurve3(pathPts);
+  const segs = 28;
+  const pathPositions: number[] = [];
+  const pathUvs: number[] = [];
+  const pathIndices: number[] = [];
+  for (let i = 0; i <= segs; i++) {
+    const u = i / segs;
+    const p = pathCurve.getPoint(u);
+    const tang = pathCurve.getTangent(u);
+    const sideX = -tang.z;
+    const sideZ = tang.x;
+    const halfW = 0.85 + Math.sin(u * Math.PI) * 0.35;
+    for (let s = 0; s < 2; s++) {
+      const side = s === 0 ? -1 : 1;
+      const wx = p.x + sideX * halfW * side;
+      const wz = p.z + sideZ * halfW * side;
+      const wy = beachYAt(wx, wz) + 0.022;
+      pathPositions.push(wx, wy, wz);
+      pathUvs.push(s, u);
+    }
+    if (i < segs) {
+      const b = i * 2;
+      pathIndices.push(b, b + 1, b + 2, b + 1, b + 3, b + 2);
+    }
+  }
+  const pathGeo = new THREE.BufferGeometry();
+  pathGeo.setAttribute('position', new THREE.Float32BufferAttribute(pathPositions, 3));
+  pathGeo.setAttribute('uv', new THREE.Float32BufferAttribute(pathUvs, 2));
+  pathGeo.setIndex(pathIndices);
+  pathGeo.computeVertexNormals();
+
+  const pathCanvas = document.createElement('canvas');
+  pathCanvas.width = 64;
+  pathCanvas.height = 128;
+  const pCtx = pathCanvas.getContext('2d')!;
+  const pGradX = pCtx.createLinearGradient(0, 0, 64, 0);
+  pGradX.addColorStop(0.0, 'rgba(255,255,255,0.0)');
+  pGradX.addColorStop(0.28, 'rgba(255,255,255,0.72)');
+  pGradX.addColorStop(0.50, 'rgba(255,255,255,0.88)');
+  pGradX.addColorStop(0.72, 'rgba(255,255,255,0.72)');
+  pGradX.addColorStop(1.0, 'rgba(255,255,255,0.0)');
+  pCtx.fillStyle = pGradX;
+  pCtx.fillRect(0, 0, 64, 128);
+  pCtx.globalCompositeOperation = 'destination-in';
+  const pGradY = pCtx.createLinearGradient(0, 0, 0, 128);
+  pGradY.addColorStop(0.0, 'rgba(255,255,255,0.0)');
+  pGradY.addColorStop(0.14, 'rgba(255,255,255,1.0)');
+  pGradY.addColorStop(0.80, 'rgba(255,255,255,0.85)');
+  pGradY.addColorStop(1.0, 'rgba(255,255,255,0.0)');
+  pCtx.fillStyle = pGradY;
+  pCtx.fillRect(0, 0, 64, 128);
+  const pathAlpha = new THREE.CanvasTexture(pathCanvas);
+
+  const pathMat = new THREE.MeshStandardMaterial({
+    color: 0xc2ab84,
+    alphaMap: pathAlpha,
+    transparent: true,
+    roughness: 0.95,
+    depthWrite: false,
+  });
+  const footpath = new THREE.Mesh(pathGeo, pathMat);
+  footpath.receiveShadow = true;
+  scene.add(footpath);
+
+  // Half-buried weathered coral-sandstone stepping pads right at Beach Stair landing
+  const padCoords: [number, number, number, number][] = [
+    [18.10, -20.85, 0.72, 0.12],
+    [18.02, -21.55, 0.62, -0.18],
+    [17.88, -22.25, 0.56, 0.22],
+  ];
+  for (const [px, pz, r, rot] of padCoords) {
+    const pad = new THREE.Mesh(new THREE.CylinderGeometry(r, r * 1.06, 0.08, 9), mats.coralStone);
+    pad.position.set(px, beachYAt(px, pz) + 0.015, pz);
+    pad.scale.set(1.18, 1, 0.78);
+    pad.rotation.y = rot;
+    pad.receiveShadow = true;
+    scene.add(pad);
+  }
+
+  // 2. Bleached Hawaiian Driftwood Logs tucked organically along the upper sand berm
+  const driftwoodMat = new THREE.MeshStandardMaterial({
+    color: 0xafa79a,
+    roughness: 0.94,
+    metalness: 0.0,
+  });
+  const driftSpecs: [number, number, number, number, number][] = [
+    [-19.5, -21.4, 3.4, 0.15, 0.22],
+    [-6.2, -21.0, 2.6, 0.12, -0.35],
+    [9.4, -20.8, 2.9, 0.13, 0.42],
+    [25.2, -20.6, 3.8, 0.16, -0.18],
+    [35.5, -21.8, 3.1, 0.13, 0.55],
+    [-34.0, -20.9, 3.2, 0.14, -0.40],
+  ];
+  for (const [dx, dz, len, rad, rotY] of driftSpecs) {
+    const dg = new THREE.Group();
+    const by = beachYAt(dx, dz);
+    dg.position.set(dx, by + rad * 0.42, dz);
+    dg.rotation.y = rotY;
+    const curve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(-len * 0.5, -0.02, 0.08),
+      new THREE.Vector3(-len * 0.15, 0.04, -0.09),
+      new THREE.Vector3(len * 0.22, 0.02, 0.07),
+      new THREE.Vector3(len * 0.5, -0.04, -0.05),
+    ]);
+    const log = new THREE.Mesh(new THREE.TubeGeometry(curve, 12, rad, 7, false), driftwoodMat);
+    log.castShadow = true;
+    log.receiveShadow = true;
+    dg.add(log);
+    const stub = new THREE.Mesh(new THREE.CylinderGeometry(rad * 0.35, rad * 0.62, len * 0.26, 6), driftwoodMat);
+    stub.position.set(len * 0.14, rad * 0.55, 0.16);
+    stub.rotation.set(0.55, 0.3, -0.45);
+    stub.castShadow = true;
+    dg.add(stub);
+    scene.add(dg);
+  }
+
+  // 3. Dark Volcanic Tide-Line Basalt Rocks & Upper-Berm Lava Shelves
+  const wetBasaltMat = new THREE.MeshStandardMaterial({
+    color: 0x26282b,
+    roughness: 0.42,
+    metalness: 0.06,
+  });
+  const lavaGeo = new THREE.IcosahedronGeometry(1, 1);
+  const lp = lavaGeo.attributes.position;
+  for (let i = 0; i < lp.count; i++) {
+    const lx = lp.getX(i), ly = lp.getY(i), lz = lp.getZ(i);
+    const roughF = 0.84 + Math.sin(lx * 4.7 + lz * 3.9) * 0.14 + Math.cos(ly * 5.8) * 0.10;
+    lp.setXYZ(i, lx * roughF, ly * roughF * 0.58, lz * roughF);
+  }
+  lavaGeo.computeVertexNormals();
+
+  const bermRocks: [number, number, number, boolean][] = [
+    [-28.5, -22.2, 0.95, false],
+    [-27.4, -22.8, 0.58, false],
+    [-14.2, -21.6, 0.68, false],
+    [-13.5, -22.1, 0.42, false],
+    [-3.8, -22.0, 0.52, false],
+    [13.8, -21.8, 0.64, false],
+    [22.4, -21.2, 0.72, false],
+    [23.2, -21.8, 0.46, false],
+    [31.8, -22.5, 0.88, false],
+    [32.9, -23.1, 0.54, false],
+    [-22.0, -26.8, 0.92, true],
+    [-20.8, -27.2, 0.55, true],
+    [28.5, -26.4, 0.86, true],
+    [29.7, -26.9, 0.52, true],
+    [42.0, -25.8, 1.05, true],
+  ];
+  for (const [rx, rz, sc, wet] of bermRocks) {
+    const rock = new THREE.Mesh(lavaGeo, wet ? wetBasaltMat : mats.basaltRock);
+    const by = beachYAt(rx, rz);
+    rock.position.set(rx, by + sc * 0.18, rz);
+    rock.scale.set(sc * 1.32, sc * 0.74, sc * 1.06);
+    rock.rotation.set(0.08, rx * 0.7, -0.05);
+    rock.castShadow = true;
+    rock.receiveShadow = true;
+    scene.add(rock);
+  }
+
+  // 4. 3 Subtle Distant Longboard Surfers sitting out past the Velzyland reef break (scale-accurate silhouettes)
+  const surfers: OffshoreSurfer[] = [];
+  const wetsuitMat = new THREE.MeshStandardMaterial({ color: 0x1e252c, roughness: 0.78 });
+  const skinMat = new THREE.MeshStandardMaterial({ color: 0x9b6d4d, roughness: 0.72 });
+  const boardColors = [0xf2ece0, 0x62a9b5, 0xd98a5b];
+  const surferSpecs: [number, number, number, number][] = [
+    [-22, -74, 0.25, 0],
+    [14, -84, -0.18, 1],
+    [44, -94, 0.32, 2],
+  ];
+  for (let i = 0; i < surferSpecs.length; i++) {
+    const [sx, sz, rotY, ci] = surferSpecs[i];
+    const sg = new THREE.Group();
+    const baseY = -0.34;
+    sg.position.set(sx, baseY, sz);
+    sg.rotation.y = rotY;
+
+    const boardMat = new THREE.MeshStandardMaterial({ color: boardColors[ci], roughness: 0.34, metalness: 0.04 });
+    const board = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.24, 2.85, 10), boardMat);
+    board.rotation.x = Math.PI / 2;
+    board.scale.set(1.0, 1.0, 0.14);
+    sg.add(board);
+
+    const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.16, 0.44, 4, 8), wetsuitMat);
+    torso.position.set(0, 0.38, 0.12);
+    torso.rotation.x = 0.08;
+    sg.add(torso);
+
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.115, 8, 8), skinMat);
+    head.position.set(0, 0.76, 0.14);
+    sg.add(head);
+
+    scene.add(sg);
+    surfers.push({ group: sg, baseY, phase: i * 2.1 });
+  }
+
+  return surfers;
 }
 
 // ============================================================================
@@ -3105,6 +3385,7 @@ export function buildEnvironment(
   createTropicalShrubBelt(scene);
   createHawaiianAccentBotanicals(scene);
   createCoastalDuneAccents(scene);
+  const offshoreSurfers = createVelzylandBeachDetails(scene, mats, shoreZAt);
   createSurfboardRack(scene, mats.teakDeck);
 
   // Dark Volcanic Basalt Lava Rock Outcrops (layered craggy clusters)
@@ -3273,6 +3554,12 @@ export function buildEnvironment(
 
   function update(elapsed: number) {
     oceanUniforms.uTime.value = elapsed;
+    for (let i = 0; i < offshoreSurfers.length; i++) {
+      const s = offshoreSurfers[i];
+      s.group.position.y = s.baseY + Math.sin(elapsed * 0.95 + s.phase) * 0.11;
+      s.group.rotation.x = Math.cos(elapsed * 0.95 + s.phase) * 0.07;
+      s.group.rotation.z = Math.sin(elapsed * 0.62 + s.phase) * 0.05;
+    }
     poolUniforms.uTime.value = elapsed;
 
     // Gentle multi-harmonic North Shore NE trade-wind sway (low-amplitude, smooth, phase-offset)

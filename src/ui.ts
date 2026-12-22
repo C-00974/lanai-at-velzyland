@@ -22,11 +22,15 @@ export function initUI(
   const btnSliders = document.getElementById('btn-sliders')!;
   const btnLook = document.getElementById('btn-look')!;
   const btnFloorPlan = document.getElementById('btn-floorplan')!;
+  const btnTour = document.getElementById('btn-tour');
 
   let slidersOpen = true;
   let currentLevel: FloorLevel = 'main';
   let toastTimer: number | null = null;
   let hudVisible = true;
+  let tourActive = false;
+  let tourIndex = 0;
+  let tourTimer: number | null = null;
 
   const showToast = (text: string) => {
     toastEl.textContent = text;
@@ -59,6 +63,8 @@ export function initUI(
     b.className = 'room-btn';
     b.textContent = vp.shortLabel;
     b.addEventListener('click', () => {
+      stopTour();
+      tourIndex = quickRooms.indexOf(vp);
       nav.glideToViewpoint(vp);
       highlightViewpoint(vp);
       setActiveModeBtn('walk');
@@ -135,10 +141,56 @@ export function initUI(
     });
   });
 
-  // Keyboard H to toggle clean HUD
+  function stopTour() {
+    if (!tourActive) return;
+    tourActive = false;
+    if (tourTimer) {
+      window.clearInterval(tourTimer);
+      tourTimer = null;
+    }
+    if (btnTour) {
+      btnTour.classList.remove('active');
+      btnTour.textContent = 'Tour';
+    }
+  }
+
+  function stepTour(delta: number) {
+    tourIndex = (tourIndex + delta + quickRooms.length) % quickRooms.length;
+    const vp = quickRooms[tourIndex];
+    nav.glideToViewpoint(vp);
+    highlightViewpoint(vp);
+    setActiveModeBtn('walk');
+  }
+
+  if (btnTour) {
+    btnTour.addEventListener('click', () => {
+      if (tourActive) {
+        stopTour();
+        showToast('Guided Tour paused');
+      } else {
+        tourActive = true;
+        btnTour.classList.add('active');
+        btnTour.textContent = 'Tour: On';
+        stepTour(1);
+        tourTimer = window.setInterval(() => stepTour(1), 5200);
+      }
+    });
+  }
+
+  // Cancel auto-tour gracefully on manual canvas drag/interaction
+  const appEl = document.getElementById('app');
+  appEl?.addEventListener('pointerdown', () => stopTour());
+
+  // Keyboard H to toggle clean HUD, [ / ] to step guided tour stops
   window.addEventListener('keydown', (e) => {
     if (e.code === 'KeyH') {
       setHudVisible(!hudVisible);
+    } else if (e.code === 'BracketRight') {
+      stopTour();
+      stepTour(1);
+    } else if (e.code === 'BracketLeft') {
+      stopTour();
+      stepTour(-1);
     }
   });
 

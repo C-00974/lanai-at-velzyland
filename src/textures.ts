@@ -537,7 +537,7 @@ function createCurlyKoaPBR(aniso: number, repeatX = 2, repeatY = 1.5): PBRMaps {
   };
 }
 
-// 4. Hawaiian Coral Limestone (Authentic Porous Organic Fossil-Coral Pitting & Warm Cream/Sand Ashlar, 1024x1024)
+// 4. Hawaiian Coral Limestone (Deepened Fossil-Coral Cavities, Honed Ashlar Bevels & Mortar Contrast, 1024x1024)
 function createCoralStonePBR(aniso: number, repeatX = 2, repeatY = 2): PBRMaps {
   const S = 1024;
   const [albedo, aCtx] = makeCanvas(S);
@@ -547,6 +547,7 @@ function createCoralStonePBR(aniso: number, repeatX = 2, repeatY = 2): PBRMaps {
   const n1 = makeNoise2D(405, 32);
   const n2 = makeNoise2D(406, 64);
   const n3 = makeNoise2D(407, 64);
+  const n4 = makeNoise2D(408, 128);
 
   const aImg = aCtx.createImageData(S, S);
   const hImg = hCtx.createImageData(S, S);
@@ -559,9 +560,11 @@ function createCoralStonePBR(aniso: number, repeatX = 2, repeatY = 2): PBRMaps {
 
   const blockTint: number[] = [];
   const blockWarm: number[] = [];
+  const blockVeinPhase: number[] = [];
   for (let i = 0; i < rows * cols; i++) {
-    blockTint.push((rand() - 0.5) * 22);
-    blockWarm.push((rand() - 0.5) * 10);
+    blockTint.push((rand() - 0.5) * 26);
+    blockWarm.push((rand() - 0.5) * 12);
+    blockVeinPhase.push(rand() * 16);
   }
 
   for (let y = 0; y < S; y++) {
@@ -575,37 +578,48 @@ function createCoralStonePBR(aniso: number, repeatX = 2, repeatY = 2): PBRMaps {
       const edgeX = Math.min(localX, cw - localX);
 
       const minEdge = Math.min(edgeX, edgeY);
-      const isJoint = minEdge < 3.0;
-      const chamfer = minEdge < 7.0 ? Math.max(0, (minEdge - 3.0) / 4.0) : 1.0;
+      const isJoint = minEdge < 3.5;
+      const isBevelEdge = minEdge >= 3.5 && minEdge < 8.5;
+      const chamfer = minEdge < 8.5 ? Math.max(0, (minEdge - 3.5) / 5.0) : 1.0;
 
       const bIdx = row * cols + col;
       const tint = blockTint[bIdx];
       const warm = blockWarm[bIdx];
+      const bPhase = blockVeinPhase[bIdx];
       const u = x / S;
       const v = y / S;
 
-      // Sedimentary cream/sand banding + multi-scale fossil coral pore clusters
-      const bed = fbm(n1, u * 8.5, v * 14.0, 4);
-      const poreMacro = fbm(n2, u * 30.0, v * 24.0, 3);
-      const poreMicro = n3(u * 88.0 + bed * 1.4, v * 76.0);
-      const fossilMask = n1(u * 18.0 + 4.3, v * 16.0 + 2.1);
+      // Sedimentary Hawaiian coral-reef bedding + multi-scale fossilized pore clusters
+      const bed = fbm(n1, u * 8.5 + bPhase * 0.12, v * 14.5, 4);
+      const fossilCluster = fbm(n1, u * 16.0 + 4.3 + bPhase * 0.25, v * 15.0 + 2.1, 3);
+      const poreMacro = fbm(n2, u * 34.0 + bed * 0.7, v * 28.0, 3);
+      const poreMicro = n3(u * 96.0 + bed * 1.6, v * 84.0);
+      const oolite = n4(u * 148.0, v * 148.0);
 
-      const deepPit = poreMacro < 0.30 ? (0.30 - poreMacro) * 2.8 : 0;
-      const microPit = poreMicro < 0.24 && fossilMask > 0.35 ? (0.24 - poreMicro) * 2.2 : 0;
-      const pit = Math.min(1.0, deepPit + microPit);
+      // Authentic organic coral-head cavities & fine fossil vesicles
+      const deepPit = poreMacro < 0.33 && fossilCluster > 0.32 ? (0.33 - poreMacro) * 3.15 : 0;
+      const microPit = poreMicro < 0.26 && fossilCluster > 0.28 ? (0.26 - poreMicro) * 2.45 : 0;
+      const finePore = oolite < 0.16 ? (0.16 - oolite) * 1.6 : 0;
+      const pit = Math.min(1.0, deepPit + microPit + finePore);
 
-      let r = 212 + tint + warm * 0.5 + (bed - 0.5) * 34 - pit * 74;
-      let g = 194 + tint * 0.92 + warm * 0.25 + (bed - 0.5) * 30 - pit * 68;
-      let b = 164 + tint * 0.82 - warm * 0.2 + (bed - 0.5) * 26 - pit * 58;
-      let hv = 190 + chamfer * 28 + (bed - 0.5) * 24 - pit * 135;
-      let rv = 148 + pit * 92 + (1 - bed) * 28 + (1 - chamfer) * 36;
+      // Subtle warm ivory edge highlight along honed ashlar arris
+      const arrisBoost = isBevelEdge ? Math.sin(chamfer * Math.PI) * 5.5 : 0;
+
+      let r = 213 + tint + warm * 0.55 + (bed - 0.5) * 36 + arrisBoost - pit * 86;
+      let g = 195 + tint * 0.92 + warm * 0.28 + (bed - 0.5) * 32 + arrisBoost * 0.95 - pit * 80;
+      let b = 165 + tint * 0.82 - warm * 0.18 + (bed - 0.5) * 28 + arrisBoost * 0.85 - pit * 70;
+      let hv = 194 + chamfer * 32 + (bed - 0.5) * 26 - pit * 158;
+      let rv = 144 + pit * 102 + (1 - bed) * 30 + (1 - chamfer) * 42;
 
       if (isJoint) {
-        r *= 0.72;
-        g *= 0.71;
-        b *= 0.69;
-        hv = 42;
-        rv = 236;
+        // Deeper shadowed recessed ashlar mortar joint
+        const jointCenter = 1.0 - minEdge / 3.5;
+        const darken = 0.62 - jointCenter * 0.12;
+        r *= darken;
+        g *= darken * 0.99;
+        b *= darken * 0.97;
+        hv = 26 - jointCenter * 14;
+        rv = 244;
       }
 
       const idx = (y * S + x) * 4;
@@ -633,13 +647,13 @@ function createCoralStonePBR(aniso: number, repeatX = 2, repeatY = 2): PBRMaps {
 
   return {
     map: finalizeTexture(albedo, aniso, true, repeatX, repeatY),
-    normalMap: finalizeTexture(heightToNormalCanvas(height, 2.9), aniso, false, repeatX, repeatY),
+    normalMap: finalizeTexture(heightToNormalCanvas(height, 3.6), aniso, false, repeatX, repeatY),
     roughnessMap: finalizeTexture(rough, aniso, false, repeatX, repeatY),
   };
 }
 
-// 5. Board-Formed Architectural Concrete (Wood-Grain Formwork Bands & Clean Tie-Rod Cone Dimples, 1024x1024)
-function createConcretePBR(aniso: number, repeatX = 2, repeatY = 2): PBRMaps {
+// 5. Board-Formed Architectural Concrete (Cedar Form-Board Grain Imprint, Crisp Lift Joints & Tie-Rod Cones, 1024x1024)
+function createConcretePBR(aniso: number, repeatX = 1, repeatY = 2): PBRMaps {
   const S = 1024;
   const [albedo, aCtx] = makeCanvas(S);
   const [height, hCtx] = makeCanvas(S);
@@ -647,48 +661,84 @@ function createConcretePBR(aniso: number, repeatX = 2, repeatY = 2): PBRMaps {
   const rand = mulberry32(504);
   const n1 = makeNoise2D(505, 32);
   const n2 = makeNoise2D(506, 64);
+  const n3 = makeNoise2D(507, 128);
 
   const aImg = aCtx.createImageData(S, S);
   const hImg = hCtx.createImageData(S, S);
   const rImg = rCtx.createImageData(S, S);
 
-  const bands = 8;
+  const bands = 10;
   const bh = S / bands;
   const bandShift = new Float32Array(bands);
   const bandPhase = new Float32Array(bands);
+  const bandHeightOffset = new Float32Array(bands);
+  const bandGrainFreq = new Float32Array(bands);
   for (let i = 0; i < bands; i++) {
-    bandShift[i] = (rand() - 0.5) * 14;
-    bandPhase[i] = rand() * 20;
+    bandShift[i] = (rand() - 0.5) * 20;
+    bandPhase[i] = rand() * 32;
+    bandHeightOffset[i] = (rand() - 0.5) * 22;
+    bandGrainFreq[i] = 16.0 + rand() * 10.0;
   }
 
   for (let y = 0; y < S; y++) {
     const bIdx = Math.min(bands - 1, Math.floor(y / bh));
     const localY = y - bIdx * bh;
-    const isSeam = localY < 2.5;
-    const isFin = localY >= 2.5 && localY < 5.0;
+    const isPourLift = (bIdx === 0 || bIdx === 5) && localY < 4.5;
+    const isSeam = localY < 3.0;
+    const isFin = localY >= 3.0 && localY < 6.0;
     const bShift = bandShift[bIdx];
     const bPhase = bandPhase[bIdx];
+    const bHOff = bandHeightOffset[bIdx];
+    const bFreq = bandGrainFreq[bIdx];
 
     for (let x = 0; x < S; x++) {
       const u = x / S;
       const v = y / S;
-      const mottle = fbm(n1, u * 11, v * 11, 4);
-      // Horizontal Douglas-fir formwork grain imprint transferred onto concrete
-      const woodGrain = fbm(n2, u * 6.5 + bPhase, (localY / bh) * 18.0, 3);
-      const aggregate = n2(u * 96, v * 96);
-      const airPocket = aggregate < 0.08 ? (0.08 - aggregate) * 4.5 : 0;
+      // Subtle aggregate tonal mottling & hydration clouds
+      const mottle = fbm(n1, u * 9.5, v * 9.5, 4);
+      const hydration = fbm(n1, u * 3.8 + 5.2, v * 5.2 + 1.7, 3);
 
-      let base = 184 + bShift + (mottle - 0.5) * 26 + (woodGrain - 0.5) * 16 - airPocket * 34;
-      let hv = 176 + (woodGrain - 0.5) * 34 + (aggregate - 0.5) * 10 - airPocket * 70;
-      let rv = 192 + (1 - mottle) * 38 + airPocket * 36;
+      // Authentic horizontal cedar form-board wood-grain imprint (ring lines + cathedral waves)
+      const localV = localY / bh;
+      const ringWarp = fbm(n2, u * 3.2 + bPhase, localV * 2.5, 3) * 1.45;
+      const grainRings = Math.sin((localV * bFreq + ringWarp * 6.0) * Math.PI) * 0.5 + 0.5;
+      const fineFiber = fbm(n2, u * 12.0 + bPhase, localV * 26.0, 3);
+      const woodGrain = grainRings * 0.55 + fineFiber * 0.45;
 
-      if (isSeam) {
-        base -= 28;
-        hv = 76;
+      // Micro sand-aggregate & cast air bugholes
+      const aggregate = n3(u * 118, v * 118);
+      const bughole = aggregate < 0.065 ? (0.065 - aggregate) * 8.5 : 0;
+
+      let base =
+        180 +
+        bShift +
+        (mottle - 0.5) * 28 +
+        (hydration - 0.5) * 18 +
+        (woodGrain - 0.5) * 24 -
+        bughole * 48;
+      let hv =
+        172 +
+        bHOff +
+        (woodGrain - 0.5) * 52 +
+        (aggregate - 0.5) * 14 -
+        bughole * 96;
+      let rv = 186 + (1 - mottle) * 38 + (1 - woodGrain) * 16 + bughole * 48;
+
+      if (isPourLift) {
+        // Deeper horizontal pour-lift cold joint with slight dark laitance shadow
+        base -= 44;
+        hv = 42;
+        rv = 246;
+      } else if (isSeam) {
+        // Crisp recessed form-board joint groove
+        base -= 32;
+        hv = 66;
         rv = 238;
       } else if (isFin) {
-        base += 7;
-        hv = 212;
+        // Subtle proud cement-paste fin squeezed between cedar form boards
+        base += 10;
+        hv = 224;
+        rv -= 14;
       }
 
       const idx = (y * S + x) * 4;
@@ -714,34 +764,54 @@ function createConcretePBR(aniso: number, repeatX = 2, repeatY = 2): PBRMaps {
   hCtx.putImageData(hImg, 0, 0);
   rCtx.putImageData(rImg, 0, 0);
 
-  // Clean architectural snap-tie cone dimples with smooth beveled recess
-  for (let row = 0; row < 4; row++) {
-    for (let col = 0; col < 4; col++) {
-      const cx = col * 256 + 128;
-      const cy = row * 256 + 64;
-      const aGrad = aCtx.createRadialGradient(cx - 1.5, cy - 1.5, 1, cx, cy, 9);
-      aGrad.addColorStop(0, 'rgba(62, 60, 56, 0.85)');
-      aGrad.addColorStop(0.65, 'rgba(98, 95, 89, 0.65)');
+  // Architectural recessed snap-tie cone holes (2 columns x 4 vertical lifts per tile — scale-accurate on 0.52m columns)
+  const tieRows = [1, 3, 6, 8];
+  const tieCols = [256, 768];
+  for (const rIdx of tieRows) {
+    const cy = Math.round((rIdx + 0.5) * bh);
+    for (const cx of tieCols) {
+      // Subtle pale grout halo around cone rim
+      const rimGrad = aCtx.createRadialGradient(cx, cy, 8, cx, cy, 18);
+      rimGrad.addColorStop(0, 'rgba(205, 201, 193, 0.35)');
+      rimGrad.addColorStop(1, 'rgba(180, 176, 168, 0)');
+      aCtx.fillStyle = rimGrad;
+      aCtx.beginPath();
+      aCtx.arc(cx, cy, 18, 0, Math.PI * 2);
+      aCtx.fill();
+
+      // Recessed dark beveled tie-rod cone interior (offset slight upper-left shadow)
+      const aGrad = aCtx.createRadialGradient(cx - 2.2, cy - 2.2, 1.5, cx, cy, 12.5);
+      aGrad.addColorStop(0, 'rgba(38, 36, 33, 0.94)');
+      aGrad.addColorStop(0.55, 'rgba(84, 80, 75, 0.80)');
+      aGrad.addColorStop(0.85, 'rgba(148, 144, 136, 0.45)');
       aGrad.addColorStop(1, 'rgba(180, 176, 168, 0)');
       aCtx.fillStyle = aGrad;
       aCtx.beginPath();
-      aCtx.arc(cx, cy, 9, 0, Math.PI * 2);
+      aCtx.arc(cx, cy, 12.5, 0, Math.PI * 2);
       aCtx.fill();
 
-      const hGrad = hCtx.createRadialGradient(cx, cy, 1, cx, cy, 9);
-      hGrad.addColorStop(0, '#181818');
-      hGrad.addColorStop(0.7, '#646464');
+      // Deep conical recess in height map for crisp normal-map shading
+      const hGrad = hCtx.createRadialGradient(cx, cy, 1.5, cx, cy, 13.0);
+      hGrad.addColorStop(0, '#0c0c0c');
+      hGrad.addColorStop(0.55, '#464646');
+      hGrad.addColorStop(0.88, '#9e9e9e');
       hGrad.addColorStop(1, 'rgba(176,176,176,0)');
       hCtx.fillStyle = hGrad;
       hCtx.beginPath();
-      hCtx.arc(cx, cy, 9, 0, Math.PI * 2);
+      hCtx.arc(cx, cy, 13.0, 0, Math.PI * 2);
       hCtx.fill();
+
+      // Matte interior roughness inside cone
+      rCtx.fillStyle = 'rgba(246,246,246,0.9)';
+      rCtx.beginPath();
+      rCtx.arc(cx, cy, 11.0, 0, Math.PI * 2);
+      rCtx.fill();
     }
   }
 
   return {
     map: finalizeTexture(albedo, aniso, true, repeatX, repeatY),
-    normalMap: finalizeTexture(heightToNormalCanvas(height, 2.5), aniso, false, repeatX, repeatY),
+    normalMap: finalizeTexture(heightToNormalCanvas(height, 3.4), aniso, false, repeatX, repeatY),
     roughnessMap: finalizeTexture(rough, aniso, false, repeatX, repeatY),
   };
 }
@@ -2268,7 +2338,7 @@ export function createMaterialLibrary(renderer: THREE.WebGLRenderer): MaterialLi
   const seaGlass = createSeaGlassBacksplashPBR(aniso);
   const koa = createCurlyKoaPBR(aniso, 2, 1.5);
   const coral = createCoralStonePBR(aniso, 2, 2);
-  const conc = createConcretePBR(aniso, 2, 2);
+  const conc = createConcretePBR(aniso, 1, 2);
   const cedar = createCedarTGPBR(aniso, 3, 3);
   const cedarCeil = createCedarTGPBR(aniso, 5, 4);
   const copper = createCopperRoofPBR(aniso, 5, 5);
@@ -2369,20 +2439,20 @@ export function createMaterialLibrary(renderer: THREE.WebGLRenderer): MaterialLi
     coralStone: new THREE.MeshStandardMaterial({
       map: coral.map,
       normalMap: coral.normalMap,
-      normalScale: new THREE.Vector2(1.05, 1.05),
+      normalScale: new THREE.Vector2(1.32, 1.32),
       roughnessMap: coral.roughnessMap,
-      roughness: 0.86,
+      roughness: 0.87,
       metalness: 0.02,
-      envMapIntensity: 0.32,
+      envMapIntensity: 0.30,
     }),
     concrete: new THREE.MeshStandardMaterial({
       map: conc.map,
       normalMap: conc.normalMap,
-      normalScale: new THREE.Vector2(1.0, 1.0),
+      normalScale: new THREE.Vector2(1.38, 1.38),
       roughnessMap: conc.roughnessMap,
-      roughness: 0.86,
+      roughness: 0.88,
       metalness: 0.02,
-      envMapIntensity: 0.68,
+      envMapIntensity: 0.56,
     }),
     cedarTG: new THREE.MeshStandardMaterial({
       map: cedar.map,
