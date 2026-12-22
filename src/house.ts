@@ -194,6 +194,67 @@ function buildHippedRoof(
     addCap(new THREE.Vector3(0, ridgeH, -hrZ), new THREE.Vector3(0, ridgeH, hrZ), 0.065);
   }
 
+  // Physical 3D standing-seam copper roof ribs (19" / 0.48 m architectural module, proud of slope to prevent z-fighting)
+  const ribData: { mid: THREE.Vector3; target: THREE.Vector3; len: number }[] = [];
+  const ribSpacing = 0.48;
+  const pushRib = (a: THREE.Vector3, b: THREE.Vector3, norm: THREE.Vector3) => {
+    const dir = b.clone().sub(a);
+    const len = dir.length();
+    if (len < 0.22) return;
+    // Trim 4 cm off eave and 5 cm off hip/ridge so ribs tuck neatly under caps and drip edge
+    const unit = dir.clone().divideScalar(len);
+    const aTrim = a.clone().addScaledVector(unit, 0.04).addScaledVector(norm, 0.022);
+    const bTrim = b.clone().addScaledVector(unit, -0.05).addScaledVector(norm, 0.022);
+    const trimmedLen = aTrim.distanceTo(bTrim);
+    if (trimmedLen < 0.14) return;
+    ribData.push({ mid: aTrim.clone().add(bTrim).multiplyScalar(0.5), target: bTrim, len: trimmedLen });
+  };
+
+  // Slope outward unit normals
+  const nNorth = new THREE.Vector3(0, hd - hrZ, -ridgeH).normalize();
+  const nSouth = new THREE.Vector3(0, hd - hrZ, ridgeH).normalize();
+  const nWest = new THREE.Vector3(-ridgeH, hw - hrX, 0).normalize();
+  const nEast = new THREE.Vector3(ridgeH, hw - hrX, 0).normalize();
+
+  // North (-Z) and South (+Z) slope standing seams
+  const spanX = Math.max(0.01, hw - hrX);
+  for (let x = -hw + ribSpacing; x <= hw - ribSpacing + 0.01; x += ribSpacing) {
+    const absX = Math.abs(x);
+    const t = absX <= hrX ? 1.0 : Math.max(0, (hw - absX) / spanX);
+    const topY = t * ridgeH;
+    const topZ = hd - t * (hd - hrZ);
+    pushRib(new THREE.Vector3(x, 0, -hd), new THREE.Vector3(x, topY, -topZ), nNorth);
+    pushRib(new THREE.Vector3(x, 0, hd), new THREE.Vector3(x, topY, topZ), nSouth);
+  }
+  // West (-X) and East (+X) slope standing seams
+  const spanZ = Math.max(0.01, hd - hrZ);
+  for (let z = -hd + ribSpacing; z <= hd - ribSpacing + 0.01; z += ribSpacing) {
+    const absZ = Math.abs(z);
+    const t = absZ <= hrZ ? 1.0 : Math.max(0, (hd - absZ) / spanZ);
+    const topY = t * ridgeH;
+    const topX = hw - t * (hw - hrX);
+    pushRib(new THREE.Vector3(-hw, 0, z), new THREE.Vector3(-topX, topY, z), nWest);
+    pushRib(new THREE.Vector3(hw, 0, z), new THREE.Vector3(topX, topY, z), nEast);
+  }
+
+  if (ribData.length > 0) {
+    const ribGeo = new THREE.BoxGeometry(0.026, 0.032, 1.0);
+    const ribInst = new THREE.InstancedMesh(ribGeo, mats.copperSeamRib, ribData.length);
+    const dummy = new THREE.Object3D();
+    for (let i = 0; i < ribData.length; i++) {
+      const r = ribData[i];
+      dummy.position.copy(r.mid);
+      dummy.scale.set(1, 1, r.len);
+      dummy.lookAt(r.target);
+      dummy.updateMatrix();
+      ribInst.setMatrixAt(i, dummy.matrix);
+    }
+    ribInst.instanceMatrix.needsUpdate = true;
+    ribInst.castShadow = false;
+    ribInst.receiveShadow = true;
+    group.add(ribInst);
+  }
+
   // 5" Half-Round 16 oz Copper Gutters along all 4 eaves (A009 / A010)
   const gR = 0.065;
   const gGeoX = new THREE.CylinderGeometry(gR, gR, w + 0.16, 10, 1, false, 0, Math.PI);
@@ -620,173 +681,297 @@ function buildYStaircase(parent: THREE.Object3D, mats: MaterialLibrary) {
   const upperY = LEVELS.UPPER;
   const rise = (upperY - baseY) / 19; // 0.16844 m exact
 
-  type StairPt = [number, number, number];
-  interface ComputedStep {
-    px: number;
-    pz: number;
-    y: number;
-    angle: number;
-    perpX: number;
-    perpZ: number;
-    halfW: number;
-    minusBot: THREE.Vector3;
-    plusBot: THREE.Vector3;
-    minusTop: THREE.Vector3;
-    plusTop: THREE.Vector3;
-    spineL: THREE.Vector3;
-    spineR: THREE.Vector3;
+  // Exact 23 permit-plan tread polygons from Levy-Stair-Trace.json (A028 detail 4, Grid 5/B origin)
+  const TRACE_TREADS: { id: string; y_m: number; outline: [number, number][] }[] = [
+    { id: 'T1A', y_m: 0.16844, outline: [[-0.51681, 2.73169], [0.0657, 4.50494], [-0.25671, 4.75691], [-0.88934, 2.82922]] },
+    { id: 'T2A', y_m: 0.33688, outline: [[-0.14563, 2.63415], [0.37998, 4.2313], [0.0657, 4.50494], [-0.51681, 2.73169]] },
+    { id: 'T3A', y_m: 0.50533, outline: [[0.71594, 4.02268], [0.37998, 4.2313], [-0.14563, 2.63415], [0.22691, 2.53797]] },
+    { id: 'T4A', y_m: 0.67377, outline: [[0.9801, 3.84522], [0.71594, 4.02268], [0.22691, 2.53797], [0.80129, 2.38625]] },
+    { id: 'T5A', y_m: 0.84221, outline: [[0.9801, 3.84522], [0.80129, 2.38625], [1.30522, 2.21962], [1.31335, 3.75446]] },
+    { id: 'T1B', y_m: 0.16844, outline: [[3.80594, 1.37025], [2.47972, 0.50868], [2.55558, 0.21336], [4.00101, 1.15214]] },
+    { id: 'T2B', y_m: 0.33688, outline: [[2.40521, 0.80399], [2.47972, 0.50868], [3.80594, 1.37025], [3.64202, 1.60731]] },
+    { id: 'T3B', y_m: 0.50533, outline: [[2.40521, 0.80399], [3.64202, 1.60731], [3.53229, 1.88095], [2.32393, 1.09525]] },
+    { id: 'T4B', y_m: 0.67377, outline: [[2.32393, 1.09525], [3.53229, 1.88095], [3.45237, 2.12479], [2.15731, 1.45694]] },
+    { id: 'T5B', y_m: 0.84221, outline: [[2.15731, 1.45694], [3.45237, 2.12479], [3.41715, 2.34967], [1.83354, 1.85657]] },
+    { id: 'T6', y_m: 1.01065, outline: [[1.31335, 3.75446], [1.30522, 2.21962], [1.62357, 2.05977], [1.76581, 1.94056], [1.83354, 1.85657], [3.41715, 2.34967], [3.42257, 2.61518], [1.9514, 2.29548], [1.61273, 3.71788]] },
+    { id: 'T7', y_m: 1.17909, outline: [[1.61273, 3.71788], [1.9514, 2.29548], [3.42257, 2.61518], [3.45372, 2.82245], [2.42824, 2.84141], [1.85928, 3.73956]] },
+    { id: 'T8', y_m: 1.34754, outline: [[1.85928, 3.73956], [2.42824, 2.84141], [3.45372, 2.82245], [3.54449, 3.027], [2.76013, 3.21124], [2.15595, 3.81542]] },
+    { id: 'T9', y_m: 1.51598, outline: [[3.60003, 3.14757], [2.42011, 3.99965], [2.15595, 3.81542], [2.76013, 3.21124], [3.54449, 3.027]] },
+    { id: 'T10', y_m: 1.68442, outline: [[3.76801, 3.31013], [2.76555, 4.29362], [2.42011, 3.99965], [3.60003, 3.14757]] },
+    { id: 'T11', y_m: 1.85286, outline: [[3.9414, 3.44695], [3.11641, 4.59029], [2.76555, 4.29362], [3.76801, 3.31013]] },
+    { id: 'T12', y_m: 2.02131, outline: [[4.12835, 3.56074], [3.49978, 4.83955], [3.11641, 4.59029], [3.9414, 3.44695]] },
+    { id: 'T13', y_m: 2.18975, outline: [[4.32748, 3.6515], [3.92244, 5.01972], [3.49978, 4.83955], [4.12835, 3.56074]] },
+    { id: 'T14', y_m: 2.35819, outline: [[4.53881, 3.72195], [4.36677, 5.13215], [3.92244, 5.01972], [4.32748, 3.6515]] },
+    { id: 'T15', y_m: 2.52663, outline: [[4.76369, 3.75988], [4.82465, 5.18905], [4.36677, 5.13215], [4.53881, 3.72195]] },
+    { id: 'T16', y_m: 2.69507, outline: [[4.99669, 3.76123], [5.28523, 5.16873], [4.82465, 5.18905], [4.76369, 3.75988]] },
+    { id: 'T17', y_m: 2.86352, outline: [[4.99669, 3.76123], [5.24188, 3.74091], [5.71737, 5.07119], [5.28523, 5.16873]] },
+    { id: 'T18', y_m: 3.03196, outline: [[5.71737, 5.07119], [5.24188, 3.74091], [5.52772, 3.67995], [6.13461, 4.93437]] },
+  ];
+
+  const byId = new Map(TRACE_TREADS.map((t) => [t.id, t]));
+  const treadThickness = 0.078;
+  const bevelSize = 0.005;
+
+  // Build every tread as a true beveled ExtrudeGeometry polygon matching Levy-Stair-Trace.json
+  for (const t of TRACE_TREADS) {
+    const shape = new THREE.Shape();
+    t.outline.forEach(([px, pz], idx) => {
+      // rotateX(-PI/2) maps 2D (x, y) -> 3D (x, 0, -y), so use (px, -pz) -> (px, 0, pz)
+      if (idx === 0) shape.moveTo(px, -pz);
+      else shape.lineTo(px, -pz);
+    });
+    shape.closePath();
+
+    const geo = new THREE.ExtrudeGeometry(shape, {
+      depth: treadThickness,
+      bevelEnabled: true,
+      bevelThickness: bevelSize,
+      bevelSize,
+      bevelSegments: 2,
+    });
+    geo.rotateX(-Math.PI / 2);
+
+    // Scale world-space UVs so honey-oak grain reads at crisp architectural plank scale
+    const uv = geo.attributes.uv;
+    for (let i = 0; i < uv.count; i++) {
+      uv.setXY(i, uv.getX(i) * 0.55, uv.getY(i) * 0.55);
+    }
+    uv.needsUpdate = true;
+
+    const treadMesh = new THREE.Mesh(geo, mats.stairWood);
+    treadMesh.position.y = baseY + t.y_m - (treadThickness + bevelSize);
+    treadMesh.castShadow = true;
+    treadMesh.receiveShadow = true;
+    g.add(treadMesh);
   }
 
-  const branchAPts: StairPt[] = [
-    [0.85, 3.65, 1],
-    [1.32, 3.45, 2],
-    [1.82, 3.22, 3],
-    [2.34, 3.04, 4],
-    [2.88, 2.94, 5],
+  // Exact outer/inner balustrade edge curves traced directly along the Levy-Stair-Trace.json tread edges
+  // GUARD 1: South/Inland Outer Edge (T1A -> T5A -> T6 -> T18 -> Upper Gallery at x=6.18, z=4.95)
+  const guard1EdgeXZ: [number, number, number][] = [
+    [-0.26, 4.76, 1],
+    [0.07, 4.50, 1.5],
+    [0.38, 4.23, 2.5],
+    [0.72, 4.02, 3.5],
+    [0.98, 3.85, 4.5],
+    [1.31, 3.75, 5.5],
+    [1.61, 3.72, 6.5],
+    [1.86, 3.74, 7.5],
+    [2.16, 3.82, 8.5],
+    [2.42, 4.00, 9.5],
+    [2.77, 4.29, 10.5],
+    [3.12, 4.59, 11.5],
+    [3.50, 4.84, 12.5],
+    [3.92, 5.02, 13.5],
+    [4.37, 5.13, 14.5],
+    [4.82, 5.19, 15.5],
+    [5.29, 5.17, 16.5],
+    [5.72, 5.07, 17.5],
+    [6.13, 4.93, 18.5],
+    [6.18, 4.95, 19.0],
   ];
 
-  const branchBPts: StairPt[] = [
-    [2.65, 0.85, 1],
-    [2.82, 1.32, 2],
-    [3.04, 1.82, 3],
-    [3.24, 2.34, 4],
-    [3.38, 2.86, 5],
+  // GUARD 2: North/Ocean Outer Edge (T1B -> T5B -> T6 -> T18 -> Upper Gallery at x=6.18, z=3.52)
+  const guard2EdgeXZ: [number, number, number][] = [
+    [4.00, 1.15, 1],
+    [3.81, 1.37, 1.5],
+    [3.64, 1.61, 2.5],
+    [3.53, 1.88, 3.5],
+    [3.45, 2.12, 4.5],
+    [3.42, 2.35, 5.5],
+    [3.42, 2.62, 6.5],
+    [3.45, 2.82, 7.5],
+    [3.54, 3.03, 8.5],
+    [3.60, 3.15, 9.5],
+    [3.77, 3.31, 10.5],
+    [3.94, 3.45, 11.5],
+    [4.13, 3.56, 12.5],
+    [4.33, 3.65, 13.5],
+    [4.54, 3.72, 14.5],
+    [4.76, 3.76, 15.5],
+    [5.00, 3.76, 16.5],
+    [5.24, 3.74, 17.5],
+    [5.53, 3.68, 18.5],
+    [6.18, 3.52, 19.0],
   ];
 
-  const upperPts: StairPt[] = [
-    [3.42, 3.05, 6],
-    [3.88, 3.38, 7],
-    [4.28, 3.74, 8],
-    [4.66, 4.06, 9],
-    [5.04, 4.30, 10],
-    [5.44, 4.44, 11],
-    [5.84, 4.48, 12],
-    [6.22, 4.44, 13],
-    [6.56, 4.34, 14],
-    [6.84, 4.22, 15],
-    [7.04, 4.15, 16],
-    [7.16, 4.12, 17],
-    [7.25, 4.12, 18],
+  // GUARD 3: Sculpted Inner Arch Edge (T1A north -> V-crotch saddle on T6 -> T1B west)
+  const guard3EdgeXZ: [number, number, number][] = [
+    [-0.89, 2.83, 1],
+    [-0.52, 2.73, 1.5],
+    [-0.15, 2.63, 2.5],
+    [0.23, 2.54, 3.5],
+    [0.80, 2.39, 4.5],
+    [1.31, 2.22, 5.5],
+    [1.62, 2.06, 5.85],
+    [1.83, 1.86, 5.65],
+    [2.16, 1.46, 4.5],
+    [2.32, 1.10, 3.5],
+    [2.41, 0.80, 2.5],
+    [2.48, 0.51, 1.5],
+    [2.56, 0.21, 1],
   ];
 
-  const addStandoffPuck = (x: number, y: number, z: number, angle: number, side: number, perpX: number, perpZ: number) => {
-    // Spacer barrel anchored into tread edge + brushed stainless outer cap disc
-    const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.052, 12), mats.stainlessSteel);
-    barrel.position.set(x - side * perpX * 0.014, y, z - side * perpZ * 0.014);
-    barrel.rotation.z = Math.PI / 2;
-    barrel.rotation.y = angle;
-    g.add(barrel);
+  // Helper: offset guard control points slightly outward (0.022 m) from tread edge & emit standoff pucks
+  const buildGuardPts = (
+    edgePts: [number, number, number][],
+    outSign: number,
+    emitPucks: boolean
+  ): { bot: THREE.Vector3[]; top: THREE.Vector3[] } => {
+    const bot: THREE.Vector3[] = [];
+    const top: THREE.Vector3[] = [];
+    for (let i = 0; i < edgePts.length; i++) {
+      const [px, pz, stepF] = edgePts[i];
+      const prev = edgePts[Math.max(0, i - 1)];
+      const next = edgePts[Math.min(edgePts.length - 1, i + 1)];
+      const dx = next[0] - prev[0];
+      const dz = next[1] - prev[1];
+      const len = Math.hypot(dx, dz) || 1;
+      // Right-hand outward normal in XZ
+      const nx = (dz / len) * outSign;
+      const nz = (-dx / len) * outSign;
+      const ox = px + nx * 0.02;
+      const oz = pz + nz * 0.02;
+      const y = baseY + stepF * rise;
+      bot.push(new THREE.Vector3(ox, stepF >= 19 ? upperY : y - 0.044, oz));
+      top.push(new THREE.Vector3(ox, (stepF >= 19 ? upperY : y) + 0.955, oz));
 
-    const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.014, 14), mats.stainlessSteel);
-    cap.position.set(x + side * perpX * 0.012, y, z + side * perpZ * 0.012);
-    cap.rotation.z = Math.PI / 2;
-    cap.rotation.y = angle;
-    g.add(cap);
+      if (emitPucks && i > 0 && i < edgePts.length - 1) {
+        const ang = Math.atan2(dx, dz);
+        const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.048, 10), mats.stainlessSteel);
+        barrel.position.set(px + nx * 0.008, y - 0.042, pz + nz * 0.008);
+        barrel.rotation.z = Math.PI / 2;
+        barrel.rotation.y = ang;
+        g.add(barrel);
+
+        const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, 0.014, 12), mats.stainlessSteel);
+        cap.position.set(ox + nx * 0.012, y - 0.042, oz + nz * 0.012);
+        cap.rotation.z = Math.PI / 2;
+        cap.rotation.y = ang;
+        g.add(cap);
+      }
+    }
+    return { bot, top };
   };
 
-  const buildFlightGeometry = (
-    pts: StairPt[],
-    treadW: number,
-    addBaseBlocks: boolean,
-    puckSides: (i: number) => number[]
-  ): ComputedStep[] => {
-    const steps: ComputedStep[] = [];
-    const halfW = treadW * 0.5 + 0.022;
-    const stOff = Math.min(0.34, treadW * 0.26);
+  // Sculpted tapered double glulam stringers swept cleanly underneath the exact trace treads
+  const buildTaperedStringer = (pts: THREE.Vector3[], segments: number, baseHalfW = 0.072, midDepth = 0.21, endDepth = 0.13) => {
+    const curve = new THREE.CatmullRomCurve3(pts, false, 'centripetal', 0.5);
+    const positions: number[] = [];
+    const indices: number[] = [];
 
-    for (let i = 0; i < pts.length; i++) {
-      const [px, pz, stepNum] = pts[i];
-      const next = pts[Math.min(i + 1, pts.length - 1)];
-      const prev = pts[Math.max(i - 1, 0)];
-      const angle = Math.atan2(next[0] - prev[0], next[1] - prev[1]);
-      const y = baseY + stepNum * rise;
-      const perpX = Math.cos(angle);
-      const perpZ = -Math.sin(angle);
+    for (let i = 0; i <= segments; i++) {
+      const u = i / segments;
+      const p = curve.getPoint(u);
+      const tan = curve.getTangent(u);
+      const side = new THREE.Vector3(-tan.z, 0, tan.x);
+      if (side.lengthSq() < 1e-6) side.set(1, 0, 0);
+      else side.normalize();
+      // Graceful architectural arch-beam taper (deepest through mid-span, sleek at floor & landing)
+      const belly = Math.sin(u * Math.PI);
+      const depth = endDepth + (midDepth - endDepth) * belly;
+      const hw = baseHalfW * (0.9 + 0.15 * belly);
+      const topY = p.y;
+      const botY = p.y - depth;
 
-      // Sculpted open-riser 3.5" (89 mm) warm honey-oak solid wood tread (Levy-Stair-Trace.json & Levy_Stairs_View1–3)
-      const flare = addBaseBlocks ? Math.max(0, 1 - i / 4) * 0.16 : 0;
-      const curW = treadW + flare;
-      const tread = new THREE.Mesh(new THREE.BoxGeometry(curW, 0.089, 0.37), mats.stairWood);
-      tread.position.set(px, y - 0.0445, pz);
-      tread.rotation.y = angle;
-      tread.castShadow = true;
-      tread.receiveShadow = true;
-      g.add(tread);
-      // Subtle recessed bronze shadow reveal line under front tread nosing
-      const nosing = new THREE.Mesh(new THREE.BoxGeometry(curW - 0.02, 0.012, 0.018), mats.bronzeMetal);
-      nosing.position.set(px - Math.sin(angle) * 0.18, y - 0.086, pz - Math.cos(angle) * 0.18);
-      nosing.rotation.y = angle;
-      g.add(nosing);
-
-      // Twin floor anchor plinth blocks beneath T1A / T1B (matches Levy_Stairs_View1 & View2)
-      if (addBaseBlocks && i === 0) {
-        for (const s of [-0.36, 0.36]) {
-          const blk = new THREE.Mesh(new THREE.BoxGeometry(0.18, y - baseY, 0.30), mats.glulam);
-          blk.position.set(px + perpX * s, baseY + (y - baseY) / 2 - 0.04, pz + perpZ * s);
-          blk.rotation.y = angle;
-          blk.castShadow = true;
-          blk.receiveShadow = true;
-          g.add(blk);
-        }
-      }
-
-      const minusBot = new THREE.Vector3(px - perpX * halfW, y - 0.045, pz - perpZ * halfW);
-      const plusBot = new THREE.Vector3(px + perpX * halfW, y - 0.045, pz + perpZ * halfW);
-      const minusTop = new THREE.Vector3(px - perpX * halfW, y + 0.955, pz - perpZ * halfW);
-      const plusTop = new THREE.Vector3(px + perpX * halfW, y + 0.955, pz + perpZ * halfW);
-
-      for (const side of puckSides(i)) {
-        const sx = px + side * perpX * halfW;
-        const sz = pz + side * perpZ * halfW;
-        addStandoffPuck(sx, y - 0.042, sz, angle, side, perpX, perpZ);
-      }
-
-      steps.push({
-        px,
-        pz,
-        y,
-        angle,
-        perpX,
-        perpZ,
-        halfW,
-        minusBot,
-        plusBot,
-        minusTop,
-        plusTop,
-        spineL: new THREE.Vector3(px - perpX * stOff, y - 0.15, pz - perpZ * stOff),
-        spineR: new THREE.Vector3(px + perpX * stOff, y - 0.15, pz + perpZ * stOff),
-      });
+      // 4 corners: 0=top+side, 1=top-side, 2=bot-side, 3=bot+side
+      positions.push(
+        p.x + side.x * hw, topY, p.z + side.z * hw,
+        p.x - side.x * hw, topY, p.z - side.z * hw,
+        p.x - side.x * hw, botY, p.z - side.z * hw,
+        p.x + side.x * hw, botY, p.z + side.z * hw
+      );
     }
 
-    return steps;
+    const pushQuad = (a: number, b: number, c: number, d: number) => {
+      indices.push(a, b, c, a, c, d);
+    };
+    for (let i = 0; i < segments; i++) {
+      const b = i * 4;
+      const n = (i + 1) * 4;
+      pushQuad(b + 0, b + 1, n + 1, n + 0); // top
+      pushQuad(b + 2, b + 3, n + 3, n + 2); // bottom
+      pushQuad(b + 3, b + 0, n + 0, n + 3); // +side
+      pushQuad(b + 1, b + 2, n + 2, n + 1); // -side
+    }
+    pushQuad(0, 3, 2, 1);
+    const last = segments * 4;
+    pushQuad(last + 0, last + 1, last + 2, last + 3);
+
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    geo.setIndex(indices);
+    geo.computeVertexNormals();
+    const mesh = new THREE.Mesh(geo, mats.glulam);
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    g.add(mesh);
   };
 
-  // Build treads & tread-edge standoffs for both lower branches and upper flight
-  // Inner side standoffs stop before the V-merge (T1A..T4A and T1B..T3B) so none float inside the merged deck
-  const stepsA = buildFlightGeometry(branchAPts, 1.24, true, (i) => (i <= 3 ? [-1, 1] : [-1]));
-  const stepsB = buildFlightGeometry(branchBPts, 1.24, true, (i) => (i <= 2 ? [-1, 1] : [1]));
-  const stepsU = buildFlightGeometry(upperPts, 1.36, false, (i) => (i === 0 ? [-1] : [-1, 1]));
-
-  // Build continuous TWIN curved 10x10 glulam stringers anchored from floor plinths through T6 to upper landing
-  const buildStringer = (pts: THREE.Vector3[], segments = 48) => {
-    const curve = new THREE.CatmullRomCurve3(pts, false, 'centripetal', 0.5);
-    const tube = new THREE.Mesh(new THREE.TubeGeometry(curve, segments, 0.092, 10, false), mats.glulam);
-    tube.castShadow = true;
-    tube.receiveShadow = true;
-    g.add(tube);
+  // Compute tread inner/outer quarter-points for sculpted double stringers directly from the trace
+  const lerpXZ = (a: [number, number], b: [number, number], t: number): [number, number] => [
+    a[0] + (b[0] - a[0]) * t,
+    a[1] + (b[1] - a[1]) * t,
+  ];
+  const treadSpanPts = (id: string, sideA: [number, number], sideB: [number, number]): [THREE.Vector3, THREE.Vector3] => {
+    const tr = byId.get(id)!;
+    const y = baseY + tr.y_m - 0.085;
+    const [lx, lz] = lerpXZ(sideA, sideB, 0.28);
+    const [rx, rz] = lerpXZ(sideA, sideB, 0.72);
+    return [new THREE.Vector3(lx, y, lz), new THREE.Vector3(rx, y, rz)];
   };
-  const floorAnchorA_L = stepsA[0].spineL.clone().setY(baseY + 0.04);
-  const floorAnchorA_R = stepsA[0].spineR.clone().setY(baseY + 0.04);
-  const floorAnchorB_L = stepsB[0].spineL.clone().setY(baseY + 0.04);
-  const floorAnchorB_R = stepsB[0].spineR.clone().setY(baseY + 0.04);
-  buildStringer([floorAnchorA_L, ...stepsA.map((s) => s.spineL), stepsU[0].spineL], 32);
-  buildStringer([floorAnchorA_R, ...stepsA.map((s) => s.spineR), stepsU[0].spineR], 32);
-  buildStringer([floorAnchorB_L, ...stepsB.map((s) => s.spineL), stepsU[0].spineL], 32);
-  buildStringer([floorAnchorB_R, ...stepsB.map((s) => s.spineR), stepsU[0].spineR], 32);
-  buildStringer(stepsU.map((s) => s.spineL), 48);
-  buildStringer(stepsU.map((s) => s.spineR), 48);
 
-  // Helper: smooth extruded curved laminated glass ribbon between botCurve & topCurve (zero gaps, zero stepped boxes!)
+  // Upper sweeping flight double stringer control points (T6..T18 -> Upper Gallery beam at x=6.14)
+  const upperSpans: [THREE.Vector3, THREE.Vector3][] = [
+    treadSpanPts('T6', [1.61, 3.72], [3.42, 2.62]),
+    treadSpanPts('T8', [2.01, 3.78], [3.49, 2.93]),
+    treadSpanPts('T10', [2.60, 4.14], [3.68, 3.23]),
+    treadSpanPts('T12', [3.31, 4.72], [4.03, 3.51]),
+    treadSpanPts('T14', [4.15, 5.08], [4.43, 3.68]),
+    treadSpanPts('T16', [5.05, 5.18], [4.88, 3.76]),
+    treadSpanPts('T18', [5.92, 5.00], [5.38, 3.71]),
+    [new THREE.Vector3(6.14, upperY - 0.10, 4.62), new THREE.Vector3(6.14, upperY - 0.10, 3.92)],
+  ];
+
+  // Branch A double stringers (T1A..T5A) sweeping seamlessly into Upper Stringers at T6/T8!
+  const branchASpans: [THREE.Vector3, THREE.Vector3][] = [
+    treadSpanPts('T1A', [-0.60, 2.78], [-0.10, 4.62]),
+    treadSpanPts('T2A', [-0.33, 2.68], [0.22, 4.36]),
+    treadSpanPts('T3A', [0.04, 2.58], [0.55, 4.12]),
+    treadSpanPts('T4A', [0.52, 2.46], [0.85, 3.93]),
+    treadSpanPts('T5A', [1.05, 2.30], [1.14, 3.80]),
+  ];
+  const anchorAL = branchASpans[0][0].clone().setY(baseY + 0.12);
+  const anchorAR = branchASpans[0][1].clone().setY(baseY + 0.12);
+  // South outer stringer sweeps continuously from Branch A through T6..T18 to Upper Gallery!
+  buildTaperedStringer([anchorAR, ...branchASpans.map((s) => s[1]), ...upperSpans.map((s) => s[0])], 76, 0.075, 0.22, 0.13);
+  // Inner Branch A stringer merges cleanly into the upper south stringer at T8
+  buildTaperedStringer([anchorAL, ...branchASpans.map((s) => s[0]), upperSpans[0][0].clone().lerp(upperSpans[0][1], 0.35), upperSpans[1][0]], 40, 0.068, 0.19, 0.12);
+
+  // Branch B double stringers (T1B..T5B) sweeping seamlessly into Upper Stringers at T6/T8!
+  const branchBSpans: [THREE.Vector3, THREE.Vector3][] = [
+    treadSpanPts('T1B', [2.52, 0.36], [3.90, 1.26]),
+    treadSpanPts('T2B', [2.45, 0.66], [3.72, 1.49]),
+    treadSpanPts('T3B', [2.36, 0.95], [3.58, 1.74]),
+    treadSpanPts('T4B', [2.24, 1.28], [3.49, 2.00]),
+    treadSpanPts('T5B', [2.00, 1.66], [3.43, 2.24]),
+  ];
+  const anchorBL = branchBSpans[0][0].clone().setY(baseY + 0.12);
+  const anchorBR = branchBSpans[0][1].clone().setY(baseY + 0.12);
+  // North outer stringer sweeps continuously from Branch B through T6..T18 to Upper Gallery!
+  buildTaperedStringer([anchorBR, ...branchBSpans.map((s) => s[1]), ...upperSpans.map((s) => s[1])], 76, 0.075, 0.22, 0.13);
+  // Inner Branch B stringer merges cleanly into the upper north stringer at T8
+  buildTaperedStringer([anchorBL, ...branchBSpans.map((s) => s[0]), upperSpans[0][0].clone().lerp(upperSpans[0][1], 0.65), upperSpans[1][1]], 40, 0.068, 0.19, 0.12);
+
+  // Twin floor anchor plinth blocks beneath T1A and T1B
+  for (const pt of [anchorAL, anchorAR, anchorBL, anchorBR]) {
+    const blk = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.14, 0.24), mats.glulam);
+    blk.position.set(pt.x, baseY + 0.07, pt.z);
+    blk.castShadow = true;
+    blk.receiveShadow = true;
+    g.add(blk);
+  }
+
+  // Helper: smooth extruded curved laminated glass ribbon between botCurve & topCurve
   const createCurvedGlassRibbon = (
     botCurve: THREE.CatmullRomCurve3,
     topCurve: THREE.CatmullRomCurve3,
@@ -796,24 +981,16 @@ function buildYStaircase(parent: THREE.Object3D, mats: MaterialLibrary) {
     const halfT = thickness * 0.5;
     const positions: number[] = [];
     const indices: number[] = [];
-    const bPts: THREE.Vector3[] = [];
-    const tPts: THREE.Vector3[] = [];
-    const normalsXZ: THREE.Vector3[] = [];
 
     for (let i = 0; i <= segments; i++) {
       const u = i / segments;
       const b = botCurve.getPoint(u);
       const t = topCurve.getPoint(u);
       const tan = botCurve.getTangent(u);
-      // Horizontal outward normal perpendicular to tangent and world +Y
       const n = new THREE.Vector3(-tan.z, 0, tan.x);
       if (n.lengthSq() < 1e-6) n.set(1, 0, 0);
       else n.normalize();
-      bPts.push(b);
-      tPts.push(t);
-      normalsXZ.push(n);
 
-      // 4 vertices per cross-section slice: 0=bot+n, 1=top+n, 2=top-n, 3=bot-n
       positions.push(
         b.x + n.x * halfT, b.y, b.z + n.z * halfT,
         t.x + n.x * halfT, t.y, t.z + n.z * halfT,
@@ -829,13 +1006,11 @@ function buildYStaircase(parent: THREE.Object3D, mats: MaterialLibrary) {
     for (let i = 0; i < segments; i++) {
       const base = i * 4;
       const next = (i + 1) * 4;
-      // Front face (+n), Back face (-n), Top edge, Bottom edge
       pushQuad(base + 0, next + 0, next + 1, base + 1);
       pushQuad(base + 2, next + 2, next + 3, base + 3);
       pushQuad(base + 1, next + 1, next + 2, base + 2);
       pushQuad(base + 3, next + 3, next + 0, base + 0);
     }
-    // Start & end caps
     pushQuad(0, 1, 2, 3);
     const last = segments * 4;
     pushQuad(last + 3, last + 2, last + 1, last + 0);
@@ -847,28 +1022,25 @@ function buildYStaircase(parent: THREE.Object3D, mats: MaterialLibrary) {
     return geo;
   };
 
-  // Helper: sleek frameless glass end-edge trim & low-profile brushed-bronze base shoe (matches Levy_Stairs_View1–3)
+  // Helper: sleek frameless glass end-edge trim & low-profile brushed-stainless base clamp
   const addEndNewel = (botPt: THREE.Vector3, topPt: THREE.Vector3, groundY: number) => {
     const postBotY = Math.min(botPt.y - 0.035, groundY);
     const postH = topPt.y - postBotY;
-    // Ultra-slim dark-bronze glass edge channel (6mm radius) instead of thick opaque post
     const edge = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, postH, 8), mats.bronzeMetal);
     edge.position.set(botPt.x, postBotY + postH * 0.5, botPt.z);
     g.add(edge);
 
-    // Low-profile brushed-stainless base clamp seated cleanly on tread edge
     const shoe = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.024, 0.018, 12), mats.stainlessSteel);
     shoe.position.set(botPt.x, postBotY + 0.009, botPt.z);
     g.add(shoe);
 
-    // Smooth rounded honey-oak handrail end-cap
     const cap = new THREE.Mesh(new THREE.SphereGeometry(0.035, 12, 10), mats.stairWood);
     cap.position.copy(topPt);
     cap.castShadow = true;
     g.add(cap);
   };
 
-  // Helper: continuous curved wood handrail + recessed warm underside LED + smooth curved laminated glass ribbon + panel seams
+  // Helper: continuous curved wood handrail + recessed warm A007/A008 LED + curved laminated glass ribbon
   const buildContinuousGuard = (
     topPts: THREE.Vector3[],
     botPts: THREE.Vector3[],
@@ -880,12 +1052,10 @@ function buildYStaircase(parent: THREE.Object3D, mats: MaterialLibrary) {
     const topCurve = new THREE.CatmullRomCurve3(topPts, false, 'centripetal', 0.5);
     const botCurve = new THREE.CatmullRomCurve3(botPts, false, 'centripetal', 0.5);
 
-    // 1. Continuous curved round warm honey-oak wood handrail (Levy_Stairs_View1–3)
     const rail = new THREE.Mesh(new THREE.TubeGeometry(topCurve, segments, 0.034, 14, false), mats.stairWood);
     rail.castShadow = true;
     g.add(rail);
 
-    // 2. A007/A008 Recessed warm dimmable LED light strip integrated under curved wood handrail
     const ledSamples: THREE.Vector3[] = [];
     const ledSteps = Math.max(28, Math.floor(segments * 0.8));
     for (let i = 0; i <= ledSteps; i++) {
@@ -897,14 +1067,12 @@ function buildYStaircase(parent: THREE.Object3D, mats: MaterialLibrary) {
     const led = new THREE.Mesh(new THREE.TubeGeometry(ledCurve, ledSteps, 0.0115, 8, false), mats.coveGlow);
     g.add(led);
 
-    // 3. Smooth curved laminated glass balustrade ribbon tucked cleanly into handrail underside & tread edges
     const glassTopPts = topPts.map((p) => new THREE.Vector3(p.x, p.y - 0.016, p.z));
     const glassTopCurve = new THREE.CatmullRomCurve3(glassTopPts, false, 'centripetal', 0.5);
     const glassGeo = createCurvedGlassRibbon(botCurve, glassTopCurve, segments, 0.016);
     const glassMesh = new THREE.Mesh(glassGeo, mats.balustradeGlass);
     g.add(glassMesh);
 
-    // 4. Subtle vertical stainless glass-panel joint lines matching curved laminated panel segments (Levy_Stairs_View1–3)
     for (let s = 1; s < seamCount; s++) {
       const u = s / seamCount;
       const bp = botCurve.getPoint(u);
@@ -915,80 +1083,27 @@ function buildYStaircase(parent: THREE.Object3D, mats: MaterialLibrary) {
       g.add(seam);
     }
 
-    // 5. Grounded start & end newel posts with rounded wood handrail caps
     addEndNewel(botPts[0], topPts[0], startGroundY);
     addEndNewel(botPts[botPts.length - 1], topPts[topPts.length - 1], endGroundY);
   };
 
-  // Upper landing return points seated on Upper Gallery floor (LEVELS.UPPER = 5.6388)
-  const upperEndMinusBot = new THREE.Vector3(7.46, upperY, 4.825);
-  const upperEndMinusTop = new THREE.Vector3(7.46, upperY + 0.96, 4.825);
-  const upperEndPlusBot = new THREE.Vector3(7.46, upperY, 3.415);
-  const upperEndPlusTop = new THREE.Vector3(7.46, upperY + 0.96, 3.415);
+  // Emit all 3 exact trace-aligned continuous guards
+  const g1 = buildGuardPts(guard1EdgeXZ, -1, true);
+  buildContinuousGuard(g1.top, g1.bot, 96, 10, baseY + rise - 0.085, upperY);
 
-  // GUARD 1: Continuous South/Inland Outer Guard — T1A..T5A (minus) -> T6..T18 (minus) -> Upper Gallery Landing
-  const outerATop = [
-    ...stepsA.map((s) => s.minusTop),
-    ...stepsU.map((s) => s.minusTop),
-    upperEndMinusTop,
-  ];
-  const outerABot = [
-    ...stepsA.map((s) => s.minusBot),
-    ...stepsU.map((s) => s.minusBot),
-    upperEndMinusBot,
-  ];
-  buildContinuousGuard(outerATop, outerABot, 88, 9, baseY + rise - 0.085, upperY);
+  const g2 = buildGuardPts(guard2EdgeXZ, 1, true);
+  buildContinuousGuard(g2.top, g2.bot, 96, 10, baseY + rise - 0.085, upperY);
 
-  // GUARD 2: Continuous North/Ocean Outer Guard — T1B..T5B (plus) -> smooth transition -> T7..T18 (plus) -> Upper Gallery Landing
-  const transPlusBot = new THREE.Vector3(4.14, baseY + 6 * rise - 0.045, 2.75);
-  const transPlusTop = new THREE.Vector3(4.14, baseY + 6 * rise + 0.955, 2.75);
-  const outerBTop = [
-    ...stepsB.map((s) => s.plusTop),
-    transPlusTop,
-    ...stepsU.slice(1).map((s) => s.plusTop),
-    upperEndPlusTop,
-  ];
-  const outerBBot = [
-    ...stepsB.map((s) => s.plusBot),
-    transPlusBot,
-    ...stepsU.slice(1).map((s) => s.plusBot),
-    upperEndPlusBot,
-  ];
-  buildContinuousGuard(outerBTop, outerBBot, 88, 9, baseY + rise - 0.085, upperY);
+  const g3 = buildGuardPts(guard3EdgeXZ, 1, true);
+  buildContinuousGuard(g3.top, g3.bot, 68, 6, baseY + rise - 0.085, baseY + rise - 0.085);
 
-  // GUARD 3: Iconic Sculpted Inner Arch Guard — T1A..T4A (plus) -> sculpted V-crotch saddle arch -> T3B..T1B (minus)
-  const archApexBot = new THREE.Vector3(2.40, baseY + 4.75 * rise - 0.045, 2.26);
-  const archApexTop = new THREE.Vector3(2.40, baseY + 5.15 * rise + 0.955, 2.26);
-  const innerArchTop = [
-    stepsA[0].plusTop,
-    stepsA[1].plusTop,
-    stepsA[2].plusTop,
-    stepsA[3].plusTop,
-    archApexTop,
-    stepsB[2].minusTop,
-    stepsB[1].minusTop,
-    stepsB[0].minusTop,
-  ];
-  const innerArchBot = [
-    stepsA[0].plusBot,
-    stepsA[1].plusBot,
-    stepsA[2].plusBot,
-    stepsA[3].plusBot,
-    archApexBot,
-    stepsB[2].minusBot,
-    stepsB[1].minusBot,
-    stepsB[0].minusBot,
-  ];
-  buildContinuousGuard(innerArchTop, innerArchBot, 64, 6, baseY + rise - 0.085, baseY + rise - 0.085);
-
-  // 12" High Coral-Stone Planter Wall under the stairs (A010 Detail 4: "12" HIGH CORAL STONE WALL PLANTER UNDER STAIRS")
-  addBox(g, 2.4, 0.305, 1.25, 4.65, baseY + 0.152, 3.95, mats.coralStone);
-  addBox(g, 2.1, 0.08, 0.95, 4.65, baseY + 0.31, 3.95, mats.basaltRock, false, true);
+  // 12" High Coral-Stone Planter Wall under the upper flight (A010 Detail 4)
+  addBox(g, 2.35, 0.305, 1.25, 4.35, baseY + 0.152, 4.25, mats.coralStone);
+  addBox(g, 2.05, 0.08, 0.95, 4.35, baseY + 0.31, 4.25, mats.basaltRock, false, true);
 
   parent.add(g);
 }
 
-// Hollow Sculpted Oval Freestanding Soaking Tub in Primary Bath 31
 // Exact: (17.008, 1.890) angled +30°, 1.880 x 0.763 m, rim 0.457 m
 function buildSculptedOvalTub(parent: THREE.Object3D, mats: MaterialLibrary) {
   const tubGroup = new THREE.Group();
@@ -1277,7 +1392,7 @@ export function buildHouse(scene: THREE.Scene, mats: MaterialLibrary): HouseSyst
   }
 
   // Tongue-and-groove cedar lanai soffit & recessed bronze-bezel LED downlights
-  addBox(root, 21.6, 0.14, 6.2, 9.0, mainCeilY + 0.44, -8.8, mats.cedarTG);
+  addBox(root, 21.6, 0.14, 6.2, 9.0, mainCeilY + 0.44, -8.8, mats.cedarCeiling);
   for (let x = 0.8; x <= 17.6; x += 2.8) {
     addSoffitDownlight(root, x, mainCeilY + 0.36, -8.8, mats);
   }
@@ -1395,14 +1510,23 @@ export function buildHouse(scene: THREE.Scene, mats: MaterialLibrary): HouseSyst
     addBox(root, 2.08, 0.14, 0.045, -1.1, mainCeilY + 0.38, lz, mats.cedarTG, false, false);
   }
 
-  // Floating Backlit Cedar Ceiling Coffers above Kitchen 18
+  // Warm Satin-Matte Western Red Cedar T&G Interior Ceiling over Living/Dining between Koa Rafters (zero glare!)
+  addBox(root, 12.5, 0.028, 12.3, 12.35, U - 0.252, 0.0, mats.cedarCeiling, false, true);
+
+  // Floating Backlit Cedar Ceiling Coffers above Kitchen 18 with warm perimeter architectural cove glow
   addBox(root, 10.6, 0.18, 6.4, 13.0, F + 2.98, 2.8, mats.plasterWhite);
+  // Warm backlit perimeter cove glow framing the floating kitchen ceiling soffit
+  addBox(root, 10.4, 0.032, 0.055, 13.0, F + 2.885, -0.36, mats.coveGlow, false, false);
+  addBox(root, 10.4, 0.032, 0.055, 13.0, F + 2.885, 5.96, mats.coveGlow, false, false);
+  addBox(root, 0.055, 0.032, 6.32, 7.74, F + 2.885, 2.8, mats.coveGlow, false, false);
+  addBox(root, 0.055, 0.032, 6.32, 18.26, F + 2.885, 2.8, mats.coveGlow, false, false);
   for (let row = 0; row < 2; row++) {
     for (let col = 0; col < 3; col++) {
       const cx = 9.0 + col * 2.15;
       const cz = 1.65 + row * 1.95;
-      addBox(root, 1.65, 0.04, 1.38, cx, F + 2.87, cz, mats.coveGlow, false, false);
-      addBox(root, 1.55, 0.16, 1.28, cx, F + 2.78, cz, mats.cedarTG);
+      addBox(root, 1.72, 0.042, 1.44, cx, F + 2.875, cz, mats.coveGlow, false, false);
+      addBox(root, 1.58, 0.025, 1.31, cx, F + 2.85, cz, mats.bronzeMetal, false, false);
+      addBox(root, 1.55, 0.16, 1.28, cx, F + 2.77, cz, mats.cedarCeiling);
     }
   }
 
@@ -1481,7 +1605,7 @@ export function buildHouse(scene: THREE.Scene, mats: MaterialLibrary): HouseSyst
   buildCableRailing(root, 6.2, -9.05, 6.2, -6.1, U, mats);
 
   // Gallery glass railing overlooking the 6.096 m Y-Staircase Void + A007/A008 mezzanine fascia LED cove
-  buildGlassRailing(root, 6.18, 0.0, 6.18, 3.35, U, mats);
+  buildGlassRailing(root, 6.18, 0.0, 6.18, 3.52, U, mats);
   buildGlassRailing(root, 6.18, 4.95, 6.18, 6.05, U, mats);
   addBox(root, 0.05, 0.028, 6.0, 6.12, U - 0.14, 3.0, mats.coveGlow, false, false);
 

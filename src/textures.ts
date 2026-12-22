@@ -1100,11 +1100,20 @@ function createSteppingStonePBR(aniso: number): PBRMaps {
     aCtx.lineWidth = 10;
     aCtx.stroke();
 
-    // Warm honed travertine/sandstone slab fill with subtle tonal variation
-    const warm = (rand() - 0.5) * 18;
-    const grad = aCtx.createRadialGradient(cx - rx * 0.2, cy - ry * 0.2, rx * 0.1, cx, cy, Math.max(rx, ry));
-    grad.addColorStop(0, 'rgb(' + clamp255(178 + warm) + ',' + clamp255(161 + warm) + ',' + clamp255(136 + warm) + ')');
-    grad.addColorStop(1, 'rgb(' + clamp255(150 + warm) + ',' + clamp255(135 + warm) + ',' + clamp255(112 + warm) + ')');
+    // Rich warm honed Hawaiian sandstone / buff-coral flagstone slabs with natural slab-to-slab tonal variety (entry4.jpg)
+    const palette: [number, number, number][] = [
+      [186, 165, 134], // warm honey sandstone
+      [172, 154, 128], // weathered coral buff
+      [194, 177, 148], // sun-bleached travertine
+      [162, 144, 118], // warm ochre taupe
+      [179, 158, 126], // golden limestone
+    ];
+    const [pr, pg, pb] = palette[Math.floor(rand() * palette.length)];
+    const warm = (rand() - 0.5) * 16;
+    const grad = aCtx.createRadialGradient(cx - rx * 0.22, cy - ry * 0.18, rx * 0.08, cx, cy, Math.max(rx, ry) * 1.05);
+    grad.addColorStop(0, 'rgb(' + clamp255(pr + 10 + warm) + ',' + clamp255(pg + 8 + warm) + ',' + clamp255(pb + 5 + warm) + ')');
+    grad.addColorStop(0.68, 'rgb(' + clamp255(pr - 4 + warm) + ',' + clamp255(pg - 6 + warm) + ',' + clamp255(pb - 8 + warm) + ')');
+    grad.addColorStop(1, 'rgb(' + clamp255(pr - 22 + warm) + ',' + clamp255(pg - 22 + warm) + ',' + clamp255(pb - 20 + warm) + ')');
     aCtx.fillStyle = grad;
     aCtx.fill();
 
@@ -1611,8 +1620,10 @@ export interface MaterialLibrary {
   coralStone: THREE.MeshStandardMaterial;
   concrete: THREE.MeshStandardMaterial;
   cedarTG: THREE.MeshStandardMaterial;
+  cedarCeiling: THREE.MeshStandardMaterial;
   glulam: THREE.MeshStandardMaterial;
   copperRoof: THREE.MeshStandardMaterial;
+  copperSeamRib: THREE.MeshStandardMaterial;
   slateRoof: THREE.MeshStandardMaterial;
   quartzite: THREE.MeshPhysicalMaterial;
   aquaBacksplash: THREE.MeshPhysicalMaterial;
@@ -1664,6 +1675,7 @@ export function createMaterialLibrary(renderer: THREE.WebGLRenderer): MaterialLi
   const coral = createCoralStonePBR(aniso, 2, 2);
   const conc = createConcretePBR(aniso, 2, 2);
   const cedar = createCedarTGPBR(aniso, 3, 3);
+  const cedarCeil = createCedarTGPBR(aniso, 5, 4);
   const copper = createCopperRoofPBR(aniso, 5, 5);
   const slate = createSlateRoofPBR(aniso, 4, 4);
   const quartz = createQuartzitePBR(aniso);
@@ -1760,9 +1772,19 @@ export function createMaterialLibrary(renderer: THREE.WebGLRenderer): MaterialLi
       normalMap: cedar.normalMap,
       normalScale: new THREE.Vector2(0.75, 0.75),
       roughnessMap: cedar.roughnessMap,
-      roughness: 0.68,
-      metalness: 0.03,
-      envMapIntensity: 0.36,
+      roughness: 0.76,
+      metalness: 0.01,
+      envMapIntensity: 0.24,
+    }),
+    cedarCeiling: new THREE.MeshStandardMaterial({
+      map: cedarCeil.map,
+      normalMap: cedarCeil.normalMap,
+      normalScale: new THREE.Vector2(0.85, 0.85),
+      roughnessMap: cedarCeil.roughnessMap,
+      color: new THREE.Color('#d6a87c'),
+      roughness: 0.90,
+      metalness: 0.0,
+      envMapIntensity: 0.14,
     }),
     glulam: new THREE.MeshStandardMaterial({
       map: cedar.map,
@@ -1780,6 +1802,12 @@ export function createMaterialLibrary(renderer: THREE.WebGLRenderer): MaterialLi
       roughness: 0.42,
       metalness: 0.58,
       envMapIntensity: 1.15,
+    }),
+    copperSeamRib: new THREE.MeshStandardMaterial({
+      color: new THREE.Color('#2f4840'),
+      roughness: 0.34,
+      metalness: 0.68,
+      envMapIntensity: 1.28,
     }),
     slateRoof: new THREE.MeshStandardMaterial({
       map: slate.map,
@@ -1902,10 +1930,10 @@ export function createMaterialLibrary(renderer: THREE.WebGLRenderer): MaterialLi
       envMapIntensity: 1.8,
     }),
     plasterWhite: new THREE.MeshStandardMaterial({
-      color: new THREE.Color('#f4efe6'),
-      roughness: 0.88,
+      color: new THREE.Color('#f3ede2'),
+      roughness: 0.93,
       metalness: 0.0,
-      envMapIntensity: 0.28,
+      envMapIntensity: 0.16,
     }),
     tubPorcelain: new THREE.MeshPhysicalMaterial({
       color: new THREE.Color('#faf8f4'),

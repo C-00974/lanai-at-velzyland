@@ -1167,9 +1167,84 @@ function createTropicalShrubBelt(scene: THREE.Scene) {
     }
   }
 
-  // 4. Mature Umbrella Monkeypod & Kukui Shade Trees framing arrival & Napo'onala Place
+  // 4a. Signature Sprawling Arrival Monkeypod Shade Tree framing right side of motor court (entry4.jpg)
+  // Rooted safely at (11.2, 0, 14.8) with gnarled arching boughs extending over the motor-court edge (clear of house z=9.25)
+  {
+    const base = new THREE.Vector3(11.2, -0.1, 14.8);
+    const fork = new THREE.Vector3(10.6, 3.1, 14.4);
+    const mainTrunkCurve = new THREE.CatmullRomCurve3([
+      base,
+      new THREE.Vector3(11.0, 1.4, 14.6),
+      fork,
+    ]);
+    const mainTrunk = new THREE.Mesh(new THREE.TubeGeometry(mainTrunkCurve, 10, 0.42, 9, false), trunkMat);
+    mainTrunk.castShadow = true;
+    mainTrunk.receiveShadow = true;
+    scene.add(mainTrunk);
+
+    // 5 wide-spreading sculpted boughs reaching gracefully across the upper-right frame of entry4.jpg
+    const boughs: [THREE.Vector3, THREE.Vector3, number][] = [
+      [new THREE.Vector3(8.2, 5.2, 13.4), new THREE.Vector3(5.6, 6.4, 12.6), 0.22], // sweeping left-forward over entry lawn
+      [new THREE.Vector3(8.8, 6.1, 14.9), new THREE.Vector3(6.2, 7.6, 15.6), 0.21], // high left canopy arch
+      [new THREE.Vector3(10.4, 6.3, 12.8), new THREE.Vector3(9.6, 7.8, 11.8), 0.19], // north-side upper limb (clear of eave)
+      [new THREE.Vector3(12.6, 5.6, 14.2), new THREE.Vector3(15.0, 6.9, 13.5), 0.21], // east spreading limb
+      [new THREE.Vector3(11.8, 5.4, 16.4), new THREE.Vector3(13.2, 6.7, 18.2), 0.20], // south-east balancing limb
+    ];
+    for (const [mid, tip, rad] of boughs) {
+      const bCurve = new THREE.CatmullRomCurve3([fork, mid, tip]);
+      const bMesh = new THREE.Mesh(new THREE.TubeGeometry(bCurve, 10, rad, 8, false), trunkMat);
+      bMesh.castShadow = true;
+      bMesh.receiveShadow = true;
+      scene.add(bMesh);
+
+      // Secondary spreading sub-branches for natural Hawaiian monkeypod umbrella silhouette
+      for (const s of [-1, 1]) {
+        const subTip = tip.clone().add(new THREE.Vector3(s * 1.15, 0.75 + rand() * 0.45, (rand() - 0.5) * 1.3));
+        const subCurve = new THREE.CatmullRomCurve3([mid.clone().lerp(tip, 0.55), subTip]);
+        const subMesh = new THREE.Mesh(new THREE.TubeGeometry(subCurve, 6, rad * 0.55, 6, false), trunkMat);
+        subMesh.castShadow = true;
+        scene.add(subMesh);
+      }
+
+      // Layered alpha-tested feathery canopy clusters along each bough tip (zero blob spheres!)
+      for (let c = 0; c < 6; c++) {
+        const t = 0.45 + (c / 5) * 0.65;
+        const pt = bCurve.getPoint(Math.min(1, t));
+        const sc = 2.1 + rand() * 1.55;
+        canopyItems.push({
+          x: pt.x + (rand() - 0.5) * 2.2,
+          y: pt.y + 0.55 + rand() * 1.15,
+          z: pt.z + (rand() - 0.5) * 2.0,
+          sx: sc * 1.48,
+          sy: sc * 0.78,
+          sz: sc * 1.48,
+          ry: rand() * Math.PI * 2,
+          tilt: (rand() - 0.5) * 0.14,
+          m: c % 3 === 0 ? 0 : c % 3 === 1 ? 1 : 2,
+        });
+      }
+    }
+    // Crown dome clusters uniting the wide monkeypod umbrella
+    for (let k = 0; k < 10; k++) {
+      const ang = (k / 10) * Math.PI * 2 + rand() * 0.3;
+      const r = 1.2 + rand() * 3.2;
+      const sc = 2.4 + rand() * 1.4;
+      canopyItems.push({
+        x: 10.2 + Math.cos(ang) * r,
+        y: 7.4 + (1 - r / 4.8) * 1.35 + (rand() - 0.5) * 0.5,
+        z: 14.6 + Math.sin(ang) * r * 0.85,
+        sx: sc * 1.5,
+        sy: sc * 0.75,
+        sz: sc * 1.5,
+        ry: rand() * Math.PI * 2,
+        tilt: (rand() - 0.5) * 0.12,
+        m: k % 3,
+      });
+    }
+  }
+
+  // 4b. Mature Umbrella Monkeypod & Kukui Shade Trees framing arrival & Napo'onala Place
   const monkeypodSpecs: [number, number, number, number, number][] = [
-    [14.5, 5.4, 15.5, 6.6, 18],
     [-25.5, 5.8, 28.5, 7.2, 18],
     [28.0, 5.2, 24.5, 6.2, 16],
     [-11.5, 5.0, 32.5, 5.8, 14],
@@ -2003,16 +2078,43 @@ export function buildEnvironment(
   addWarmLight(12.2, LEVELS.UPPER + 2.4, -1.5, 0xffe1b5, 5.0, 14);
   addWarmLight(17.1, LEVELS.UPPER + 2.5, 1.8, 0xffe5be, 6.5, 12);
   addWarmLight(-1.5, LEVELS.MAIN - 0.1, -13.2, 0x45e8f0, 4.5, 14);
-  // Warm indirect architectural bounce lights (cedar ceiling & travertine floor radiosity fill at midday)
-  const addBounceLight = (x: number, y: number, z: number, color: number, intensity: number, dist: number) => {
-    const pt = new THREE.PointLight(color, intensity, dist, 1.6);
+  // Warm indirect architectural bounce lights (cedar ceiling & travertine floor radiosity fill at midday, easing at twilight)
+  const bounceLights: { light: THREE.PointLight; baseIntensity: number }[] = [];
+  const addBounceLight = (x: number, y: number, z: number, color: number, baseIntensity: number, dist: number) => {
+    const pt = new THREE.PointLight(color, baseIntensity, dist, 1.6);
     pt.position.set(x, y, z);
     scene.add(pt);
+    bounceLights.push({ light: pt, baseIntensity });
   };
-  addBounceLight(3.2, LEVELS.MAIN + 1.35, -1.6, 0xffd59c, 2.6, 11);
-  addBounceLight(9.8, LEVELS.MAIN + 1.55, 1.2, 0xffcf8e, 2.8, 12);
-  addBounceLight(1.6, LEVELS.MAIN + 1.8, 2.6, 0xffd699, 2.4, 11);
-  addBounceLight(16.8, LEVELS.UPPER + 1.4, 2.6, 0xffe0b5, 2.2, 9);
+  addBounceLight(3.2, LEVELS.MAIN + 1.35, -1.6, 0xffd59c, 2.5, 11);
+  addBounceLight(9.8, LEVELS.MAIN + 1.55, 1.2, 0xffcf8e, 2.6, 12);
+  addBounceLight(1.6, LEVELS.MAIN + 1.8, 2.6, 0xffd699, 2.3, 11);
+  addBounceLight(16.8, LEVELS.UPPER + 1.4, 2.6, 0xffe0b5, 2.1, 9);
+
+  // Dedicated 2700K architectural accent light pools (subtle at midday, warm inviting pools at Golden Hour & Twilight)
+  const archLights: { light: THREE.PointLight; baseIntensity: number }[] = [];
+  const addArchLight = (x: number, y: number, z: number, color: number, baseIntensity: number, dist: number) => {
+    const pt = new THREE.PointLight(color, baseIntensity, dist, 1.7);
+    pt.position.set(x, y, z);
+    scene.add(pt);
+    archLights.push({ light: pt, baseIntensity });
+  };
+  // A007/A008 Y-stair handrail LED & mezzanine fascia wash
+  addArchLight(2.1, LEVELS.MAIN + 1.55, 2.85, 0xffc980, 3.8, 8.5);
+  addArchLight(5.1, LEVELS.UPPER - 0.35, 4.1, 0xffc575, 4.2, 9.0);
+  // Kitchen 18 backlit ceiling coffer glow & coral column-top cove pools
+  addArchLight(11.1, LEVELS.MAIN + 2.55, 2.4, 0xffca7a, 5.0, 10.0);
+  addArchLight(6.1, LEVELS.MAIN + 2.75, 0.0, 0xffc672, 3.2, 7.5);
+  addArchLight(12.2, LEVELS.MAIN + 2.75, 0.0, 0xffc672, 3.2, 7.5);
+  // Primary Bath 31 floating curly-koa vanity under-glow & backlit oval mirror wash
+  addArchLight(16.95, LEVELS.UPPER + 0.10, 5.42, 0xffc472, 3.4, 5.5);
+  addArchLight(16.95, LEVELS.UPPER + 1.65, 5.1, 0xffd59c, 3.8, 6.5);
+  // Cedar lanai soffit recessed downlight pools
+  addArchLight(3.0, LEVELS.MAIN + 2.85, -8.8, 0xffcb80, 4.4, 10.5);
+  addArchLight(9.2, LEVELS.MAIN + 2.85, -8.8, 0xffcb80, 4.4, 10.5);
+  addArchLight(15.2, LEVELS.MAIN + 2.85, -8.8, 0xffcb80, 4.2, 10.5);
+  // Arrival garden stair & moss-rock cascade accent wash
+  addArchLight(0.0, 1.85, 10.4, 0xffca7c, 4.8, 11.0);
 
   const fog = new THREE.FogExp2(0xcfe8f5, 0.0018);
   scene.fog = fog;
@@ -2543,9 +2645,21 @@ export function buildEnvironment(
 
     neighborWindowMat.emissiveIntensity = cfg.neighborGlow;
 
-    mats.coveGlow.emissiveIntensity = 1.4 + cfg.interiorGlow * 1.1;
+    // Dynamic architectural lighting calibration by time-of-day (natural at Midday, warm luminous pools at Golden Hour & Twilight)
+    const archMult = preset === 'midday' ? 0.22 : preset === 'golden' ? 1.18 : 2.25;
+    const bounceMult = preset === 'midday' ? 1.0 : preset === 'golden' ? 0.62 : 0.22;
+    const coveColor = preset === 'midday' ? 0xffdfaa : preset === 'golden' ? 0xffc876 : 0xffb85e;
+    mats.coveGlow.emissive.setHex(coveColor);
+    mats.coveGlow.emissiveIntensity = preset === 'midday' ? 1.25 : preset === 'golden' ? 2.55 : 3.85;
+    mats.aquaBacksplash.emissiveIntensity = preset === 'midday' ? 0.40 : preset === 'golden' ? 0.78 : 1.22;
     for (const item of interiorLights) {
       item.light.intensity = item.baseIntensity * cfg.interiorGlow;
+    }
+    for (const item of bounceLights) {
+      item.light.intensity = item.baseIntensity * bounceMult;
+    }
+    for (const item of archLights) {
+      item.light.intensity = item.baseIntensity * archMult;
     }
   }
 
