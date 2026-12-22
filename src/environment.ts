@@ -2222,6 +2222,151 @@ function createVelzylandBeachDetails(
     scene.add(pad);
   }
 
+  // Round 18: Wind-drifted coral sand mounds lapping softly around bottom two Beach Stair treads & stringer toes
+  {
+    const sandDriftMat = mats.sand;
+    const driftSpecs: [number, number, number, number, number, number][] = [
+      // [x, z, rx, ry, rz, rotY]
+      [16.82, -20.52, 1.05, 0.24, 0.95, 0.25],   // west stringer toe drift lapping tread 1 & 2
+      [19.34, -20.48, 1.12, 0.25, 1.02, -0.22],  // east stringer toe drift lapping tread 1 & 2
+      [18.08, -20.66, 1.48, 0.17, 0.52, 0.06],   // front toe sand apron lapping bottom tread
+      [17.15, -20.12, 0.68, 0.30, 0.62, 0.38],   // wind-blown west corner pocket on tread 2
+      [19.04, -20.14, 0.72, 0.29, 0.64, -0.34],  // wind-blown east corner pocket on tread 2
+      [19.95, -20.45, 0.96, 0.16, 0.88, 0.15],   // soft sand berm cradling foot-wash drain stone
+    ];
+    for (const [dx, dz, rx, ry, rz, rot] of driftSpecs) {
+      const moundGeo = new THREE.SphereGeometry(1, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.52);
+      const mound = new THREE.Mesh(moundGeo, sandDriftMat);
+      mound.scale.set(rx, ry, rz);
+      mound.position.set(dx, beachYAt(dx, dz) - 0.04, dz);
+      mound.rotation.y = rot;
+      mound.receiveShadow = true;
+      scene.add(mound);
+    }
+
+    // Scattered coastal coral pebbles & bleached sea shells tucked along sand drifts and landing pads
+    const coralPebMat = new THREE.MeshStandardMaterial({ color: 0xddd4c2, roughness: 0.88 });
+    const shellMat = new THREE.MeshStandardMaterial({ color: 0xf1eadb, roughness: 0.62 });
+    const lavaPebMat = new THREE.MeshStandardMaterial({ color: 0x454442, roughness: 0.86 });
+    const pebGeo = new THREE.DodecahedronGeometry(0.055, 0);
+    let pSeed = 9181;
+    const pRnd = () => {
+      pSeed = (pSeed * 1664525 + 1013904223) >>> 0;
+      return pSeed / 4294967296;
+    };
+    for (let i = 0; i < 42; i++) {
+      const px = 16.2 + pRnd() * 4.5;
+      const pz = -22.5 + pRnd() * 2.8;
+      // Keep clear of the center of the bottom stair treads
+      if (px > 17.1 && px < 19.1 && pz > -20.5 && pz < -19.6) continue;
+      const mat = i % 5 === 0 ? shellMat : i % 3 === 0 ? lavaPebMat : coralPebMat;
+      const peb = new THREE.Mesh(pebGeo, mat);
+      const sc = 0.55 + pRnd() * 1.15;
+      peb.scale.set(sc * (0.9 + pRnd() * 0.4), sc * 0.42, sc * (0.85 + pRnd() * 0.4));
+      peb.position.set(px, beachYAt(px, pz) + 0.015, pz);
+      peb.rotation.set(pRnd() * 0.4, pRnd() * Math.PI * 2, pRnd() * 0.4);
+      peb.receiveShadow = true;
+      scene.add(peb);
+    }
+
+    // Weathered Western Red Cedar Beach Foot-Wash / Rinse Post beside Beach Stair landing (x = 19.92, z = -20.38)
+    const fwX = 19.92;
+    const fwZ = -20.38;
+    const fwY = beachYAt(fwX, fwZ);
+    const fwGroup = new THREE.Group();
+    fwGroup.position.set(fwX, fwY, fwZ);
+
+    const weatheredCedarMat = new THREE.MeshStandardMaterial({
+      map: mats.cedarTG.map,
+      normalMap: mats.cedarTG.normalMap,
+      color: 0xa6896d,
+      roughness: 0.86,
+      metalness: 0.01,
+    });
+
+    // 6x6 weathered Western Red Cedar timber post + chamfered dark-bronze post cap
+    const post = new THREE.Mesh(new THREE.BoxGeometry(0.165, 1.18, 0.165), weatheredCedarMat);
+    post.position.set(0, 0.56, 0);
+    post.castShadow = true;
+    post.receiveShadow = true;
+    fwGroup.add(post);
+
+    const cap = new THREE.Mesh(new THREE.BoxGeometry(0.195, 0.036, 0.195), mats.bronzeMetal);
+    cap.position.set(0, 1.168, 0);
+    cap.castShadow = true;
+    fwGroup.add(cap);
+
+    // Subtle brushed-bronze vertical supply riser pipe on inland face
+    const riser = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.78, 8), mats.bronzeMetal);
+    riser.position.set(0, 0.36, 0.095);
+    fwGroup.add(riser);
+
+    // Upper brushed-bronze cross-handle shutoff valve & hose bibb (facing stair landing -X)
+    const escutcheon = new THREE.Mesh(new THREE.CylinderGeometry(0.034, 0.034, 0.014, 12), mats.brushedBrass);
+    escutcheon.rotation.z = Math.PI / 2;
+    escutcheon.position.set(-0.088, 0.74, 0);
+    fwGroup.add(escutcheon);
+
+    const bibbStem = new THREE.Mesh(new THREE.CylinderGeometry(0.013, 0.013, 0.11, 8), mats.brushedBrass);
+    bibbStem.rotation.z = Math.PI / 2;
+    bibbStem.position.set(-0.135, 0.74, 0);
+    fwGroup.add(bibbStem);
+
+    // Cross-handle wheel atop bibb
+    const valveStem = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.05, 8), mats.brushedBrass);
+    valveStem.position.set(-0.135, 0.775, 0);
+    fwGroup.add(valveStem);
+    for (const rotY of [0, Math.PI / 2]) {
+      const bar = new THREE.Mesh(new THREE.BoxGeometry(0.072, 0.010, 0.012), mats.brushedBrass);
+      bar.position.set(-0.135, 0.802, 0);
+      bar.rotation.y = rotY;
+      fwGroup.add(bar);
+    }
+
+    // Lower angled brushed-bronze foot-rinse spout aimed onto the slatted coral drain stone
+    const spoutArm = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.014, 0.18, 8), mats.brushedBrass);
+    spoutArm.rotation.z = Math.PI / 2 + 0.24;
+    spoutArm.position.set(-0.16, 0.42, 0);
+    fwGroup.add(spoutArm);
+
+    // Coiled dark-olive rinse hose hung neatly on a brushed-brass hook on the ocean (+Z/-Z) side
+    const hoseMat = new THREE.MeshStandardMaterial({ color: 0x3b483d, roughness: 0.72 });
+    const hoseHook = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.024, 0.075), mats.brushedBrass);
+    hoseHook.position.set(0, 0.68, -0.11);
+    fwGroup.add(hoseHook);
+    for (let ring = 0; ring < 3; ring++) {
+      const coil = new THREE.Mesh(new THREE.TorusGeometry(0.14 + ring * 0.012, 0.013, 8, 20), hoseMat);
+      coil.position.set(0, 0.54, -0.115 - ring * 0.022);
+      coil.castShadow = true;
+      fwGroup.add(coil);
+    }
+
+    // Slatted honed coral-stone & teak drain pad set flush into the sand directly beneath the foot-rinse spout
+    const drainX = -0.36;
+    const curb = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.075, 0.68), mats.coralStone);
+    curb.position.set(drainX, 0.018, 0);
+    curb.receiveShadow = true;
+    fwGroup.add(curb);
+
+    const soakBed = new THREE.Mesh(
+      new THREE.BoxGeometry(0.62, 0.04, 0.54),
+      new THREE.MeshStandardMaterial({ color: 0x2c2f32, roughness: 0.90 })
+    );
+    soakBed.position.set(drainX, 0.042, 0);
+    soakBed.receiveShadow = true;
+    fwGroup.add(soakBed);
+
+    for (let s = 0; s < 5; s++) {
+      const slat = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.024, 0.078), weatheredCedarMat);
+      slat.position.set(drainX, 0.064, -0.20 + s * 0.10);
+      slat.castShadow = true;
+      slat.receiveShadow = true;
+      fwGroup.add(slat);
+    }
+
+    scene.add(fwGroup);
+  }
+
   // 2. Bleached Hawaiian Driftwood Logs tucked organically along the upper sand berm
   const driftwoodMat = new THREE.MeshStandardMaterial({
     color: 0xafa79a,
@@ -2917,17 +3062,45 @@ export function buildEnvironment(
   scene.add(lawn);
 
   // Napo'onala Place coral-gravel motor court leading to the 3 inland D1 garage doors
-  const courtGeo = new THREE.PlaneGeometry(34, 24);
+  const courtGeo = new THREE.PlaneGeometry(20.4, 24);
   courtGeo.rotateX(-Math.PI / 2);
   const court = new THREE.Mesh(courtGeo, mats.motorCourt);
-  court.position.set(-14.5, 0.008, 18.5);
+  court.position.set(-21.8, 0.008, 18.5);
   court.receiveShadow = true;
   scene.add(court);
 
   // Organic cut-basalt & sandstone stepping-stone forecourt leading to the Garden Stair (entry4.jpg & A003)
+  // Softly alpha-feathered along the south (z = 21.5) & east (x = 5.8) borders so it blends organically into the zoysia lawn
   const driveGeo = new THREE.PlaneGeometry(18, 14);
   driveGeo.rotateX(-Math.PI / 2);
-  const drive = new THREE.Mesh(driveGeo, mats.steppingDrive);
+  const driveAlphaC = document.createElement('canvas');
+  driveAlphaC.width = 256;
+  driveAlphaC.height = 256;
+  const daCtx = driveAlphaC.getContext('2d')!;
+  const daImg = daCtx.createImageData(256, 256);
+  for (let py = 0; py < 256; py++) {
+    const v = py / 255; // 0 = north (-Z, z=7.5), 1 = south (+Z, z=21.5)
+    for (let px = 0; px < 256; px++) {
+      const u = px / 255; // 0 = west (-X, x=-12.2), 1 = east (+X, x=+5.8)
+      const southWave = 0.80 + Math.sin(u * 22.0) * 0.035 + Math.cos(u * 11.0 + 1.2) * 0.028;
+      const eastWave = 0.85 + Math.sin(v * 18.0 + 0.6) * 0.030 + Math.cos(v * 9.0) * 0.025;
+      const aSouth = v <= southWave ? 1 : Math.max(0, 1 - (v - southWave) / 0.14);
+      const aEast = u <= eastWave ? 1 : Math.max(0, 1 - (u - eastWave) / 0.12);
+      const a = Math.round(Math.min(aSouth, aEast) * 255);
+      const idx = (py * 256 + px) * 4;
+      daImg.data[idx] = a;
+      daImg.data[idx + 1] = a;
+      daImg.data[idx + 2] = a;
+      daImg.data[idx + 3] = 255;
+    }
+  }
+  daCtx.putImageData(daImg, 0, 0);
+  const driveAlphaTex = new THREE.CanvasTexture(driveAlphaC);
+  const driveMat = mats.steppingDrive.clone();
+  driveMat.alphaMap = driveAlphaTex;
+  driveMat.transparent = true;
+  driveMat.depthWrite = false;
+  const drive = new THREE.Mesh(driveGeo, driveMat);
   drive.position.set(-3.2, 0.018, 14.5);
   drive.receiveShadow = true;
   scene.add(drive);
@@ -3040,6 +3213,206 @@ export function buildEnvironment(
     if (tuftInst.instanceColor) tuftInst.instanceColor.needsUpdate = true;
     tuftInst.receiveShadow = true;
     scene.add(tuftInst);
+  }
+
+  // Round 18: Feather the south-east border of the stepping-stone forecourt (z = 21.5 & x = 5.8) naturally into the zoysia lawn
+  // with staggered organic honed Oahu sandstone transition pads & low dark-emerald mondo-grass / coastal sedge border tufts
+  {
+    const featherToneMats = [
+      new THREE.MeshStandardMaterial({
+        map: mats.coralStone.map,
+        normalMap: mats.coralStone.normalMap,
+        normalScale: new THREE.Vector2(0.85, 0.85),
+        color: 0xd9cdb8,
+        roughness: 0.82,
+      }),
+      new THREE.MeshStandardMaterial({
+        map: mats.coralStone.map,
+        normalMap: mats.coralStone.normalMap,
+        normalScale: new THREE.Vector2(0.85, 0.85),
+        color: 0xcec0a8,
+        roughness: 0.84,
+      }),
+      new THREE.MeshStandardMaterial({
+        map: mats.coralStone.map,
+        normalMap: mats.coralStone.normalMap,
+        normalScale: new THREE.Vector2(0.85, 0.85),
+        color: 0xc2b399,
+        roughness: 0.86,
+      }),
+    ];
+
+    // Organic beveled 9-sided Oahu sandstone stepping-pad geometry
+    const padGeo = new THREE.CylinderGeometry(0.56, 0.62, 0.096, 9);
+    const padPos = padGeo.attributes.position;
+    for (let i = 0; i < padPos.count; i++) {
+      const vx = padPos.getX(i);
+      const vz = padPos.getZ(i);
+      const ang = Math.atan2(vz, vx);
+      const warp = 1.0 + Math.sin(ang * 3 + 0.5) * 0.11 + Math.cos(ang * 2 - 0.8) * 0.09;
+      padPos.setX(i, vx * warp);
+      padPos.setZ(i, vz * warp);
+    }
+    padGeo.computeVertexNormals();
+
+    // Staggered sandstone transition pads stepping out along the south (z ~ 21.5) & east (x ~ 5.8) forecourt edges
+    const featherPads: [number, number, number, number, number][] = [
+      // South border (x = -10.6 -> +6.2, bridging the feathered z = 19.6..21.5 transition & stepping out into zoysia)
+      [-10.2, 19.95, 1.15, 0.88, 0.18],
+      [-9.0, 20.45, 0.98, 0.78, -0.35],
+      [-7.7, 19.85, 1.18, 0.90, 0.42],
+      [-6.4, 20.65, 1.02, 0.82, -0.18],
+      [-5.1, 20.05, 1.14, 0.88, 0.28],
+      [-3.8, 20.92, 0.94, 0.76, -0.52],
+      [-2.5, 19.95, 1.20, 0.92, 0.12],
+      [-1.2, 20.78, 1.04, 0.84, -0.25],
+      [0.1, 20.15, 1.12, 0.86, 0.36],
+      [1.4, 21.05, 0.94, 0.78, -0.44],
+      [2.6, 20.05, 1.16, 0.90, 0.22],
+      [3.9, 20.85, 0.98, 0.80, -0.16],
+      [5.1, 20.20, 1.10, 0.86, 0.48],
+      [6.0, 20.95, 0.88, 0.72, -0.32],
+      [-9.6, 21.55, 0.82, 0.66, 0.28],
+      [-7.1, 21.68, 0.86, 0.70, -0.24],
+      [-4.4, 21.75, 0.80, 0.64, 0.38],
+      [-1.8, 21.82, 0.84, 0.68, -0.32],
+      [0.8, 21.85, 0.82, 0.66, 0.22],
+      [3.4, 21.72, 0.84, 0.68, -0.40],
+      // Secondary outer-step stones feathering further into the zoysia turf
+      [-8.3, 22.65, 0.68, 0.56, 0.62],
+      [-5.6, 22.88, 0.64, 0.52, -0.40],
+      [-2.9, 22.92, 0.72, 0.58, 0.30],
+      [-0.4, 23.02, 0.66, 0.54, -0.55],
+      [2.1, 22.96, 0.70, 0.56, 0.18],
+      [4.5, 22.85, 0.62, 0.50, -0.28],
+      // East border (z = 11.4 -> 21.2, straddling x = 5.8 and stepping out to x = 7.4)
+      [5.85, 11.6, 1.05, 0.84, 0.24],
+      [6.35, 12.7, 0.90, 0.74, -0.38],
+      [5.90, 13.8, 1.12, 0.88, 0.15],
+      [6.55, 14.9, 0.86, 0.72, -0.48],
+      [5.88, 16.0, 1.08, 0.86, 0.34],
+      [6.48, 17.1, 0.92, 0.76, -0.22],
+      [5.92, 18.2, 1.10, 0.85, 0.46],
+      [6.58, 19.3, 0.88, 0.74, -0.30],
+      [5.96, 20.4, 1.04, 0.82, 0.18],
+      [7.05, 13.5, 0.64, 0.52, 0.52],
+      [7.18, 15.8, 0.68, 0.56, -0.35],
+      [7.12, 18.1, 0.62, 0.50, 0.28],
+      [6.95, 20.5, 0.66, 0.54, -0.42],
+    ];
+    featherPads.forEach(([px, pz, sx, sz, rot], idx) => {
+      const pad = new THREE.Mesh(padGeo, featherToneMats[idx % featherToneMats.length]);
+      pad.scale.set(sx, 1.0, sz);
+      pad.position.set(px, -0.012, pz);
+      pad.rotation.y = rot;
+      pad.receiveShadow = true;
+      scene.add(pad);
+    });
+
+    // Low dark-emerald tropical border tufts (mondo grass / dwarf Liriope / coastal sedge) framing the feathered border
+    const sedgeBladeGeos: THREE.BufferGeometry[] = [];
+    for (let b = 0; b < 7; b++) {
+      const ang = (b / 7) * Math.PI * 2 + 0.18;
+      const bh = 0.15 + (b % 3) * 0.035;
+      const blade = new THREE.PlaneGeometry(0.038, bh, 1, 3);
+      const bp = blade.attributes.position;
+      for (let i = 0; i < bp.count; i++) {
+        const t = (bp.getY(i) + bh * 0.5) / bh;
+        bp.setX(i, bp.getX(i) * (1.0 - t * 0.82));
+        bp.setY(i, t * bh);
+        bp.setZ(i, t * t * 0.085);
+      }
+      blade.rotateX(0.32 + (b % 2) * 0.18);
+      blade.rotateY(ang);
+      blade.computeVertexNormals();
+      sedgeBladeGeos.push(blade);
+    }
+    const sPos: number[] = [];
+    const sNorm: number[] = [];
+    const sIdx: number[] = [];
+    let sOff = 0;
+    for (const bg of sedgeBladeGeos) {
+      const p = bg.attributes.position;
+      const n = bg.attributes.normal;
+      for (let i = 0; i < p.count; i++) {
+        sPos.push(p.getX(i), p.getY(i), p.getZ(i));
+        sNorm.push(n.getX(i), n.getY(i), n.getZ(i));
+      }
+      if (bg.index) {
+        for (let i = 0; i < bg.index.count; i++) sIdx.push(bg.index.getX(i) + sOff);
+      }
+      sOff += p.count;
+      bg.dispose();
+    }
+    const sedgeGeo = new THREE.BufferGeometry();
+    sedgeGeo.setAttribute('position', new THREE.Float32BufferAttribute(sPos, 3));
+    sedgeGeo.setAttribute('normal', new THREE.Float32BufferAttribute(sNorm, 3));
+    sedgeGeo.setIndex(sIdx);
+
+    const sedgeMat = new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      roughness: 0.84,
+      side: THREE.DoubleSide,
+    });
+    const sedgePalette = [
+      new THREE.Color(0x1f4924), // deep mondo grass emerald
+      new THREE.Color(0x285a2b), // dwarf Liriope green
+      new THREE.Color(0x346931), // sunlit coastal sedge olive-emerald
+    ];
+
+    const sedgePts: [number, number, number, number][] = [];
+    let fSeed = 1806;
+    const fRnd = () => {
+      fSeed = (fSeed * 1664525 + 1013904223) >>> 0;
+      return fSeed / 4294967296;
+    };
+    // Cluster border tufts organically along south border (z = 19.6..23.2)
+    for (let i = 0; i < 120; i++) {
+      const sx = -10.8 + fRnd() * 18.2;
+      const sz = 19.65 + fRnd() * 3.45;
+      // Avoid sitting directly atop the center of a stepping pad
+      let onPad = false;
+      for (const [px, pz, psx, psz] of featherPads) {
+        const dx = (sx - px) / (psx * 0.58);
+        const dz = (sz - pz) / (psz * 0.58);
+        if (dx * dx + dz * dz < 0.92) {
+          onPad = true;
+          break;
+        }
+      }
+      if (!onPad) sedgePts.push([sx, sz, 0.82 + fRnd() * 0.65, fRnd() * Math.PI * 2]);
+    }
+    // Cluster border tufts organically along east border (x = 5.5..7.8, z = 11.0..21.5)
+    for (let i = 0; i < 65; i++) {
+      const sx = 5.55 + fRnd() * 2.35;
+      const sz = 11.0 + fRnd() * 10.6;
+      let onPad = false;
+      for (const [px, pz, psx, psz] of featherPads) {
+        const dx = (sx - px) / (psx * 0.58);
+        const dz = (sz - pz) / (psz * 0.58);
+        if (dx * dx + dz * dz < 0.92) {
+          onPad = true;
+          break;
+        }
+      }
+      if (!onPad) sedgePts.push([sx, sz, 0.82 + fRnd() * 0.65, fRnd() * Math.PI * 2]);
+    }
+
+    const sedgeInst = new THREE.InstancedMesh(sedgeGeo, sedgeMat, sedgePts.length);
+    const sDummy = new THREE.Object3D();
+    sedgePts.forEach(([sx, sz, sc, rot], idx) => {
+      sDummy.position.set(sx, -0.048, sz);
+      sDummy.rotation.set(0, rot, 0);
+      sDummy.scale.set(sc, sc * (0.85 + (idx % 3) * 0.14), sc);
+      sDummy.updateMatrix();
+      sedgeInst.setMatrixAt(idx, sDummy.matrix);
+      sedgeInst.setColorAt(idx, sedgePalette[idx % sedgePalette.length]);
+    });
+    sedgeInst.instanceMatrix.needsUpdate = true;
+    if (sedgeInst.instanceColor) sedgeInst.instanceColor.needsUpdate = true;
+    sedgeInst.castShadow = true;
+    sedgeInst.receiveShadow = true;
+    scene.add(sedgeInst);
   }
 
   // Organic weathered coral/lava-stone motor-court border, dark volcanic lava-mulch beds & staggered stepping pavers (entry4.jpg)

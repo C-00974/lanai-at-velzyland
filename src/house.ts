@@ -1833,11 +1833,25 @@ export function buildHouse(scene: THREE.Scene, mats: MaterialLibrary): HouseSyst
   buildCableRailing(root, -3.75, 9.2, -3.05, 9.2, F, mats);
   buildCableRailing(root, -0.88, 9.2, 1.55, 9.2, F, mats);
 
-  // Beach Stair (x = 18.10, z = -20.60 -> -15.80, 2.40 m wide, 15 rises)
+  // Beach Stair (x = 18.10, z = -20.60 -> -15.80, 2.40 m wide, 15 rises) + twin sloped teak stringers
   for (let i = 0; i < 15; i++) {
     const y = ((i + 1) / 15) * F;
     const z = -20.6 + (i / 14) * 4.8;
     addBox(root, 2.4, 0.12, 0.35, 18.1, y - 0.06, z, mats.teakDeck);
+  }
+  {
+    const runZ = 4.92;
+    const riseY = F - 0.10;
+    const strLen = Math.hypot(runZ, riseY);
+    const strAngle = Math.atan2(riseY, runZ);
+    for (const side of [-1, 1]) {
+      const stringer = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.26, strLen), mats.glulam);
+      stringer.position.set(18.10 + side * 1.04, riseY * 0.5 - 0.06, -18.22);
+      stringer.rotation.x = -strAngle;
+      stringer.castShadow = true;
+      stringer.receiveShadow = true;
+      root.add(stringer);
+    }
   }
   addBox(root, 3.2, 0.24, 5.2, 18.1, F - 0.12, -13.2, mats.teakDeck);
 
@@ -1976,9 +1990,13 @@ export function buildHouse(scene: THREE.Scene, mats: MaterialLibrary): HouseSyst
   addBox(root, 20.4, 0.42, 0.28, 9.1, mainCeilY + 0.2, -10.35, mats.glulam);
   addBox(root, 19.6, 0.38, 0.26, 9.1, mainCeilY + 0.18, -6.096, mats.glulam);
 
-  // Coffered Koa Hardwood Ceiling Beams inside Living 22, Dining 12 & Library 21 (A013 Detail 5)
+  // Coffered Douglas-Fir Ceiling Beams inside Living 22, Dining 12 & Library 21 (A013 Detail 5 — warm satin glulam, zero clearcoat glare)
   for (const bx of [2.0, 4.0, 8.1, 10.1, 14.2, 16.2]) {
-    addBox(root, 0.16, 0.22, 5.6, bx, mainCeilY - 0.11, -3.0, mats.curlyKoa, false, false);
+    addBox(root, 0.16, 0.22, 5.6, bx, mainCeilY - 0.11, -3.0, mats.glulam, false, true);
+    // Clean dark-bronze beam-end caps at the south/north glulam intersections
+    for (const endZ of [-5.80, -0.20]) {
+      addBox(root, 0.176, 0.232, 0.022, bx, mainCeilY - 0.11, endZ, mats.bronzeMetal, false, false);
+    }
     // Dark-bronze architectural U-stirrup rafter hanger clips where secondary rafters tie into the ocean & inland glulam beams
     for (const hz of [-5.88, -0.14]) {
       addBox(root, 0.195, 0.18, 0.065, bx, mainCeilY - 0.12, hz, mats.bronzeMetal, false, false);
@@ -1989,7 +2007,7 @@ export function buildHouse(scene: THREE.Scene, mats: MaterialLibrary): HouseSyst
     }
   }
   for (const bz of [-4.0, -2.0]) {
-    addBox(root, 18.0, 0.2, 0.16, 9.1, mainCeilY - 0.1, bz, mats.curlyKoa, false, false);
+    addBox(root, 18.0, 0.2, 0.16, 9.1, mainCeilY - 0.1, bz, mats.glulam, false, true);
     // Dark-bronze saddle hanger clips where longitudinal koa rafters cross the 4 primary Douglas-Fir glulam beams
     for (const gx of [0.0, 6.096, 12.192, 18.29]) {
       for (const side of [-1, 1]) {
@@ -2093,11 +2111,22 @@ export function buildHouse(scene: THREE.Scene, mats: MaterialLibrary): HouseSyst
 
   // Coffered Vaulted Pyramid Ceiling & Radiating Glulam Rafters over Y-Stair Atrium (Levy_Stairs_View2!)
   const atriumCeilY = U + 2.85;
-  // Perimeter plaster soffit rim + warm recessed cove glow ring
-  addBox(root, 6.2, 0.12, 0.38, 3.05, atriumCeilY - 0.06, 0.12, mats.plasterWhite);
-  addBox(root, 6.2, 0.12, 0.38, 3.05, atriumCeilY - 0.06, 5.95, mats.plasterWhite);
-  addBox(root, 0.38, 0.12, 6.2, 0.12, atriumCeilY - 0.06, 3.05, mats.plasterWhite);
-  addBox(root, 0.38, 0.12, 6.2, 5.95, atriumCeilY - 0.06, 3.05, mats.plasterWhite);
+  // Round 18: Warm Western Red Cedar skylight well liner trim + crisp dark-bronze clerestory reveal channels
+  addBox(root, 6.26, 0.12, 0.40, 3.05, atriumCeilY - 0.06, 0.12, mats.cedarTG);
+  addBox(root, 6.26, 0.12, 0.40, 3.05, atriumCeilY - 0.06, 5.95, mats.cedarTG);
+  addBox(root, 0.40, 0.12, 6.26, 0.12, atriumCeilY - 0.06, 3.05, mats.cedarTG);
+  addBox(root, 0.40, 0.12, 6.26, 5.95, atriumCeilY - 0.06, 3.05, mats.cedarTG);
+  // Vertical Western Red Cedar skylight well inner liner boards rising cleanly into the clerestory sill
+  addBox(root, 5.66, 0.36, 0.06, 3.05, atriumCeilY + 0.16, 0.28, mats.cedarTG);
+  addBox(root, 5.66, 0.36, 0.06, 3.05, atriumCeilY + 0.16, 5.79, mats.cedarTG);
+  addBox(root, 0.06, 0.36, 5.66, 0.28, atriumCeilY + 0.16, 3.05, mats.cedarTG);
+  addBox(root, 0.06, 0.36, 5.66, 5.79, atriumCeilY + 0.16, 3.05, mats.cedarTG);
+  // Crisp dark-bronze architectural reveal channel tracing the skylight well soffit edge
+  addBox(root, 5.76, 0.028, 0.036, 3.05, atriumCeilY - 0.126, 0.31, mats.bronzeMetal, false, false);
+  addBox(root, 5.76, 0.028, 0.036, 3.05, atriumCeilY - 0.126, 5.76, mats.bronzeMetal, false, false);
+  addBox(root, 0.036, 0.028, 5.76, 0.31, atriumCeilY - 0.126, 3.05, mats.bronzeMetal, false, false);
+  addBox(root, 0.036, 0.028, 5.76, 5.76, atriumCeilY - 0.126, 3.05, mats.bronzeMetal, false, false);
+  // Warm recessed cove glow ring tucked behind the cedar skylight well liner
   addBox(root, 5.4, 0.04, 0.06, 3.05, atriumCeilY + 0.03, 0.34, mats.coveGlow, false, false);
   addBox(root, 5.4, 0.04, 0.06, 3.05, atriumCeilY + 0.03, 5.74, mats.coveGlow, false, false);
   addBox(root, 0.06, 0.04, 5.4, 0.34, atriumCeilY + 0.03, 3.05, mats.coveGlow, false, false);
@@ -2108,6 +2137,14 @@ export function buildHouse(scene: THREE.Scene, mats: MaterialLibrary): HouseSyst
     rafter.position.set(rx, atriumCeilY + 0.18, 3.05);
     rafter.castShadow = true;
     root.add(rafter);
+    // Clean dark-bronze glulam beam-end caps & saddle shoes at both skylight well bearings
+    for (const endZ of [0.33, 5.74]) {
+      addBox(root, 0.21, 0.36, 0.055, rx, atriumCeilY + 0.18, endZ, mats.bronzeMetal, false, false);
+      addBox(root, 0.24, 0.028, 0.09, rx, atriumCeilY + 0.005, endZ, mats.bronzeMetal, false, false);
+      for (const s of [-1, 1]) {
+        addBox(root, 0.018, 0.018, 0.018, rx + s * 0.108, atriumCeilY + 0.12, endZ, mats.brushedBrass, false, false);
+      }
+    }
     addSoffitDownlight(root, rx, atriumCeilY - 0.12, 0.18, mats);
     addSoffitDownlight(root, rx, atriumCeilY - 0.12, 5.88, mats);
   }
@@ -2379,6 +2416,19 @@ export function buildHouse(scene: THREE.Scene, mats: MaterialLibrary): HouseSyst
     const gl = new THREE.Mesh(new THREE.BoxGeometry(w, 0.85, d), mats.architecturalGlass);
     gl.position.set(x, skyCollarY + 0.42, z);
     root.add(gl);
+    // Crisp dark-bronze clerestory sill & head reveal channels
+    const isX = w > d;
+    addBox(root, isX ? w + 0.12 : 0.11, 0.065, isX ? 0.11 : d + 0.12, x, skyCollarY + 0.015, z, mats.bronzeMetal, false, false);
+    addBox(root, isX ? w + 0.12 : 0.11, 0.065, isX ? 0.11 : d + 0.12, x, skyCollarY + 0.845, z, mats.bronzeMetal, false, false);
+  }
+  // Vertical dark-bronze clerestory mullions & corner posts framing the atrium skylight collar
+  for (const mx of [-0.25, 1.40, 3.05, 4.70, 6.35]) {
+    addBox(root, 0.065, 0.86, 0.095, mx, skyCollarY + 0.43, -0.25, mats.bronzeMetal, false, false);
+    addBox(root, 0.065, 0.86, 0.095, mx, skyCollarY + 0.43, 6.35, mats.bronzeMetal, false, false);
+  }
+  for (const mz of [1.40, 3.05, 4.70]) {
+    addBox(root, 0.095, 0.86, 0.065, -0.25, skyCollarY + 0.43, mz, mats.bronzeMetal, false, false);
+    addBox(root, 0.095, 0.86, 0.065, 6.35, skyCollarY + 0.43, mz, mats.bronzeMetal, false, false);
   }
   buildHippedRoof(root, 3.05, skyCollarY + 0.88, 3.05, 9.2, 9.2, 1.32, mats.copperRoof, mats.cedarTG, mats.bronzeMetal, mats, 0);
 

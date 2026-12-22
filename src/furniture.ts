@@ -895,16 +895,180 @@ let _planterBotanicalCache: {
   arecaDepthMat: THREE.MeshDepthMaterial;
   monsteraMat: THREE.MeshStandardMaterial;
   monsteraDepthMat: THREE.MeshDepthMaterial;
+  strelitziaMat: THREE.MeshStandardMaterial;
+  strelitziaSunMat: THREE.MeshStandardMaterial;
+  strelitziaDepthMat: THREE.MeshDepthMaterial;
   sprigMat: THREE.MeshStandardMaterial;
   caneMat: THREE.MeshStandardMaterial;
   pebbleMat: THREE.MeshStandardMaterial;
+  basaltDarkMat: THREE.MeshStandardMaterial;
+  basaltMidMat: THREE.MeshStandardMaterial;
+  ribbedTerracottaMat: THREE.MeshStandardMaterial;
+  ribbedCharcoalMat: THREE.MeshStandardMaterial;
+  ribbedSandstoneMat: THREE.MeshStandardMaterial;
   potGeo: THREE.LatheGeometry;
+  heroPotGeo: THREE.LatheGeometry;
   arecaOuterGeo: THREE.BufferGeometry;
   arecaInnerGeo: THREE.BufferGeometry;
+  strelitziaOuterGeo: THREE.BufferGeometry;
+  strelitziaInnerGeo: THREE.BufferGeometry;
   monsteraGeo: THREE.BufferGeometry;
   sprigGeo: THREE.BufferGeometry;
   pebbleGeo: THREE.SphereGeometry;
 } | null = null;
+
+function createStrelitziaLeafTexture(): THREE.CanvasTexture {
+  const w = 384;
+  const h = 512;
+  const c = document.createElement('canvas');
+  c.width = w;
+  c.height = h;
+  const ctx = c.getContext('2d')!;
+  ctx.clearRect(0, 0, w, h);
+
+  const cx = w * 0.5;
+  // Sculptural paddle-shaped White Bird-of-Paradise (Strelitzia nicolai) blade
+  ctx.save();
+  ctx.beginPath();
+  ctx.moveTo(cx, h * 0.94);
+  ctx.bezierCurveTo(cx - w * 0.28, h * 0.84, cx - w * 0.42, h * 0.52, cx - w * 0.34, h * 0.22);
+  ctx.bezierCurveTo(cx - w * 0.26, h * 0.07, cx - w * 0.08, h * 0.03, cx, h * 0.02);
+  ctx.bezierCurveTo(cx + w * 0.08, h * 0.03, cx + w * 0.26, h * 0.07, cx + w * 0.34, h * 0.22);
+  ctx.bezierCurveTo(cx + w * 0.42, h * 0.52, cx + w * 0.28, h * 0.84, cx, h * 0.94);
+  ctx.closePath();
+
+  const grad = ctx.createLinearGradient(cx - w * 0.35, h * 0.92, cx + w * 0.35, h * 0.04);
+  grad.addColorStop(0.0, '#1f4a24');
+  grad.addColorStop(0.32, '#2f6831');
+  grad.addColorStop(0.68, '#46873b');
+  grad.addColorStop(1.0, '#62a24a');
+  ctx.fillStyle = grad;
+  ctx.fill();
+
+  // Clip to blade for fine parallel pinnate lateral venation & backlit sheen
+  ctx.clip();
+  const sheen = ctx.createRadialGradient(cx + w * 0.10, h * 0.36, 12, cx, h * 0.45, w * 0.48);
+  sheen.addColorStop(0, 'rgba(175, 226, 118, 0.26)');
+  sheen.addColorStop(0.55, 'rgba(125, 185, 86, 0.08)');
+  sheen.addColorStop(1, 'rgba(15, 42, 18, 0.22)');
+  ctx.fillStyle = sheen;
+  ctx.fillRect(0, 0, w, h);
+
+  // Parallel pinnate lateral veins radiating cleanly from central midrib
+  ctx.lineWidth = 1.6;
+  for (let y = h * 0.10; y < h * 0.90; y += 8.5) {
+    ctx.strokeStyle = 'rgba(168, 214, 118, 0.24)';
+    ctx.beginPath();
+    ctx.moveTo(cx, y);
+    ctx.quadraticCurveTo(cx - w * 0.18, y - 5, cx - w * 0.40, y - 16);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(cx, y);
+    ctx.quadraticCurveTo(cx + w * 0.18, y - 5, cx + w * 0.40, y - 16);
+    ctx.stroke();
+  }
+
+  // Luminous pale olive-chartreuse central midrib
+  const ribGrad = ctx.createLinearGradient(cx, h * 0.98, cx, h * 0.04);
+  ribGrad.addColorStop(0, '#5a8e3a');
+  ribGrad.addColorStop(0.5, '#8ac058');
+  ribGrad.addColorStop(1, '#a9d674');
+  ctx.strokeStyle = ribGrad;
+  ctx.lineWidth = 6.5;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(cx, h * 0.98);
+  ctx.lineTo(cx, h * 0.05);
+  ctx.stroke();
+  ctx.restore();
+
+  // Natural trade-wind splits along outer blade margin (authentic Oahu Strelitzia silhouette)
+  ctx.save();
+  ctx.globalCompositeOperation = 'destination-out';
+  const splits: [number, number, number][] = [
+    [-1, 0.34, 0.17],
+    [-1, 0.62, 0.14],
+    [1, 0.46, 0.18],
+  ];
+  for (const [side, yFrac, depth] of splits) {
+    const sy = h * yFrac;
+    ctx.beginPath();
+    ctx.moveTo(cx + side * w * 0.44, sy - 14);
+    ctx.lineTo(cx + side * w * (0.36 - depth), sy - 2);
+    ctx.lineTo(cx + side * w * 0.44, sy + 5);
+    ctx.closePath();
+    ctx.fill();
+  }
+  ctx.restore();
+
+  // Petiole stem stub at base
+  ctx.strokeStyle = '#3f6e2b';
+  ctx.lineWidth = 9;
+  ctx.beginPath();
+  ctx.moveTo(cx, h * 0.99);
+  ctx.lineTo(cx, h * 0.90);
+  ctx.stroke();
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+function createWheelThrownPotMaps(
+  baseRgb: [number, number, number],
+  darkRgb: [number, number, number],
+  lightRgb: [number, number, number]
+): { map: THREE.CanvasTexture; bumpMap: THREE.CanvasTexture } {
+  const size = 256;
+  const colC = document.createElement('canvas');
+  colC.width = size;
+  colC.height = size;
+  const cCtx = colC.getContext('2d')!;
+
+  const bmpC = document.createElement('canvas');
+  bmpC.width = size;
+  bmpC.height = size;
+  const bCtx = bmpC.getContext('2d')!;
+
+  // Horizontal wheel-thrown ribs & subtle kiln-fired mineral variation
+  for (let y = 0; y < size; y++) {
+    const rib = Math.sin((y / size) * Math.PI * 36) * 0.5 + 0.5;
+    const band = Math.sin((y / size) * Math.PI * 6 + 0.8) * 0.18;
+    const t = Math.max(0, Math.min(1, rib * 0.72 + 0.14 + band));
+    const r = Math.round(darkRgb[0] * (1 - t) + lightRgb[0] * t * 0.55 + baseRgb[0] * 0.45 * t);
+    const g = Math.round(darkRgb[1] * (1 - t) + lightRgb[1] * t * 0.55 + baseRgb[1] * 0.45 * t);
+    const b = Math.round(darkRgb[2] * (1 - t) + lightRgb[2] * t * 0.55 + baseRgb[2] * 0.45 * t);
+    cCtx.fillStyle = `rgb(${r},${g},${b})`;
+    cCtx.fillRect(0, y, size, 1);
+
+    const bv = Math.round(70 + rib * 155);
+    bCtx.fillStyle = `rgb(${bv},${bv},${bv})`;
+    bCtx.fillRect(0, y, size, 1);
+  }
+  // Subtle artisanal stoneware mineral flecks
+  let seed = 419;
+  const rnd = () => {
+    seed = (seed * 1664525 + 1013904223) >>> 0;
+    return seed / 4294967296;
+  };
+  for (let i = 0; i < 650; i++) {
+    const x = rnd() * size;
+    const y = rnd() * size;
+    const rad = 0.6 + rnd() * 1.4;
+    cCtx.fillStyle = rnd() > 0.45 ? 'rgba(42, 26, 18, 0.12)' : 'rgba(248, 236, 220, 0.11)';
+    cCtx.beginPath();
+    cCtx.arc(x, y, rad, 0, Math.PI * 2);
+    cCtx.fill();
+  }
+
+  const map = new THREE.CanvasTexture(colC);
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.wrapS = map.wrapT = THREE.RepeatWrapping;
+  const bumpMap = new THREE.CanvasTexture(bmpC);
+  bumpMap.wrapS = bumpMap.wrapT = THREE.RepeatWrapping;
+  return { map, bumpMap };
+}
 
 function createArecaFrondCanvasTexture(): THREE.CanvasTexture {
   const size = 512;
@@ -1163,6 +1327,53 @@ function getPlanterBotanicalAssets() {
     roughness: 0.55,
   });
 
+  const strelitziaTex = createStrelitziaLeafTexture();
+  const strelitziaMat = new THREE.MeshStandardMaterial({
+    map: strelitziaTex,
+    alphaTest: 0.38,
+    side: THREE.DoubleSide,
+    roughness: 0.42,
+    metalness: 0.02,
+  });
+  const strelitziaSunMat = new THREE.MeshStandardMaterial({
+    map: strelitziaTex,
+    color: 0xeaf8d6,
+    alphaTest: 0.38,
+    side: THREE.DoubleSide,
+    roughness: 0.38,
+    metalness: 0.02,
+  });
+  const strelitziaDepthMat = new THREE.MeshDepthMaterial({
+    depthPacking: THREE.RGBADepthPacking,
+    map: strelitziaTex,
+    alphaTest: 0.38,
+  });
+
+  const terraMaps = createWheelThrownPotMaps([186, 106, 74], [142, 74, 48], [218, 146, 112]);
+  const ribbedTerracottaMat = new THREE.MeshStandardMaterial({
+    map: terraMaps.map,
+    bumpMap: terraMaps.bumpMap,
+    bumpScale: 0.011,
+    roughness: 0.68,
+    metalness: 0.03,
+  });
+  const charMaps = createWheelThrownPotMaps([62, 65, 68], [38, 41, 44], [86, 90, 94]);
+  const ribbedCharcoalMat = new THREE.MeshStandardMaterial({
+    map: charMaps.map,
+    bumpMap: charMaps.bumpMap,
+    bumpScale: 0.010,
+    roughness: 0.56,
+    metalness: 0.06,
+  });
+  const sandMaps = createWheelThrownPotMaps([202, 184, 158], [164, 146, 120], [228, 214, 192]);
+  const ribbedSandstoneMat = new THREE.MeshStandardMaterial({
+    map: sandMaps.map,
+    bumpMap: sandMaps.bumpMap,
+    bumpScale: 0.010,
+    roughness: 0.64,
+    metalness: 0.03,
+  });
+
   // Sculpted architectural tapered ceramic vessel with subtle curved belly & rolled lip
   const potGeo = new THREE.LatheGeometry(
     [
@@ -1180,18 +1391,51 @@ function getPlanterBotanicalAssets() {
     24
   );
 
+  // Architectural wheel-thrown ribbed stoneware vessel with pronounced rolled rim & recessed basalt-pebble well
+  const heroPotGeo = new THREE.LatheGeometry(
+    [
+      new THREE.Vector2(0.0, 0.0),
+      new THREE.Vector2(0.205, 0.0),
+      new THREE.Vector2(0.212, 0.024),
+      new THREE.Vector2(0.202, 0.042),
+      new THREE.Vector2(0.238, 0.13),
+      new THREE.Vector2(0.276, 0.25),
+      new THREE.Vector2(0.298, 0.38),
+      new THREE.Vector2(0.304, 0.49),
+      new THREE.Vector2(0.296, 0.535),
+      new THREE.Vector2(0.318, 0.558),
+      new THREE.Vector2(0.320, 0.585),
+      new THREE.Vector2(0.302, 0.602),
+      new THREE.Vector2(0.274, 0.594),
+      new THREE.Vector2(0.264, 0.545),
+      new THREE.Vector2(0.260, 0.485),
+    ],
+    32
+  );
+
   _planterBotanicalCache = {
     arecaMat,
     arecaBrightMat,
     arecaDepthMat,
     monsteraMat,
     monsteraDepthMat,
+    strelitziaMat,
+    strelitziaSunMat,
+    strelitziaDepthMat,
     sprigMat,
     caneMat: new THREE.MeshStandardMaterial({ color: 0x456b2e, roughness: 0.65 }),
     pebbleMat: new THREE.MeshStandardMaterial({ color: 0x3b3d3e, roughness: 0.78 }),
+    basaltDarkMat: new THREE.MeshStandardMaterial({ color: 0x222528, roughness: 0.64, metalness: 0.04 }),
+    basaltMidMat: new THREE.MeshStandardMaterial({ color: 0x383c40, roughness: 0.74, metalness: 0.03 }),
+    ribbedTerracottaMat,
+    ribbedCharcoalMat,
+    ribbedSandstoneMat,
     potGeo,
+    heroPotGeo,
     arecaOuterGeo: createCurvedPlanterFrondGeo(0.56, 1.08, 0.46, 0.12),
     arecaInnerGeo: createCurvedPlanterFrondGeo(0.46, 0.96, 0.24, 0.10),
+    strelitziaOuterGeo: createCurvedPlanterFrondGeo(0.38, 1.06, 0.56, 0.09),
+    strelitziaInnerGeo: createCurvedPlanterFrondGeo(0.33, 1.16, 0.38, 0.075),
     monsteraGeo: createCurvedPlanterFrondGeo(0.44, 0.48, 0.26, 0.08),
     sprigGeo: createCurvedPlanterFrondGeo(0.13, 0.30, 0.18, 0.04),
     pebbleGeo: new THREE.SphereGeometry(0.026, 7, 6),
@@ -1287,6 +1531,124 @@ function createTropicalPlanter(acc: AccentPalette, potMat: THREE.Material, scale
     blade.rotation.x = 0.86 + (i % 2) * 0.18;
     const sc = 0.78 + (i % 3) * 0.12;
     blade.scale.setScalar(sc);
+    blade.castShadow = true;
+    g.add(blade);
+  }
+
+  g.scale.setScalar(scale);
+  return g;
+}
+
+// Round 18 Hero Lanai Planter: Wheel-thrown ribbed matte coral-terracotta / glazed stoneware vessel
+// with rolled rim, recessed dark volcanic basalt pebble mulch bed & sculptural arching White Bird-of-Paradise + Monstera
+function createHeroLanaiPlanter(
+  acc: AccentPalette,
+  style: 'terracotta' | 'charcoal' | 'sandstone' = 'terracotta',
+  scale = 1.08
+): THREE.Group {
+  const g = new THREE.Group();
+  const assets = getPlanterBotanicalAssets();
+  const potMat =
+    style === 'terracotta'
+      ? assets.ribbedTerracottaMat
+      : style === 'charcoal'
+        ? assets.ribbedCharcoalMat
+        : assets.ribbedSandstoneMat;
+
+  const pot = new THREE.Mesh(assets.heroPotGeo, potMat);
+  pot.castShadow = true;
+  pot.receiveShadow = true;
+  g.add(pot);
+
+  // Recessed dark potting soil bed beneath the volcanic basalt pebble mulch
+  const soil = new THREE.Mesh(new THREE.CylinderGeometry(0.260, 0.254, 0.036, 20), acc.soilDark);
+  soil.position.y = 0.535;
+  soil.receiveShadow = true;
+  g.add(soil);
+
+  // Dense top-dressing of smooth dark volcanic Hawaiian basalt pebbles tucked inside the rolled rim
+  for (let p = 0; p < 26; p++) {
+    const ang = p * 2.39996;
+    const rad = 0.042 + ((p * 0.041) % 0.195);
+    const peb = new THREE.Mesh(
+      assets.pebbleGeo,
+      p % 3 === 0 ? assets.basaltMidMat : assets.basaltDarkMat
+    );
+    peb.position.set(Math.cos(ang) * rad, 0.558 + (p % 2) * 0.006, Math.sin(ang) * rad);
+    peb.scale.set(1.22 + (p % 3) * 0.24, 0.48 + (p % 2) * 0.10, 0.96 + ((p + 1) % 3) * 0.20);
+    peb.rotation.set((p % 3) * 0.08, ang, ((p + 1) % 2) * 0.06);
+    peb.receiveShadow = true;
+    g.add(peb);
+  }
+
+  // Sculptural arching White Bird-of-Paradise (Strelitzia nicolai) stalks & paddle leaves
+  const strelSpecs: [number, number, number, number, boolean][] = [
+    // [azimuthRad, tiltX, petioleLen, leafScale, isInner]
+    [0.25, 0.34, 0.52, 1.04, true],
+    [1.45, 0.30, 0.60, 1.10, true],
+    [2.85, 0.38, 0.50, 1.00, true],
+    [4.35, 0.35, 0.56, 1.06, true],
+    [0.85, 0.60, 0.42, 0.98, false],
+    [2.10, 0.64, 0.40, 1.00, false],
+    [3.45, 0.62, 0.44, 1.02, false],
+    [4.95, 0.58, 0.42, 0.96, false],
+    [5.75, 0.66, 0.38, 0.94, false],
+  ];
+  strelSpecs.forEach(([ang, tiltX, pLen, lScale, isInner], idx) => {
+    const baseR = isInner ? 0.028 : 0.058;
+    const stem = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.011, 0.018, pLen, 7),
+      assets.caneMat
+    );
+    stem.position.set(
+      Math.cos(ang) * (baseR + Math.sin(tiltX) * pLen * 0.34),
+      0.55 + Math.cos(tiltX) * pLen * 0.46,
+      Math.sin(ang) * (baseR + Math.sin(tiltX) * pLen * 0.34)
+    );
+    stem.rotation.order = 'YXZ';
+    stem.rotation.y = -ang + Math.PI / 2;
+    stem.rotation.x = tiltX * 0.72;
+    stem.castShadow = true;
+    g.add(stem);
+
+    const blade = new THREE.Mesh(
+      isInner ? assets.strelitziaInnerGeo : assets.strelitziaOuterGeo,
+      idx % 2 === 0 ? assets.strelitziaSunMat : assets.strelitziaMat
+    );
+    blade.customDepthMaterial = assets.strelitziaDepthMat;
+    blade.position.set(
+      Math.cos(ang) * (baseR + Math.sin(tiltX) * pLen * 0.68),
+      0.55 + Math.cos(tiltX) * pLen * 0.88,
+      Math.sin(ang) * (baseR + Math.sin(tiltX) * pLen * 0.68)
+    );
+    blade.rotation.order = 'YXZ';
+    blade.rotation.y = -ang + Math.PI / 2;
+    blade.rotation.x = tiltX + (isInner ? 0.06 : 0.14);
+    blade.rotation.z = (idx % 2 === 0 ? 1 : -1) * 0.08;
+    blade.scale.setScalar(lScale);
+    blade.castShadow = true;
+    g.add(blade);
+  });
+
+  // Lower tier: 7 lush curved split-leaf Monstera blades spilling naturally over the rolled terracotta rim
+  for (let i = 0; i < 7; i++) {
+    const ang = (i / 7) * Math.PI * 2 + 0.24;
+    const petioleH = 0.26 + (i % 2) * 0.08;
+    const petiole = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.011, petioleH, 5), assets.caneMat);
+    petiole.position.set(Math.cos(ang) * 0.11, 0.56 + petioleH * 0.42, Math.sin(ang) * 0.11);
+    petiole.rotation.order = 'YXZ';
+    petiole.rotation.y = -ang + Math.PI / 2;
+    petiole.rotation.x = 0.62;
+    g.add(petiole);
+
+    const blade = new THREE.Mesh(assets.monsteraGeo, assets.monsteraMat);
+    blade.customDepthMaterial = assets.monsteraDepthMat;
+    blade.position.set(Math.cos(ang) * 0.20, 0.60 + petioleH * 0.70, Math.sin(ang) * 0.20);
+    blade.rotation.order = 'YXZ';
+    blade.rotation.y = -ang + Math.PI / 2;
+    blade.rotation.x = 0.88 + (i % 2) * 0.16;
+    blade.rotation.z = (i % 2 === 0 ? 1 : -1) * 0.09;
+    blade.scale.setScalar(0.86 + (i % 3) * 0.12);
     blade.castShadow = true;
     g.add(blade);
   }
@@ -3029,15 +3391,15 @@ export function buildFurniture(scene: THREE.Scene, mats: MaterialLibrary): Furni
   lanTblGroup.add(tblTop);
   root.add(lanTblGroup);
 
-  // Architectural glazed ceramic tropical planters flanking the oceanfront concrete columns
-  const planterPos: [number, number, THREE.Material][] = [
-    [0.52, -9.75, acc.ceramicIvory],
-    [6.68, -9.75, acc.ceramicCharcoal],
-    [12.78, -9.75, acc.ceramicIvory],
-    [17.65, -9.75, acc.ceramicTerracotta],
+  // Round 18: Architectural wheel-thrown ribbed stoneware planters with sculptural White Bird-of-Paradise & Monstera
+  const planterPos: [number, number, 'terracotta' | 'charcoal' | 'sandstone'][] = [
+    [0.52, -9.75, 'terracotta'],
+    [6.68, -9.75, 'charcoal'],
+    [12.78, -9.75, 'sandstone'],
+    [17.65, -9.75, 'terracotta'],
   ];
-  for (const [px, pz, pMat] of planterPos) {
-    const planter = createTropicalPlanter(acc, pMat, 1.05);
+  for (const [px, pz, style] of planterPos) {
+    const planter = createHeroLanaiPlanter(acc, style, 1.08);
     planter.position.set(px, F, pz);
     root.add(planter);
   }
