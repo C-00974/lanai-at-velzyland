@@ -2613,12 +2613,33 @@ export function buildFurniture(scene: THREE.Scene, mats: MaterialLibrary): Furni
   // =========================================================================
   // 1. LIVING 22 (x = 0.6..5.8, z = -5.4..-0.8 on F)
   // =========================================================================
-  // Stitched cream-cotton woven border backing beneath the seagrass/jute field
-  const livingRugBorder = new THREE.Mesh(new RoundedBoxGeometry(4.78, 0.018, 3.78, 2, 0.006), mats.boucleLinen);
-  livingRugBorder.position.set(3.05, F + 0.009, -3.1);
+  // Round 24: Hand-loomed coastal seagrass area rug framed by a tailored ~9 cm stitched dark-taupe cotton border binding
+  const rugBorderMat = new THREE.MeshStandardMaterial({
+    color: 0x67594b,
+    roughness: 0.94,
+    metalness: 0.0,
+    envMapIntensity: 0.24,
+  });
+  const rugStitchMat = new THREE.MeshStandardMaterial({
+    color: 0xd9cbb6,
+    roughness: 0.90,
+  });
+  const livingRugBorder = new THREE.Mesh(new RoundedBoxGeometry(4.74, 0.021, 3.74, 2, 0.006), rugBorderMat);
+  livingRugBorder.position.set(3.05, F + 0.0105, -3.1);
   livingRugBorder.receiveShadow = true;
   root.add(livingRugBorder);
-  const livingRug = new THREE.Mesh(new RoundedBoxGeometry(4.56, 0.024, 3.56, 2, 0.008), mats.seagrassRug);
+  // Subtle warm-cream twin-needle topstitch line inset 1.4 cm outside the seagrass field
+  for (const sz of [-1.805, 1.805]) {
+    const stitchH = new THREE.Mesh(new THREE.BoxGeometry(4.61, 0.002, 0.007), rugStitchMat);
+    stitchH.position.set(3.05, F + 0.0218, -3.1 + sz);
+    root.add(stitchH);
+  }
+  for (const sx of [-2.305, 2.305]) {
+    const stitchV = new THREE.Mesh(new THREE.BoxGeometry(0.007, 0.002, 3.61), rugStitchMat);
+    stitchV.position.set(3.05 + sx, F + 0.0218, -3.1);
+    root.add(stitchV);
+  }
+  const livingRug = new THREE.Mesh(new RoundedBoxGeometry(4.56, 0.024, 3.56, 2, 0.007), mats.seagrassRug);
   livingRug.position.set(3.05, F + 0.012, -3.1);
   livingRug.receiveShadow = true;
   root.add(livingRug);
@@ -2775,6 +2796,33 @@ export function buildFurniture(scene: THREE.Scene, mats: MaterialLibrary): Furni
     const rim = new THREE.Mesh(new THREE.BoxGeometry(0.016, 0.026, 0.38), stonewareMat);
     rim.position.set(rx, 0.022, 0);
     trayGroup.add(rim);
+    // Sculpted arched brushed-brass carry handle & standoff collars on each end of the stoneware tray
+    const hCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(rx, 0.036, -0.072),
+      new THREE.Vector3(rx + Math.sign(rx) * 0.014, 0.062, -0.056),
+      new THREE.Vector3(rx + Math.sign(rx) * 0.018, 0.068, 0.0),
+      new THREE.Vector3(rx + Math.sign(rx) * 0.014, 0.062, 0.056),
+      new THREE.Vector3(rx, 0.036, 0.072),
+    ]);
+    const handle = new THREE.Mesh(new THREE.TubeGeometry(hCurve, 16, 0.0052, 8, false), mats.brushedBrass);
+    handle.castShadow = true;
+    trayGroup.add(handle);
+    for (const hz of [-0.072, 0.072]) {
+      const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.0085, 0.0095, 0.008, 10), mats.brushedBrass);
+      collar.position.set(rx, 0.037, hz);
+      trayGroup.add(collar);
+    }
+  }
+  // Fine inlaid brushed-brass upper rim accent along all four stoneware tray edges
+  for (const rz of [-0.182, 0.182]) {
+    const brassRimH = new THREE.Mesh(new THREE.BoxGeometry(0.562, 0.004, 0.005), mats.brushedBrass);
+    brassRimH.position.set(0, 0.036, rz);
+    trayGroup.add(brassRimH);
+  }
+  for (const rx of [-0.272, 0.272]) {
+    const brassRimV = new THREE.Mesh(new THREE.BoxGeometry(0.005, 0.004, 0.382), mats.brushedBrass);
+    brassRimV.position.set(rx, 0.036, 0);
+    trayGroup.add(brassRimV);
   }
   // Low glazed ceramic bowl nestled inside stoneware tray
   const coffeeBowl = new THREE.Mesh(BOWL_GEO, acc.ceramicTeal);
@@ -4123,17 +4171,92 @@ export function buildFurniture(scene: THREE.Scene, mats: MaterialLibrary): Furni
   tubAcc.position.set(17.008, U, 1.89);
   tubAcc.rotation.y = THREE.MathUtils.degToRad(30);
 
-  // Refined brushed-brass freestanding tub filler wand & diverter collar beside the filler standpipe
-  const wandStand = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.014, 0.68, 10), mats.brushedBrass);
-  wandStand.position.set(0.73, 0.34, -0.44);
-  tubAcc.add(wandStand);
-  const wandHead = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.014, 0.16, 10), mats.brushedBrass);
-  wandHead.position.set(0.73, 0.72, -0.44);
-  wandHead.rotation.x = 0.22;
+  // Round 24: Sculpted architectural brushed-brass freestanding tub filler escutcheon, diverter lever,
+  // side-cradled hand-shower wand & gently draping braided-brass flexible hose loop (aligns w/ house.ts standpipe at 0.65, y, -0.48)
+  const fillerBrass = new THREE.MeshStandardMaterial({
+    color: 0xd9b36c,
+    roughness: 0.18,
+    metalness: 0.93,
+    envMapIntensity: 1.5,
+  });
+  const braidedHoseMat = new THREE.MeshStandardMaterial({
+    color: 0xc8a35d,
+    roughness: 0.32,
+    metalness: 0.86,
+    envMapIntensity: 1.25,
+  });
+  // Stepped circular floor-mounted base escutcheon flange + 3 subtle brass mounting pin accents
+  const escPlinth = new THREE.Mesh(new THREE.CylinderGeometry(0.084, 0.092, 0.014, 24), fillerBrass);
+  escPlinth.position.set(0.65, 0.007, -0.48);
+  escPlinth.castShadow = true;
+  tubAcc.add(escPlinth);
+  const escBevel = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.082, 0.014, 24), fillerBrass);
+  escBevel.position.set(0.65, 0.020, -0.48);
+  tubAcc.add(escBevel);
+  for (let p = 0; p < 3; p++) {
+    const pa = (p / 3) * Math.PI * 2 + 0.4;
+    const pin = new THREE.Mesh(new THREE.CylinderGeometry(0.0045, 0.0045, 0.005, 8), fillerBrass);
+    pin.position.set(0.65 + Math.cos(pa) * 0.072, 0.0155, -0.48 + Math.sin(pa) * 0.072);
+    tubAcc.add(pin);
+  }
+  // Curved sculptural brass diverter lever & knurled diverter pull knob on standpipe
+  const diverterHub = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.026, 0.044, 16), fillerBrass);
+  diverterHub.position.set(0.65, 0.66, -0.48);
+  tubAcc.add(diverterHub);
+  const leverCurve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(0.65, 0.665, -0.46),
+    new THREE.Vector3(0.64, 0.675, -0.415),
+    new THREE.Vector3(0.615, 0.692, -0.375),
+  ]);
+  const curvedLever = new THREE.Mesh(new THREE.TubeGeometry(leverCurve, 12, 0.0068, 10, false), fillerBrass);
+  curvedLever.castShadow = true;
+  tubAcc.add(curvedLever);
+  const diverterKnob = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.011, 0.028, 12), fillerBrass);
+  diverterKnob.rotation.z = Math.PI / 2;
+  diverterKnob.position.set(0.615, 0.66, -0.48);
+  tubAcc.add(diverterKnob);
+  // Side-mounted brass cradle arm holding vertical tapered hand-shower wand
+  const cradleArm = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.011, 0.105, 10), fillerBrass);
+  cradleArm.rotation.z = Math.PI / 2;
+  cradleArm.position.set(0.70, 0.635, -0.475);
+  tubAcc.add(cradleArm);
+  const cradleFork = new THREE.Mesh(new THREE.TorusGeometry(0.017, 0.005, 8, 16, Math.PI * 1.4), fillerBrass);
+  cradleFork.rotation.x = Math.PI / 2;
+  cradleFork.rotation.z = -0.35;
+  cradleFork.position.set(0.752, 0.635, -0.475);
+  tubAcc.add(cradleFork);
+  const wandHandle = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.010, 0.185, 14), fillerBrass);
+  wandHandle.position.set(0.754, 0.625, -0.475);
+  wandHandle.rotation.z = -0.06;
+  wandHandle.castShadow = true;
+  tubAcc.add(wandHandle);
+  const wandHead = new THREE.Mesh(new THREE.CylinderGeometry(0.019, 0.014, 0.072, 16), fillerBrass);
+  wandHead.position.set(0.761, 0.748, -0.472);
+  wandHead.rotation.z = -0.14;
+  wandHead.rotation.x = 0.16;
   tubAcc.add(wandHead);
-  const mixerLever = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.016, 0.018), mats.brushedBrass);
-  mixerLever.position.set(0.69, 0.62, -0.48);
-  tubAcc.add(mixerLever);
+  const sprayFace = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.016, 0.016, 0.004, 16),
+    new THREE.MeshStandardMaterial({ color: 0x3b3d40, roughness: 0.55, metalness: 0.2 })
+  );
+  sprayFace.position.set(0.752, 0.752, -0.458);
+  sprayFace.rotation.x = Math.PI / 2 + 0.16;
+  tubAcc.add(sprayFace);
+  // Gently draping braided-brass flexible hand-shower hose loop from wand bottom down to standpipe outlet
+  const hoseCurve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(0.748, 0.532, -0.475),
+    new THREE.Vector3(0.768, 0.36, -0.455),
+    new THREE.Vector3(0.728, 0.235, -0.445),
+    new THREE.Vector3(0.668, 0.28, -0.458),
+    new THREE.Vector3(0.654, 0.43, -0.476),
+  ]);
+  const showerHose = new THREE.Mesh(new THREE.TubeGeometry(hoseCurve, 26, 0.0068, 10, false), braidedHoseMat);
+  showerHose.castShadow = true;
+  tubAcc.add(showerHose);
+  const hoseOutlet = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.014, 0.022, 12), fillerBrass);
+  hoseOutlet.rotation.z = Math.PI / 2;
+  hoseOutlet.position.set(0.666, 0.43, -0.476);
+  tubAcc.add(hoseOutlet);
 
   // Crystal-clear gently rippling bathwater surface inside the +30° oval soaking tub (y = 0.345 m)
   {
@@ -4184,10 +4307,26 @@ export function buildFurniture(scene: THREE.Scene, mats: MaterialLibrary): Furni
   caddy.position.set(-0.08, 0.468, 0);
   caddy.castShadow = true;
   tubAcc.add(caddy);
-  // Folded linen washcloth, warm glowing ceramic candle & stemmed glass on caddy
-  const cloth = new THREE.Mesh(new RoundedBoxGeometry(0.14, 0.03, 0.18, 2, 0.01), acc.towelCream);
-  cloth.position.set(-0.08, 0.495, -0.2);
-  tubAcc.add(cloth);
+  // Round 24: Neatly tri-folded oatmeal waffle-weave washcloth with subtle selvedge band on teak bath caddy
+  const caddyWafflePBR = getWaffleLinenPBR();
+  const caddyWaffleMat = new THREE.MeshStandardMaterial({
+    map: caddyWafflePBR.map,
+    bumpMap: caddyWafflePBR.bumpMap,
+    bumpScale: 0.005,
+    roughness: 0.94,
+    metalness: 0.0,
+  });
+  const caddySelvedgeMat = new THREE.MeshStandardMaterial({ color: 0xc2b29a, roughness: 0.92 });
+  for (let fl = 0; fl < 3; fl++) {
+    const foldLayer = new THREE.Mesh(new RoundedBoxGeometry(0.145, 0.013, 0.19, 3, 0.005), caddyWaffleMat);
+    foldLayer.position.set(-0.08, 0.487 + fl * 0.0125, -0.22);
+    foldLayer.rotation.y = (fl - 1) * 0.025;
+    foldLayer.castShadow = true;
+    tubAcc.add(foldLayer);
+  }
+  const washclothBand = new THREE.Mesh(new THREE.BoxGeometry(0.147, 0.004, 0.018), caddySelvedgeMat);
+  washclothBand.position.set(-0.08, 0.519, -0.155);
+  tubAcc.add(washclothBand);
   // Honed coral-stone spa tray on the teak caddy with 3 warm glowing glass votive candles (wired to mats.coveGlow)
   const spaTray = new THREE.Mesh(new RoundedBoxGeometry(0.175, 0.018, 0.30, 3, 0.006), mats.coralStone);
   spaTray.position.set(-0.08, 0.489, 0.02);
@@ -4214,10 +4353,27 @@ export function buildFurniture(scene: THREE.Scene, mats: MaterialLibrary): Furni
     const waxGlow = new THREE.Mesh(new THREE.CylinderGeometry(vr * 0.68, vr * 0.62, vh * 0.52, 12), mats.coveGlow);
     waxGlow.position.set(vx, 0.498 + vh * 0.42, vz);
     tubAcc.add(waxGlow);
-    const flame = new THREE.Mesh(new THREE.SphereGeometry(0.013, 8, 8), mats.coveGlow);
-    flame.scale.set(0.85, 1.35, 0.85);
-    flame.position.set(vx, 0.498 + vh + 0.012, vz);
-    tubAcc.add(flame);
+    // Dark cotton candle wick, bright warm flame core & soft translucent amber flame halo
+    const wick = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.0014, 0.0016, 0.014, 6),
+      new THREE.MeshStandardMaterial({ color: 0x221b15, roughness: 0.95 })
+    );
+    wick.position.set(vx, 0.498 + vh * 0.84, vz);
+    tubAcc.add(wick);
+    const flameCore = new THREE.Mesh(
+      new THREE.SphereGeometry(0.0068, 8, 8),
+      new THREE.MeshBasicMaterial({ color: 0xfff5d6 })
+    );
+    flameCore.scale.set(0.75, 1.65, 0.75);
+    flameCore.position.set(vx, 0.498 + vh * 0.84 + 0.014, vz);
+    tubAcc.add(flameCore);
+    const flameHalo = new THREE.Mesh(
+      new THREE.SphereGeometry(0.016, 10, 10),
+      new THREE.MeshBasicMaterial({ color: 0xffb347, transparent: true, opacity: 0.46, depthWrite: false })
+    );
+    flameHalo.scale.set(0.9, 1.45, 0.9);
+    flameHalo.position.set(vx, 0.498 + vh * 0.84 + 0.016, vz);
+    tubAcc.add(flameHalo);
   }
   const bathGlass = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.018, 0.09, 12), mats.architecturalGlass);
   bathGlass.position.set(-0.08, 0.54, 0.25);
@@ -4327,15 +4483,68 @@ export function buildFurniture(scene: THREE.Scene, mats: MaterialLibrary): Furni
   hungTowel.position.set(16.035, U + 0.86, 3.85);
   hungTowel.castShadow = true;
   root.add(hungTowel);
-  for (const hz of [2.95, 3.22]) {
-    const hBase = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.018, 12), mats.brushedBrass);
+  for (const hz of [2.74, 3.16]) {
+    const hBase = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.028, 0.016, 16), mats.brushedBrass);
     hBase.rotation.z = Math.PI / 2;
-    hBase.position.set(15.97, U + 1.56, hz);
+    hBase.position.set(15.97, U + 1.58, hz);
     root.add(hBase);
-    const hPeg = new THREE.Mesh(new THREE.CylinderGeometry(0.010, 0.010, 0.065, 10), mats.brushedBrass);
+    const hPeg = new THREE.Mesh(new THREE.CylinderGeometry(0.0095, 0.011, 0.068, 12), mats.brushedBrass);
     hPeg.rotation.z = Math.PI / 2;
-    hPeg.position.set(16.005, U + 1.56, hz);
+    hPeg.position.set(16.006, U + 1.58, hz);
     root.add(hPeg);
+    const hTip = new THREE.Mesh(new THREE.CylinderGeometry(0.010, 0.010, 0.032, 10), mats.brushedBrass);
+    hTip.position.set(16.036, U + 1.596, hz);
+    root.add(hTip);
+  }
+  // Round 24: Softly draped cream-linen spa robe hanging from forward brushed-brass hook (x = 15.97, z = 2.74, clear of doors & sightlines)
+  {
+    const robeGroup = new THREE.Group();
+    robeGroup.position.set(16.028, U + 1.56, 2.74);
+    const robeMat = new THREE.MeshStandardMaterial({
+      color: 0xf1eadc,
+      roughness: 0.93,
+      metalness: 0.0,
+      envMapIntensity: 0.25,
+    });
+    const robeBeltMat = new THREE.MeshStandardMaterial({
+      color: 0xe3d8c5,
+      roughness: 0.94,
+    });
+    // Gathered neck loop & shawl collar resting cleanly over the brass hook
+    const neckLoop = new THREE.Mesh(new THREE.TorusGeometry(0.036, 0.016, 10, 16), robeMat);
+    neckLoop.rotation.y = Math.PI / 2;
+    neckLoop.position.set(0.008, -0.01, 0);
+    robeGroup.add(neckLoop);
+    // Softly pleated cascading vertical linen drapery folds (5 sculpted overlapping tapered tubes)
+    const foldSpecs: [number, number, number, number, number][] = [
+      [0.018, -0.44, 0.0, 0.044, 0.86],
+      [0.012, -0.42, -0.055, 0.040, 0.82],
+      [0.012, -0.43, 0.056, 0.040, 0.84],
+      [0.024, -0.36, -0.026, 0.034, 0.72],
+      [0.022, -0.38, 0.028, 0.034, 0.74],
+    ];
+    for (const [fx, fy, fz, fr, fh] of foldSpecs) {
+      const fold = new THREE.Mesh(new THREE.CylinderGeometry(fr * 0.56, fr * 1.15, fh, 12), robeMat);
+      fold.scale.set(0.58, 1.0, 1.05);
+      fold.position.set(fx, fy, fz);
+      fold.castShadow = true;
+      robeGroup.add(fold);
+    }
+    // Draped shawl lapel & casually trailing waist-tie belt ribbon
+    const lapel = new THREE.Mesh(new RoundedBoxGeometry(0.036, 0.34, 0.095, 3, 0.014), robeBeltMat);
+    lapel.position.set(0.032, -0.22, 0.008);
+    lapel.rotation.z = 0.04;
+    robeGroup.add(lapel);
+    const beltCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(0.036, -0.38, -0.05),
+      new THREE.Vector3(0.044, -0.43, 0.015),
+      new THREE.Vector3(0.038, -0.58, 0.048),
+      new THREE.Vector3(0.032, -0.74, 0.064),
+    ]);
+    const beltTail = new THREE.Mesh(new THREE.TubeGeometry(beltCurve, 14, 0.0095, 8, false), robeBeltMat);
+    beltTail.scale.set(0.55, 1, 1.25);
+    robeGroup.add(beltTail);
+    root.add(robeGroup);
   }
   // Center botanical ceramic bud vase between dual basins
   const bathVase = createCeramicVase(acc.ceramicTeal, 0.52);

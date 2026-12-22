@@ -1096,9 +1096,9 @@ function createSeagrassPBR(aniso: number): PBRMaps {
   const [rough, rCtx] = makeCanvas(S);
   const rand = mulberry32(1010);
 
-  aCtx.fillStyle = '#b49b72';
+  aCtx.fillStyle = '#a78d64';
   aCtx.fillRect(0, 0, S, S);
-  hCtx.fillStyle = '#565656';
+  hCtx.fillStyle = '#3e3e3e';
   hCtx.fillRect(0, 0, S, S);
   rCtx.fillStyle = '#e6e6e6';
   rCtx.fillRect(0, 0, S, S);
@@ -2709,6 +2709,7 @@ export interface MaterialLibrary {
   coralStone: THREE.MeshStandardMaterial;
   concrete: THREE.MeshStandardMaterial;
   cedarTG: THREE.MeshStandardMaterial;
+  cedarSidingWorld: THREE.MeshStandardMaterial;
   cedarCeiling: THREE.MeshStandardMaterial;
   glulam: THREE.MeshStandardMaterial;
   copperRoof: THREE.MeshStandardMaterial;
@@ -2933,6 +2934,7 @@ export function createMaterialLibrary(renderer: THREE.WebGLRenderer): MaterialLi
   const coral = createCoralStonePBR(aniso, 2, 2);
   const conc = createConcretePBR(aniso, 1, 2);
   const cedar = createCedarTGPBR(aniso, 3, 3);
+  const cedarWorld = createCedarTGPBR(aniso, 1, 1);
   const cedarCeil = createCedarTGPBR(aniso, 5, 4);
   const copper = createCopperRoofPBR(aniso, 5, 5);
   const slate = createSlateRoofPBR(aniso, 4, 4);
@@ -3062,6 +3064,16 @@ export function createMaterialLibrary(renderer: THREE.WebGLRenderer): MaterialLi
       metalness: 0.01,
       envMapIntensity: 0.24,
     }),
+    cedarSidingWorld: new THREE.MeshStandardMaterial({
+      color: new THREE.Color('#deb78c'),
+      map: cedarWorld.map,
+      normalMap: cedarWorld.normalMap,
+      normalScale: new THREE.Vector2(1.45, 1.45),
+      roughnessMap: cedarWorld.roughnessMap,
+      roughness: 0.74,
+      metalness: 0.01,
+      envMapIntensity: 0.36,
+    }),
     cedarCeiling: new THREE.MeshStandardMaterial({
       map: cedarCeil.map,
       normalMap: cedarCeil.normalMap,
@@ -3131,10 +3143,11 @@ export function createMaterialLibrary(renderer: THREE.WebGLRenderer): MaterialLi
     seagrassRug: new THREE.MeshStandardMaterial({
       map: seagrass.map,
       normalMap: seagrass.normalMap,
-      normalScale: new THREE.Vector2(1.0, 1.0),
+      normalScale: new THREE.Vector2(1.6, 1.6),
       roughnessMap: seagrass.roughnessMap,
-      roughness: 0.92,
+      roughness: 0.94,
       metalness: 0.0,
+      envMapIntensity: 0.30,
     }),
     boucleLinen: new THREE.MeshStandardMaterial({
       map: linen.map,

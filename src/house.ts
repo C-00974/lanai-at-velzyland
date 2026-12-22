@@ -495,10 +495,11 @@ function buildCoralColumn(
   addBox(parent, size + 0.085, 0.075, depth + 0.085, x, yBottom + 0.0375, z, mats.coralStone);
   addBox(parent, size + 0.048, 0.032, depth + 0.048, x, yBottom + 0.091, z, mats.coralStone);
   addBox(parent, size + 0.022, 0.016, depth + 0.022, x, yBottom + 0.115, z, mats.bronzeMetal, false, false);
-  // Two-tier honed coral-stone capital molding + dark-bronze neck reveal below beam knife-plate
-  addBox(parent, size + 0.022, 0.016, depth + 0.022, x, yTop - 0.115, z, mats.bronzeMetal, false, false);
-  addBox(parent, size + 0.052, 0.034, depth + 0.052, x, yTop - 0.090, z, mats.coralStone);
-  addBox(parent, size + 0.088, 0.074, depth + 0.088, x, yTop - 0.037, z, mats.coralStone);
+  // Round 24: Crisp dark-bronze architectural shadow-reveal collar, honed-coral cap return & top bearing flange (A013)
+  addBox(parent, size + 0.030, 0.024, depth + 0.030, x, yTop - 0.118, z, mats.bronzeMetal, false, false);
+  addBox(parent, size + 0.058, 0.036, depth + 0.058, x, yTop - 0.088, z, mats.coralStone);
+  addBox(parent, size + 0.112, 0.058, depth + 0.112, x, yTop - 0.041, z, mats.coralStone);
+  addBox(parent, size + 0.122, 0.014, depth + 0.122, x, yTop - 0.005, z, mats.bronzeMetal, false, false);
 }
 
 // Authentic Horizontal Stainless Cable Railing with Teak/Cedar Cap Rail & Dark Bronze Posts
@@ -1592,13 +1593,7 @@ function buildSculptedOvalTub(parent: THREE.Object3D, mats: MaterialLibrary) {
   aerator.rotation.x = 0.52;
   aerator.rotation.z = 0.25;
   tubGroup.add(aerator);
-  const wand = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.010, 0.20, 10), mats.brushedBrass);
-  wand.position.set(0.58, 0.66, -0.50);
-  wand.rotation.z = 0.16;
-  tubGroup.add(wand);
-  const mixerLever = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.014, 0.022), mats.brushedBrass);
-  mixerLever.position.set(0.65, 0.72, -0.42);
-  tubGroup.add(mixerLever);
+  // Hand-shower cradle, vertical wand, curved diverter lever & draped braided-brass hose built in furniture.ts tubAcc
 
   parent.add(tubGroup);
 }
@@ -2627,28 +2622,101 @@ export function buildHouse(scene: THREE.Scene, mats: MaterialLibrary): HouseSyst
     addBox(root, 0.44, G, 0.44, gx, G / 2, -7.8, mats.coralStone);
   }
   addBox(root, 20.4, 0.22, 2.6, -12.3, G - 0.11, 7.35, mats.teakDeck);
-  // Prominent horizontal Western Red Cedar deck fascia & soffit return above the 3 garage bays (entry4.jpg!)
-  addBox(root, 20.55, 0.44, 0.14, -12.3, G - 0.20, 8.66, mats.cedarTG);
-  addBox(root, 20.55, 0.08, 0.34, -12.3, G - 0.42, 8.54, mats.cedarTG);
+  // Helper: world-scaled horizontal Western Red Cedar T&G exterior siding (exact 14 cm horizontal board courses, entry4.jpg!)
+  const addWorldScaledCedarSiding = (
+    w: number,
+    h: number,
+    d: number,
+    cx: number,
+    cy: number,
+    cz: number,
+    tileMeters = 1.68
+  ) => {
+    const geo = new THREE.BoxGeometry(w, h, d);
+    const pos = geo.attributes.position;
+    const norm = geo.attributes.normal;
+    const uv = geo.attributes.uv;
+    for (let i = 0; i < pos.count; i++) {
+      const wx = pos.getX(i) + cx;
+      const wy = pos.getY(i) + cy;
+      const wz = pos.getZ(i) + cz;
+      if (Math.abs(norm.getZ(i)) > 0.5) {
+        uv.setXY(i, wx / tileMeters, wy / tileMeters);
+      } else if (Math.abs(norm.getX(i)) > 0.5) {
+        uv.setXY(i, wz / tileMeters, wy / tileMeters);
+      } else {
+        uv.setXY(i, wx / tileMeters, wz / tileMeters);
+      }
+    }
+    uv.needsUpdate = true;
+    const m = new THREE.Mesh(geo, mats.cedarSidingWorld);
+    m.position.set(cx, cy, cz);
+    m.castShadow = true;
+    m.receiveShadow = true;
+    root.add(m);
+    return m;
+  };
+
+  // Prominent horizontal Western Red Cedar deck fascia, shadow-line reveal & soffit return above the 3 garage bays (entry4.jpg!)
+  addWorldScaledCedarSiding(20.55, 0.44, 0.14, -12.3, G - 0.20, 8.66);
+  addBox(root, 20.58, 0.022, 0.03, -12.3, G - 0.425, 8.725, mats.bronzeMetal, false, false); // lower fascia bronze shadow-line band
+  addBox(root, 20.58, 0.022, 0.03, -12.3, G + 0.015, 8.725, mats.bronzeMetal, false, false); // upper deck-edge bronze drip reveal
+  addWorldScaledCedarSiding(20.55, 0.08, 0.34, -12.3, G - 0.42, 8.54);
   // Warm horizontal cedar upper eave fascia band along Guest Wing south parapet
-  addBox(root, 21.8, 0.32, 0.18, -12.3, G + 3.06, 8.15, mats.cedarTG);
+  addWorldScaledCedarSiding(21.8, 0.32, 0.18, -12.3, G + 3.06, 8.15);
   buildCableRailing(root, -22.4, -8.1, -2.4, -8.1, G, mats);
   buildCableRailing(root, -22.4, 8.6, -3.8, 8.6, G, mats);
   buildCableRailing(root, -22.4, -8.1, -22.4, 8.6, G, mats);
 
-  // Guest Wing Exterior Walls with EXACT W12 windows (6 south + 1 west) and W13 beside Room 14!
-  addBox(root, 20.3, 0.92, 0.28, -12.25, G + 0.46, 6.08, mats.cedarTG);
-  addBox(root, 20.3, 0.58, 0.28, -12.25, G + 2.66, 6.08, mats.cedarTG);
-  for (let i = 0; i < 6; i++) {
-    buildWindowUnit(root, -19.8 + i * 1.48, G + 0.92, 6.08, 1.18, 1.45, 'x', 1, mats, false); // 6x W12 south
+  // Round 24: Guest Wing Upper Exterior Facade — Full Horizontal Western Red Cedar T&G Siding (entry4.jpg!)
+  // Bottom & top continuous horizontal cedar spandrels (z = 6.08) + solid cedar T&G wall piers between every window
+  addWorldScaledCedarSiding(20.3, 0.92, 0.28, -12.25, G + 0.46, 6.08);
+  addWorldScaledCedarSiding(20.3, 0.58, 0.28, -12.25, G + 2.66, 6.08);
+  const gwSouthPiers: [number, number][] = [
+    [-22.40, -20.42],
+    [-19.18, -18.94],
+    [-17.70, -17.46],
+    [-16.22, -15.98],
+    [-14.74, -14.50],
+    [-13.26, -13.02],
+    [-11.78, -10.33],
+    [-8.07, -6.33],
+    [-4.07, -2.10],
+  ];
+  for (const [x0, x1] of gwSouthPiers) {
+    const pw = x1 - x0;
+    addWorldScaledCedarSiding(pw, 1.45, 0.28, (x0 + x1) / 2, G + 1.645, 6.08);
   }
-  buildWindowUnit(root, -9.2, G + 0.92, 6.08, 2.2, 1.45, 'x', 2, mats, true);
-  buildWindowUnit(root, -5.2, G + 0.92, 6.08, 2.2, 1.45, 'x', 2, mats, true);
+  // Crisp continuous dark-bronze architectural window head flashing, sill drip flashing & base shadow-line band
+  addBox(root, 20.36, 0.032, 0.065, -12.25, G + 2.392, 6.238, mats.bronzeMetal, false, true); // continuous bronze window head flashing
+  addBox(root, 20.36, 0.026, 0.055, -12.25, G + 0.905, 6.235, mats.bronzeMetal, false, true); // continuous bronze sill shadow-line
+  addBox(root, 20.36, 0.024, 0.04, -12.25, G + 0.02, 6.23, mats.bronzeMetal, false, false);   // base-of-wall bronze reveal above deck
+  // 6x W12 south windows + 2x jalousie windows with warm cedar/bronze casings
+  for (let i = 0; i < 6; i++) {
+    const wx = -19.8 + i * 1.48;
+    buildWindowUnit(root, wx, G + 0.92, 6.08, 1.18, 1.45, 'x', 1, mats, false); // 6x W12 south
+    // Warm cedar outer jamb casing trims framing each window proudly against the T&G siding
+    for (const side of [-1, 1]) {
+      addBox(root, 0.055, 1.47, 0.04, wx + side * 0.615, G + 1.645, 6.232, mats.cedarSidingWorld, false, true);
+    }
+  }
+  for (const jx of [-9.2, -5.2]) {
+    buildWindowUnit(root, jx, G + 0.92, 6.08, 2.2, 1.45, 'x', 2, mats, true);
+    for (const side of [-1, 1]) {
+      addBox(root, 0.065, 1.47, 0.04, jx + side * 1.13, G + 1.645, 6.232, mats.cedarSidingWorld, false, true);
+    }
+  }
 
-  // West exterior wall (x = -22.35) with 1x W12 west window
-  addBox(root, 0.28, 0.92, 9.8, -22.35, G + 0.46, 1.18, mats.cedarTG);
-  addBox(root, 0.28, 0.58, 9.8, -22.35, G + 2.66, 1.18, mats.cedarTG);
-  addBox(root, 0.28, 1.45, 5.4, -22.35, G + 1.65, -0.9, mats.cedarTG);
+  // Cleanly wrapped East Guest Wing return (x = -2.14, z = 3.85..6.22) & dark-bronze corner trim (zero white-plaster seam!)
+  addWorldScaledCedarSiding(0.28, 2.95, 2.38, -2.14, G + 1.475, 5.03);
+  addBox(root, 0.05, 2.96, 0.05, -2.01, G + 1.475, 6.225, mats.bronzeMetal, false, true);
+
+  // West exterior wall (x = -22.35) wrapped in matching world-scaled horizontal Western Red Cedar T&G + 1x W12 west window
+  addWorldScaledCedarSiding(0.28, 0.92, 9.8, -22.35, G + 0.46, 1.18);
+  addWorldScaledCedarSiding(0.28, 0.58, 9.8, -22.35, G + 2.66, 1.18);
+  addWorldScaledCedarSiding(0.28, 1.45, 5.4, -22.35, G + 1.645, -0.9);
+  addWorldScaledCedarSiding(0.28, 1.45, 1.75, -22.35, G + 1.645, 5.20);
+  addBox(root, 0.05, 2.96, 0.05, -22.48, G + 1.475, 6.225, mats.bronzeMetal, false, true);
   buildWindowUnit(root, -22.35, G + 0.92, 3.6, 1.45, 1.45, 'z', 2, mats, false);
 
   // EXACT Guest Wing Interior Partitions: Hall 17 (z = 2.719..3.934, 1.215 m wide), Rooms 14 & 15, Baths 4 & 5, Guest 16!

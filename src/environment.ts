@@ -2708,9 +2708,9 @@ const CAUSTIC_FRAG = [
   '  vec2 q = p + vec2(sin(p.y * 1.9 + t * 1.15) * 0.45, cos(p.x * 1.7 - t * 1.05) * 0.45);',
   '  float w1 = 1.0 - abs(sin(q.x * 2.3 + q.y * 1.4 + t * 1.35));',
   '  float w2 = 1.0 - abs(sin(q.x * 1.5 - q.y * 2.5 - t * 1.18));',
-  '  float ridge = pow(clamp(w1 * w2, 0.0, 1.0), 3.6);',
-  '  float filament = pow(clamp(max(w1, w2), 0.0, 1.0), 7.5) * 0.45;',
-  '  return ridge * 1.15 + filament;',
+  '  float ridge = pow(clamp(w1 * w2, 0.0, 1.0), 3.15);',
+  '  float filament = pow(clamp(max(w1, w2), 0.0, 1.0), 6.8) * 0.54;',
+  '  return ridge * 1.28 + filament;',
   '}',
   'void main() {',
   '  vec2 p1 = vUv * vec2(15.0, 5.8);',
@@ -2725,8 +2725,8 @@ const CAUSTIC_FRAG = [
   '  vec3 deepTile = mix(vec3(0.01, 0.24, 0.34), vec3(0.03, 0.48, 0.58), grout);',
   '  vec3 tileCol = mix(shallowTile, deepTile, weirDepth * 0.72);',
   '  tileCol *= (0.74 + 0.26 * edgeShade);',
-  '  vec3 causticTint = vec3(0.46, 0.90, 0.92) + uSunColor * 0.36;',
-  '  vec3 col = tileCol * mix(1.0, 0.72, uPoolGlow) + causticTint * c * mix(1.18, 1.48, uPoolGlow);',
+  '  vec3 causticTint = vec3(0.52, 0.94, 0.96) + uSunColor * 0.42;',
+  '  vec3 col = tileCol * mix(1.0, 0.72, uPoolGlow) + causticTint * c * mix(1.34, 1.58, uPoolGlow);',
   '  float lamp1 = exp(-length((vUv - vec2(0.28, 0.52)) * vec2(3.8, 2.2)) * 2.1);',
   '  float lamp2 = exp(-length((vUv - vec2(0.72, 0.52)) * vec2(3.8, 2.2)) * 2.1);',
   '  col += vec3(0.14, 0.88, 0.96) * (lamp1 + lamp2) * uPoolGlow * 0.72;',
@@ -3997,9 +3997,44 @@ export function buildEnvironment(
     wetLipSide.position.set(px + sideSign * (pw / 2 - 0.155), poolTopY + 0.012, pz);
     poolGroup.add(wetLipSide);
   }
-  const wetWeirCrest = new THREE.Mesh(new THREE.BoxGeometry(pw - 0.16, 0.026, 0.24), wetStoneMat);
-  wetWeirCrest.position.set(px, poolTopY - 0.048, pz - pd / 2);
+  // Round 24: Glistening wet dark-basalt knife-edge infinity weir cap + glassy water-film overflow sheet
+  const wetBasaltWeirMat = new THREE.MeshPhysicalMaterial({
+    color: 0x1e242a,
+    roughness: 0.14,
+    metalness: 0.08,
+    clearcoat: 0.95,
+    clearcoatRoughness: 0.06,
+    envMapIntensity: 1.45,
+  });
+  const wetWeirCrest = new THREE.Mesh(new THREE.BoxGeometry(pw - 0.14, 0.030, 0.24), wetBasaltWeirMat);
+  wetWeirCrest.position.set(px, poolTopY - 0.046, pz - pd / 2 - 0.01);
+  wetWeirCrest.receiveShadow = true;
   poolGroup.add(wetWeirCrest);
+  // Subtle chamfered seaward basalt knife-edge nose
+  const weirKnifeEdge = new THREE.Mesh(new THREE.BoxGeometry(pw - 0.14, 0.022, 0.055), wetBasaltWeirMat);
+  weirKnifeEdge.position.set(px, poolTopY - 0.053, pz - pd / 2 - 0.135);
+  weirKnifeEdge.rotation.x = 0.28;
+  poolGroup.add(weirKnifeEdge);
+  // Thin glassy water-film overflow sheet skimming across the dark-basalt weir cap and rolling over the lip
+  const weirFilmMat = new THREE.MeshPhysicalMaterial({
+    color: 0xb6eef4,
+    roughness: 0.04,
+    metalness: 0.04,
+    clearcoat: 1.0,
+    clearcoatRoughness: 0.03,
+    transparent: true,
+    opacity: 0.42,
+    envMapIntensity: 1.65,
+    depthWrite: false,
+  });
+  const weirFilmTop = new THREE.Mesh(new THREE.PlaneGeometry(pw - 0.18, 0.25).rotateX(-Math.PI / 2), weirFilmMat);
+  weirFilmTop.position.set(px, poolTopY - 0.029, pz - pd / 2 - 0.01);
+  poolGroup.add(weirFilmTop);
+  const weirFilmLip = new THREE.Mesh(new THREE.PlaneGeometry(pw - 0.18, 0.068), weirFilmMat);
+  weirFilmLip.position.set(px, poolTopY - 0.054, pz - pd / 2 - 0.148);
+  weirFilmLip.rotation.y = Math.PI;
+  weirFilmLip.rotation.x = -0.34;
+  poolGroup.add(weirFilmLip);
 
   const poolUniforms = { uTime: { value: 0 }, uPoolGlow: { value: 0 } };
   const causticMat = new THREE.ShaderMaterial({
