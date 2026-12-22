@@ -818,26 +818,108 @@ function createLoungeChair(
   return g;
 }
 
-// Curved brushed-brass gooseneck kitchen faucet
-function createGooseneckFaucet(mats: MaterialLibrary): THREE.Group {
+// Curved brushed-brass gooseneck kitchen faucet (with optional architectural bridge mixer + soap dispenser)
+function createGooseneckFaucet(mats: MaterialLibrary, bridgeStyle = false): THREE.Group {
   const g = new THREE.Group();
-  const base = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.03, 0.04, 12), mats.brushedBrass);
-  base.position.y = 0.02;
+  const base = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.028, 0.045, 12), mats.brushedBrass);
+  base.position.y = 0.022;
   g.add(base);
   const curve = new THREE.CatmullRomCurve3([
-    new THREE.Vector3(0, 0.02, 0),
-    new THREE.Vector3(0, 0.28, 0),
-    new THREE.Vector3(0, 0.36, -0.08),
-    new THREE.Vector3(0, 0.31, -0.18),
-    new THREE.Vector3(0, 0.22, -0.19),
+    new THREE.Vector3(0, 0.04, 0),
+    new THREE.Vector3(0, 0.30, 0),
+    new THREE.Vector3(0, 0.39, -0.085),
+    new THREE.Vector3(0, 0.33, -0.185),
+    new THREE.Vector3(0, 0.23, -0.195),
   ]);
-  const neck = new THREE.Mesh(new THREE.TubeGeometry(curve, 18, 0.012, 8, false), mats.brushedBrass);
+  const neck = new THREE.Mesh(new THREE.TubeGeometry(curve, 20, 0.0125, 10, false), mats.brushedBrass);
   neck.castShadow = true;
   g.add(neck);
-  // Slim side mixer lever
-  const lever = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.09, 6).rotateZ(Math.PI / 3), mats.brushedBrass);
-  lever.position.set(0.05, 0.07, 0);
-  g.add(lever);
+  // Flared aerator nozzle collar
+  const nozzle = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.018, 0.028, 12), mats.brushedBrass);
+  nozzle.position.set(0, 0.222, -0.195);
+  g.add(nozzle);
+
+  if (bridgeStyle) {
+    // Classic architectural bridge crossbar & twin hot/cold risers with cross-handles
+    const bridgeBar = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.011, 0.20, 10).rotateZ(Math.PI / 2), mats.brushedBrass);
+    bridgeBar.position.set(0, 0.085, 0);
+    g.add(bridgeBar);
+    for (const sx of [-0.095, 0.095]) {
+      const riser = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.024, 0.11, 12), mats.brushedBrass);
+      riser.position.set(sx, 0.055, 0);
+      g.add(riser);
+      const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.028, 0.014, 12), mats.brushedBrass);
+      collar.position.set(sx, 0.007, 0);
+      g.add(collar);
+      // Cross valve handle
+      const hBar1 = new THREE.Mesh(new THREE.CylinderGeometry(0.005, 0.005, 0.068, 8).rotateZ(Math.PI / 2), mats.brushedBrass);
+      hBar1.position.set(sx, 0.122, 0);
+      g.add(hBar1);
+      const hBar2 = new THREE.Mesh(new THREE.CylinderGeometry(0.005, 0.005, 0.068, 8).rotateX(Math.PI / 2), mats.brushedBrass);
+      hBar2.position.set(sx, 0.122, 0);
+      g.add(hBar2);
+    }
+    // Matching deck-mounted brushed-brass soap dispenser beside bridge faucet
+    const soapBase = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.020, 0.065, 10), mats.brushedBrass);
+    soapBase.position.set(0.185, 0.032, 0.01);
+    g.add(soapBase);
+    const soapSpout = new THREE.Mesh(new THREE.CylinderGeometry(0.005, 0.006, 0.075, 8).rotateX(Math.PI / 2.2), mats.brushedBrass);
+    soapSpout.position.set(0.185, 0.072, -0.022);
+    g.add(soapSpout);
+  } else {
+    // Slim side mixer lever
+    const lever = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.09, 6).rotateZ(Math.PI / 3), mats.brushedBrass);
+    lever.position.set(0.05, 0.07, 0);
+    g.add(lever);
+  }
+  return g;
+}
+
+// Recessed dark undermount stainless workstation sink basin with bottom grid, strainer & optional koa cutting ledge
+function createWorkstationSink(mats: MaterialLibrary, w: number, d: number, withKoaLedge = true): THREE.Group {
+  const g = new THREE.Group();
+  const darkBasinMat = new THREE.MeshStandardMaterial({
+    color: 0x1d2125,
+    roughness: 0.34,
+    metalness: 0.80,
+  });
+  const rimT = 0.022;
+  // Crisp chamfered brushed-stainless flush undermount rim collar
+  const rimFront = new THREE.Mesh(new THREE.BoxGeometry(w, 0.009, rimT), mats.stainlessSteel);
+  rimFront.position.set(0, 0.004, -d / 2 + rimT / 2);
+  const rimBack = new THREE.Mesh(new THREE.BoxGeometry(w, 0.009, rimT), mats.stainlessSteel);
+  rimBack.position.set(0, 0.004, d / 2 - rimT / 2);
+  const rimLeft = new THREE.Mesh(new THREE.BoxGeometry(rimT, 0.009, d - rimT * 2), mats.stainlessSteel);
+  rimLeft.position.set(-w / 2 + rimT / 2, 0.004, 0);
+  const rimRight = new THREE.Mesh(new THREE.BoxGeometry(rimT, 0.009, d - rimT * 2), mats.stainlessSteel);
+  rimRight.position.set(w / 2 - rimT / 2, 0.004, 0);
+  g.add(rimFront, rimBack, rimLeft, rimRight);
+
+  // Dark recessed basin floor & inner shadow walls (sits cleanly at +0.002 to avoid z-fighting with countertop)
+  const basinWell = new THREE.Mesh(new THREE.BoxGeometry(w - rimT * 1.8, 0.005, d - rimT * 1.8), darkBasinMat);
+  basinWell.position.set(0, 0.002, 0);
+  g.add(basinWell);
+
+  // Subtle brushed-stainless bottom protective rinse grid & center drain strainer
+  for (let i = -3; i <= 3; i++) {
+    const wire = new THREE.Mesh(new THREE.BoxGeometry(w - rimT * 3.2, 0.003, 0.004), mats.stainlessSteel);
+    wire.position.set(0, 0.0055, i * ((d - rimT * 3.4) / 7));
+    g.add(wire);
+  }
+  const strainer = new THREE.Mesh(new THREE.CylinderGeometry(0.046, 0.046, 0.004, 16), mats.stainlessSteel);
+  strainer.position.set(0.02, 0.0052, 0);
+  g.add(strainer);
+  const strainerCore = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.005, 12), mats.bronzeMetal);
+  strainerCore.position.set(0.02, 0.0058, 0);
+  g.add(strainerCore);
+
+  // Optional integrated curly-koa workstation sliding prep ledge
+  if (withKoaLedge) {
+    const ledge = new THREE.Mesh(new RoundedBoxGeometry(w * 0.34, 0.016, d - rimT * 1.2, 2, 0.004), mats.curlyKoa);
+    ledge.position.set(-w * 0.30, 0.011, 0);
+    ledge.castShadow = true;
+    g.add(ledge);
+  }
   return g;
 }
 
@@ -2294,23 +2376,66 @@ function createSunLounger(mats: MaterialLibrary, _acc: AccentPalette, variant = 
   return g;
 }
 
-// Carved-koa 3-blade tropical ceiling fan
-function createCeilingFan(mats: MaterialLibrary, x: number, y: number, z: number): THREE.Group {
+// Sculpted Haiku-style 3-blade carved-koa coastal ceiling fan (aerodynamic tapered blades + brushed bronze hub)
+function createCeilingFan(
+  mats: MaterialLibrary,
+  x: number,
+  y: number,
+  z: number,
+  downrodLen = 0.36,
+  bladeSpan = 0.78
+): THREE.Group {
   const fanGroup = new THREE.Group();
   fanGroup.position.set(x, y, z);
-  const downrod = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.36, 10), mats.bronzeMetal);
-  downrod.position.y = 0.18;
+
+  // Flush dark-bronze ceiling canopy escutcheon
+  const canopy = new THREE.Mesh(new THREE.CylinderGeometry(0.088, 0.078, 0.045, 16), mats.bronzeMetal);
+  canopy.position.y = downrodLen;
+  fanGroup.add(canopy);
+
+  // Brushed dark-bronze downrod
+  const downrod = new THREE.Mesh(new THREE.CylinderGeometry(0.019, 0.019, downrodLen, 12), mats.bronzeMetal);
+  downrod.position.y = downrodLen / 2;
   fanGroup.add(downrod);
-  const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, 0.09, 14), mats.bronzeMetal);
+
+  // Sleek cylindrical brushless motor housing w/ brushed-brass collar & warm 2700K bottom diffuser lens
+  const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.115, 0.122, 0.082, 20), mats.bronzeMetal);
+  hub.castShadow = true;
   fanGroup.add(hub);
+  const brassRing = new THREE.Mesh(new THREE.CylinderGeometry(0.124, 0.124, 0.012, 20), mats.brushedBrass);
+  brassRing.position.y = -0.022;
+  fanGroup.add(brassRing);
+  const ledCap = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.064, 0.012, 16), mats.coveGlow);
+  ledCap.position.y = -0.043;
+  fanGroup.add(ledCap);
+
+  // Sculpted aerodynamic tapered Haiku-style carved-koa airfoil blade profile
+  const bladeShape = new THREE.Shape();
+  bladeShape.moveTo(0.0, -0.042);
+  bladeShape.bezierCurveTo(bladeSpan * 0.25, -0.088, bladeSpan * 0.68, -0.095, bladeSpan, -0.046);
+  bladeShape.quadraticCurveTo(bladeSpan + 0.045, 0.0, bladeSpan, 0.042);
+  bladeShape.bezierCurveTo(bladeSpan * 0.68, 0.076, bladeSpan * 0.25, 0.072, 0.0, 0.038);
+  bladeShape.closePath();
+
+  const bladeGeo = new THREE.ExtrudeGeometry(bladeShape, {
+    depth: 0.015,
+    bevelEnabled: true,
+    bevelThickness: 0.005,
+    bevelSize: 0.006,
+    bevelSegments: 2,
+  });
+  bladeGeo.rotateX(Math.PI / 2);
+
   for (let b = 0; b < 3; b++) {
-    const blade = new THREE.Mesh(new RoundedBoxGeometry(0.74, 0.022, 0.15, 2, 0.008), mats.curlyKoa);
-    const ang = (b / 3) * Math.PI * 2;
-    blade.position.set(Math.cos(ang) * 0.43, 0, Math.sin(ang) * 0.43);
-    blade.rotation.y = -ang;
-    blade.rotation.x = 0.12;
+    const pivot = new THREE.Group();
+    pivot.rotation.y = (b / 3) * Math.PI * 2;
+    const blade = new THREE.Mesh(bladeGeo, mats.curlyKoa);
+    blade.position.set(0.09, 0.008, 0);
+    blade.rotation.x = 0.14; // aerodynamic pitch angle
+    blade.rotation.z = 0.025; // subtle upward Haiku tip sweep
     blade.castShadow = true;
-    fanGroup.add(blade);
+    pivot.add(blade);
+    fanGroup.add(pivot);
   }
   return fanGroup;
 }
@@ -2764,7 +2889,8 @@ export function buildFurniture(scene: THREE.Scene, mats: MaterialLibrary): Furni
   // =========================================================================
   const counterH = 0.9144;
 
-  // Helper for book-matched vertical curly-koa cabinet door panels with dark reveals
+  // Helper for book-matched vertical curly-koa cabinet door panels w/ recessed bronze reveals,
+  // horizontal drawer grooves & sleek brushed-brass architectural edge/tab pulls
   const addKoaDoorPanels = (
     parent: THREE.Object3D,
     cx: number,
@@ -2773,7 +2899,9 @@ export function buildFurniture(scene: THREE.Scene, mats: MaterialLibrary): Furni
     totalW: number,
     panelH: number,
     panels: number,
-    facingDir: number
+    facingDir: number,
+    withTabPulls = true,
+    withDrawerReveal = false
   ) => {
     const pw = totalW / panels - 0.018;
     for (let i = 0; i < panels; i++) {
@@ -2782,11 +2910,30 @@ export function buildFurniture(scene: THREE.Scene, mats: MaterialLibrary): Furni
       panel.position.set(px, yBase + panelH / 2, zFace + facingDir * 0.012);
       panel.castShadow = true;
       parent.add(panel);
-      // Subtle recessed bronze reveal line
+      // Subtle recessed vertical dark-bronze reveal line between doors
       if (i < panels - 1) {
         const rev = new THREE.Mesh(new THREE.BoxGeometry(0.012, panelH, 0.018), mats.bronzeMetal);
         rev.position.set(px + (totalW / panels) / 2, yBase + panelH / 2, zFace + facingDir * 0.008);
         parent.add(rev);
+      }
+      // Horizontal recessed drawer reveal line (top utensil drawer + lower deep pot drawer)
+      if (withDrawerReveal && panelH < 1.2) {
+        const dY = yBase + panelH * 0.72;
+        const hRev = new THREE.Mesh(new THREE.BoxGeometry(pw + 0.004, 0.010, 0.026), mats.bronzeMetal);
+        hRev.position.set(px, dY, zFace + facingDir * 0.014);
+        parent.add(hRev);
+        if (withTabPulls) {
+          // Lower drawer brushed-brass architectural edge tab pull
+          const lowPull = new THREE.Mesh(new THREE.BoxGeometry(Math.min(0.16, pw * 0.36), 0.014, 0.024), mats.brushedBrass);
+          lowPull.position.set(px, dY - 0.020, zFace + facingDir * 0.024);
+          parent.add(lowPull);
+        }
+      }
+      // Top brushed-brass architectural edge/tab pull
+      if (withTabPulls && panelH < 1.2) {
+        const tabPull = new THREE.Mesh(new THREE.BoxGeometry(Math.min(0.16, pw * 0.36), 0.014, 0.024), mats.brushedBrass);
+        tabPull.position.set(px, yBase + panelH - 0.018, zFace + facingDir * 0.024);
+        parent.add(tabPull);
       }
     }
   };
@@ -2807,27 +2954,36 @@ export function buildFurniture(scene: THREE.Scene, mats: MaterialLibrary): Furni
   isl1Body.castShadow = true;
   isl1Body.receiveShadow = true;
   isl1.add(isl1Body);
-  // Book-matched vertical curly-koa front & rear door panels
-  addKoaDoorPanels(isl1, 9.85, F + 0.11, 0.77, 3.74, counterH - 0.17, 6, -1);
-  addKoaDoorPanels(isl1, 9.85, F + 0.11, 1.93, 3.74, counterH - 0.17, 6, 1);
+  // Book-matched vertical curly-koa front & rear door panels w/ brass edge tab pulls & prep-side drawer reveals
+  addKoaDoorPanels(isl1, 9.85, F + 0.11, 0.77, 3.74, counterH - 0.17, 6, -1, true, false);
+  addKoaDoorPanels(isl1, 9.85, F + 0.11, 1.93, 3.74, counterH - 0.17, 6, 1, true, true);
 
-  // Waterfall white-veined honed quartzite top & mitered side slabs
+  // Waterfall white-veined honed quartzite top & mitered 45° side slabs w/ crisp shadow-gap reveal beneath slab
   const isl1Top = new THREE.Mesh(new RoundedBoxGeometry(3.96, 0.055, 1.32, 2, 0.008), mats.quartzite);
   isl1Top.position.set(9.85, F + counterH - 0.025, 1.3);
   isl1Top.castShadow = true;
   isl1Top.receiveShadow = true;
   isl1.add(isl1Top);
+  // Crisp bronze shadow-gap reveal beneath top quartzite slab where koa doors meet stone
+  const isl1Reveal = new THREE.Mesh(new THREE.BoxGeometry(3.86, 0.012, 1.20), mats.bronzeMetal);
+  isl1Reveal.position.set(9.85, F + counterH - 0.056, 1.35);
+  isl1.add(isl1Reveal);
   for (const sx of [7.89, 11.81]) {
     const wf = new THREE.Mesh(new THREE.BoxGeometry(0.055, counterH, 1.32), mats.quartzite);
     wf.position.set(sx, F + counterH / 2, 1.3);
     wf.castShadow = true;
     isl1.add(wf);
+    // Subtle chamfered miter seam hairline along waterfall top-outer edge
+    const miterBevel = new THREE.Mesh(new THREE.BoxGeometry(0.016, 0.016, 1.324), mats.quartzite);
+    miterBevel.position.set(sx + (sx < 9 ? -0.022 : 0.022), F + counterH - 0.006, 1.3);
+    miterBevel.rotation.z = Math.PI / 4;
+    isl1.add(miterBevel);
   }
-  // Undermount stainless sink & brushed-brass gooseneck faucet
-  const sink1 = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.02, 0.44), mats.stainlessSteel);
-  sink1.position.set(8.987, F + counterH + 0.002, 1.38);
+  // Recessed dark undermount stainless workstation sink & brushed-brass gooseneck bridge faucet w/ soap dispenser
+  const sink1 = createWorkstationSink(mats, 0.72, 0.45, true);
+  sink1.position.set(8.987, F + counterH + 0.001, 1.38);
   isl1.add(sink1);
-  const f1 = createGooseneckFaucet(mats);
+  const f1 = createGooseneckFaucet(mats, true);
   f1.position.set(8.987, F + counterH, 1.66);
   isl1.add(f1);
 
@@ -2936,22 +3092,25 @@ export function buildFurniture(scene: THREE.Scene, mats: MaterialLibrary): Furni
   isl2Body.castShadow = true;
   isl2Body.receiveShadow = true;
   isl2.add(isl2Body);
-  addKoaDoorPanels(isl2, 11.65, F + 0.11, 2.675, 3.98, counterH - 0.17, 6, -1);
-  addKoaDoorPanels(isl2, 11.65, F + 0.11, 3.825, 3.98, counterH - 0.17, 6, 1);
+  addKoaDoorPanels(isl2, 11.65, F + 0.11, 2.675, 3.98, counterH - 0.17, 6, -1, true, true);
+  addKoaDoorPanels(isl2, 11.65, F + 0.11, 3.825, 3.98, counterH - 0.17, 6, 1, true, true);
 
   const isl2Top = new THREE.Mesh(new RoundedBoxGeometry(4.2, 0.055, 1.24, 2, 0.008), mats.quartzite);
   isl2Top.position.set(11.65, F + counterH - 0.025, 3.25);
   isl2Top.receiveShadow = true;
   isl2.add(isl2Top);
+  const isl2Reveal = new THREE.Mesh(new THREE.BoxGeometry(4.12, 0.012, 1.18), mats.bronzeMetal);
+  isl2Reveal.position.set(11.65, F + counterH - 0.056, 3.25);
+  isl2.add(isl2Reveal);
   for (const sx of [9.57, 13.73]) {
     const wf2 = new THREE.Mesh(new THREE.BoxGeometry(0.055, counterH, 1.24), mats.quartzite);
     wf2.position.set(sx, F + counterH / 2, 3.25);
     isl2.add(wf2);
   }
-  const sink2 = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.02, 0.42), mats.stainlessSteel);
-  sink2.position.set(11.8, F + counterH + 0.002, 3.25);
+  const sink2 = createWorkstationSink(mats, 0.64, 0.43, false);
+  sink2.position.set(11.8, F + counterH + 0.001, 3.25);
   isl2.add(sink2);
-  const f2 = createGooseneckFaucet(mats);
+  const f2 = createGooseneckFaucet(mats, true);
   f2.position.set(11.8, F + counterH, 3.52);
   isl2.add(f2);
   // Butcher-block koa cutting board & ceramic herb crock
@@ -2982,7 +3141,7 @@ export function buildFurniture(scene: THREE.Scene, mats: MaterialLibrary): Furni
     const bTop = new THREE.Mesh(new THREE.BoxGeometry(2.08, 0.05, 0.76), mats.quartzite);
     bTop.position.set(bx, F + counterH + 0.025, 5.65);
     root.add(bTop);
-    addKoaDoorPanels(root, bx, F + 0.1, 5.29, 1.98, counterH - 0.14, 3, -1);
+    addKoaDoorPanels(root, bx, F + 0.1, 5.29, 1.98, counterH - 0.14, 3, -1, true, true);
   }
 
   // 48" Pro Stainless-Steel Range centered at (12.2, F, 5.62)
@@ -2990,36 +3149,83 @@ export function buildFurniture(scene: THREE.Scene, mats: MaterialLibrary): Furni
   rangeBody.position.set(12.2, F + counterH / 2, 5.62);
   rangeBody.castShadow = true;
   root.add(rangeBody);
-  // Oven handles & 6 cast-iron burner grates
+  // Stainless bullnose front drip rail & rear island trim backguard
+  const bullnose = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 1.22, 10).rotateZ(Math.PI / 2), mats.stainlessSteel);
+  bullnose.position.set(12.2, F + counterH - 0.02, 5.245);
+  root.add(bullnose);
+  const rangeBackguard = new THREE.Mesh(new THREE.BoxGeometry(1.22, 0.14, 0.05), mats.stainlessSteel);
+  rangeBackguard.position.set(12.2, F + counterH + 0.07, 5.965);
+  root.add(rangeBackguard);
+  // Recessed dark-enamel cooktop burner pan
+  const burnerPan = new THREE.Mesh(new THREE.BoxGeometry(1.12, 0.012, 0.56), acc.matteBlack);
+  burnerPan.position.set(12.2, F + counterH + 0.004, 5.61);
+  root.add(burnerPan);
+  // Double oven doors with brushed-brass tubular handles & standoffs
   for (const ox of [11.9, 12.5]) {
-    const oHandle = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.44, 8).rotateZ(Math.PI / 2), mats.brushedBrass);
-    oHandle.position.set(ox, F + 0.66, 5.22);
+    const oHandle = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.44, 10).rotateZ(Math.PI / 2), mats.brushedBrass);
+    oHandle.position.set(ox, F + 0.66, 5.21);
     root.add(oHandle);
+    for (const hx of [-0.18, 0.18]) {
+      const stand = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.04, 8).rotateX(Math.PI / 2), mats.brushedBrass);
+      stand.position.set(ox + hx, F + 0.66, 5.23);
+      root.add(stand);
+    }
     const oWindow = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.32, 0.02), acc.matteBlack);
     oWindow.position.set(ox, F + 0.44, 5.25);
     root.add(oWindow);
   }
+  // 3 Open slatted cast-iron burner grates + 6 brushed-brass dual-stacked burner caps
   for (let gx = 0; gx < 3; gx++) {
-    const grate = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.025, 0.54), acc.matteBlack);
-    grate.position.set(11.82 + gx * 0.38, F + counterH + 0.015, 5.62);
-    root.add(grate);
+    const cx = 11.82 + gx * 0.38;
+    // Outer cast-iron grate frame rails
+    for (const gz of [-0.24, 0.24]) {
+      const rail = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.024, 0.022), acc.matteBlack);
+      rail.position.set(cx, F + counterH + 0.020, 5.61 + gz);
+      root.add(rail);
+    }
+    for (const gOff of [-0.16, -0.055, 0.055, 0.16]) {
+      const bar = new THREE.Mesh(new THREE.BoxGeometry(0.016, 0.024, 0.50), acc.matteBlack);
+      bar.position.set(cx + gOff, F + counterH + 0.020, 5.61);
+      root.add(bar);
+    }
+    // Front & rear brass sealed burner caps
+    for (const bz of [-0.125, 0.125]) {
+      const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.046, 0.016, 14), mats.brushedBrass);
+      cap.position.set(cx, F + counterH + 0.014, 5.61 + bz);
+      root.add(cap);
+    }
   }
+  // 6 Knurled metallic pro-range control knobs with dark-bronze bezel collars
   for (let k = 0; k < 6; k++) {
-    const knob = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.03, 10).rotateX(Math.PI / 2), mats.brushedBrass);
-    knob.position.set(11.72 + k * 0.19, F + counterH - 0.09, 5.24);
+    const kx = 11.72 + k * 0.19;
+    const bezel = new THREE.Mesh(new THREE.CylinderGeometry(0.027, 0.029, 0.012, 14).rotateX(Math.PI / 2), mats.bronzeMetal);
+    bezel.position.set(kx, F + counterH - 0.09, 5.245);
+    root.add(bezel);
+    const knob = new THREE.Mesh(new THREE.CylinderGeometry(0.021, 0.022, 0.032, 16).rotateX(Math.PI / 2), mats.stainlessSteel);
+    knob.position.set(kx, F + counterH - 0.09, 5.228);
     root.add(knob);
+    const knobCap = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.006, 12).rotateX(Math.PI / 2), mats.brushedBrass);
+    knobCap.position.set(kx, F + counterH - 0.09, 5.211);
+    root.add(knobCap);
   }
 
-  // Sculpted Curly-Koa & Brushed-Brass Architectural Range Hood above 48" Range
+  // Sculpted Curly-Koa, Brushed-Brass & Brushed-Stainless Architectural Range Hood above 48" Range
   const hoodLower = new THREE.Mesh(new THREE.BoxGeometry(1.42, 0.34, 0.68), mats.curlyKoa);
   hoodLower.position.set(12.2, F + 1.98, 5.65);
   hoodLower.castShadow = true;
   root.add(hoodLower);
-  const hoodBand = new THREE.Mesh(new THREE.BoxGeometry(1.45, 0.05, 0.7), mats.brushedBrass);
+  const hoodStainlessTrim = new THREE.Mesh(new THREE.BoxGeometry(1.44, 0.022, 0.695), mats.stainlessSteel);
+  hoodStainlessTrim.position.set(12.2, F + 2.155, 5.65);
+  root.add(hoodStainlessTrim);
+  const hoodBand = new THREE.Mesh(new THREE.BoxGeometry(1.45, 0.048, 0.705), mats.brushedBrass);
   hoodBand.position.set(12.2, F + 1.83, 5.65);
   root.add(hoodBand);
-  const hoodGlow = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.02, 0.36), mats.coveGlow);
-  hoodGlow.position.set(12.2, F + 1.8, 5.65);
+  // Brushed-stainless recessed baffle filter liner & warm task light strip
+  const hoodLiner = new THREE.Mesh(new THREE.BoxGeometry(1.34, 0.022, 0.56), mats.stainlessSteel);
+  hoodLiner.position.set(12.2, F + 1.808, 5.65);
+  root.add(hoodLiner);
+  const hoodGlow = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.018, 0.14), mats.coveGlow);
+  hoodGlow.position.set(12.2, F + 1.796, 5.80);
   root.add(hoodGlow);
   const hoodChimney = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.78, 0.46), mats.curlyKoa);
   hoodChimney.position.set(12.2, F + 2.52, 5.76);
@@ -4410,20 +4616,74 @@ export function buildFurniture(scene: THREE.Scene, mats: MaterialLibrary): Furni
     pull.position.set(dx, 0.72, -0.395);
     bbqGroup.add(pull);
   }
-  const bbqCounter = new THREE.Mesh(new RoundedBoxGeometry(2.44, 0.05, 0.80, 2, 0.01), mats.quartzite);
+  // Pair of sculpted 3-blade carved-koa Haiku coastal ceiling fans beneath Covered Main Ocean Lanai cedar T&G soffit
+  // Centered in the west lounge bay (x=3.05, z=-8.8) & central dining/lanai bay (x=9.15, z=-8.8), well clear of camera sightlines
+  const lanaiSoffitY = F + 3.048 + 0.37;
+  const lanaiFanWest = createCeilingFan(mats, 3.05, lanaiSoffitY - 0.42, -8.8, 0.42, 0.82);
+  lanaiFanWest.rotation.y = 0.4;
+  root.add(lanaiFanWest);
+  fans.push(lanaiFanWest);
+  const lanaiFanCenter = createCeilingFan(mats, 9.15, lanaiSoffitY - 0.42, -8.8, 0.42, 0.82);
+  lanaiFanCenter.rotation.y = 1.65;
+  root.add(lanaiFanCenter);
+  fans.push(lanaiFanCenter);
+
+  // Honed Hawaiian dark-basalt Summer Kitchen countertop with coastal sheen
+  const honedBasaltCounterMat = new THREE.MeshPhysicalMaterial({
+    color: new THREE.Color('#2c3034'),
+    normalMap: mats.basaltRock.normalMap,
+    normalScale: new THREE.Vector2(0.32, 0.32),
+    roughness: 0.34,
+    metalness: 0.10,
+    clearcoat: 0.38,
+    clearcoatRoughness: 0.32,
+  });
+  const bbqCounter = new THREE.Mesh(new RoundedBoxGeometry(2.44, 0.055, 0.82, 2, 0.01), honedBasaltCounterMat);
   bbqCounter.position.y = 0.905;
   bbqCounter.castShadow = true;
   bbqCounter.receiveShadow = true;
   bbqGroup.add(bbqCounter);
-  // 36" Marine-Grade Brushed Stainless BBQ Grill Hood & Control Panel
-  const grillHood = new THREE.Mesh(new RoundedBoxGeometry(0.92, 0.28, 0.54, 3, 0.04), mats.stainlessSteel);
-  grillHood.position.set(-0.35, 1.05, 0.04);
+  // 36" Marine-Grade Brushed Stainless BBQ Grill Hood, Thermometer Gauge, Handle Standoffs & 5-Knob Control Fascia
+  const grillBase = new THREE.Mesh(new THREE.BoxGeometry(0.94, 0.14, 0.56), mats.stainlessSteel);
+  grillBase.position.set(-0.35, 0.955, 0.02);
+  bbqGroup.add(grillBase);
+  const grillHood = new THREE.Mesh(new RoundedBoxGeometry(0.92, 0.28, 0.52, 3, 0.045), mats.stainlessSteel);
+  grillHood.position.set(-0.35, 1.075, 0.04);
   grillHood.castShadow = true;
   bbqGroup.add(grillHood);
+  // Recessed bronze hood seam & center analog thermometer dial
+  const hoodSeam = new THREE.Mesh(new THREE.BoxGeometry(0.925, 0.010, 0.015), mats.bronzeMetal);
+  hoodSeam.position.set(-0.35, 0.968, -0.222);
+  bbqGroup.add(hoodSeam);
+  const thermoBezel = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.034, 0.014, 14).rotateX(Math.PI / 2), mats.stainlessSteel);
+  thermoBezel.position.set(-0.35, 1.11, -0.222);
+  bbqGroup.add(thermoBezel);
+  const thermoDial = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, 0.016, 12).rotateX(Math.PI / 2), acc.matteBlack);
+  thermoDial.position.set(-0.35, 1.11, -0.224);
+  bbqGroup.add(thermoDial);
+  // Tubular stainless lid handle w/ twin standoff posts
   const grillHandle = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.74, 10), mats.stainlessSteel);
   grillHandle.rotation.z = Math.PI / 2;
-  grillHandle.position.set(-0.35, 1.02, -0.26);
+  grillHandle.position.set(-0.35, 1.02, -0.275);
   bbqGroup.add(grillHandle);
+  for (const hx of [-0.30, 0.30]) {
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.009, 0.055, 8).rotateX(Math.PI / 2), mats.stainlessSteel);
+    post.position.set(-0.35 + hx, 1.02, -0.245);
+    bbqGroup.add(post);
+  }
+  // Front stainless control fascia with 5 knurled burner knobs
+  const grillFascia = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.12, 0.04), mats.stainlessSteel);
+  grillFascia.position.set(-0.35, 0.86, -0.375);
+  bbqGroup.add(grillFascia);
+  for (let k = 0; k < 5; k++) {
+    const kx = -0.35 - 0.30 + k * 0.15;
+    const kBezel = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.026, 0.010, 12).rotateX(Math.PI / 2), mats.bronzeMetal);
+    kBezel.position.set(kx, 0.86, -0.398);
+    bbqGroup.add(kBezel);
+    const kKnob = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.019, 0.024, 14).rotateX(Math.PI / 2), mats.stainlessSteel);
+    kKnob.position.set(kx, 0.86, -0.410);
+    bbqGroup.add(kKnob);
+  }
   // Prep sink + gooseneck tap + teak cutting board on right side
   const prepSink = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.02, 0.36), mats.stainlessSteel);
   prepSink.position.set(0.68, 0.925, 0.0);

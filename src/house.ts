@@ -88,7 +88,8 @@ function buildKnifePlateJoint(
   parent.add(g);
 }
 
-// Recessed warm cedar soffit downlight housing (bronze bezel + warm glowing lens)
+// Trimless architectural dark-bronze recessed soffit downlight baffle w/ deep stepped matte-black cone & warm 2700K glass core
+const _baffleMat = new THREE.MeshStandardMaterial({ color: 0x161718, roughness: 0.88, metalness: 0.15 });
 function addSoffitDownlight(
   parent: THREE.Object3D,
   x: number,
@@ -96,11 +97,17 @@ function addSoffitDownlight(
   z: number,
   mats: MaterialLibrary
 ) {
-  const bezel = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.092, 0.024, 16), mats.bronzeMetal);
-  bezel.position.set(x, y, z);
+  // Flush trimless dark-bronze shadow collar
+  const bezel = new THREE.Mesh(new THREE.CylinderGeometry(0.078, 0.082, 0.016, 18), mats.bronzeMetal);
+  bezel.position.set(x, y + 0.002, z);
   parent.add(bezel);
-  const lens = new THREE.Mesh(new THREE.CylinderGeometry(0.062, 0.062, 0.012, 16), mats.coveGlow);
-  lens.position.set(x, y - 0.008, z);
+  // Deep recessed matte-black anti-glare baffle throat
+  const baffle = new THREE.Mesh(new THREE.CylinderGeometry(0.056, 0.068, 0.022, 18), _baffleMat);
+  baffle.position.set(x, y - 0.004, z);
+  parent.add(baffle);
+  // Recessed warm 2700K frosted glass LED core tucked inside the baffle
+  const lens = new THREE.Mesh(new THREE.CylinderGeometry(0.044, 0.044, 0.008, 16), mats.coveGlow);
+  lens.position.set(x, y - 0.012, z);
   parent.add(lens);
 }
 
@@ -1045,6 +1052,27 @@ function buildYStaircase(parent: THREE.Object3D, mats: MaterialLibrary) {
     treadMesh.castShadow = true;
     treadMesh.receiveShadow = true;
     g.add(treadMesh);
+
+    // Subtle recessed dark-bronze architectural nosing shadow groove tucked along the underside perimeter of each honey-oak tread
+    const grooveGeo = new THREE.ExtrudeGeometry(shape, {
+      depth: 0.009,
+      bevelEnabled: false,
+    });
+    grooveGeo.rotateX(-Math.PI / 2);
+    // Compute centroid so we can shrink slightly inward (creates crisp 1.2 cm shadow-reveal undercut)
+    let cx = 0, cz = 0;
+    for (const [px, pz] of t.outline) { cx += px; cz += pz; }
+    cx /= t.outline.length;
+    cz /= t.outline.length;
+    const gPos = grooveGeo.attributes.position;
+    for (let i = 0; i < gPos.count; i++) {
+      gPos.setX(i, cx + (gPos.getX(i) - cx) * 0.965);
+      gPos.setZ(i, cz + (gPos.getZ(i) - cz) * 0.965);
+    }
+    gPos.needsUpdate = true;
+    const grooveMesh = new THREE.Mesh(grooveGeo, mats.bronzeMetal);
+    grooveMesh.position.y = baseY + t.y_m - treadThickness - bevelSize - 0.007;
+    g.add(grooveMesh);
   }
 
   // Exact outer/inner balustrade edge curves traced directly along the Levy-Stair-Trace.json tread edges
@@ -1282,14 +1310,82 @@ function buildYStaircase(parent: THREE.Object3D, mats: MaterialLibrary) {
   // Inner Branch B stringer merges cleanly into the upper north stringer at T8
   buildTaperedStringer([anchorBL, ...branchBSpans.map((s) => s[0]), upperSpans[0][0].clone().lerp(upperSpans[0][1], 0.65), upperSpans[1][1]], 40, 0.068, 0.19, 0.12);
 
-  // Twin floor anchor plinth blocks beneath T1A and T1B
-  for (const pt of [anchorAL, anchorAR, anchorBL, anchorBR]) {
+  // Twin floor anchor plinth blocks w/ flanged dark-bronze steel base-shoe knife-plate gussets & brushed-brass hex bolts
+  const addSteelKnifePlateGusset = (
+    px: number,
+    py: number,
+    pz: number,
+    yaw: number,
+    isUpperLanding: boolean
+  ) => {
+    const kg = new THREE.Group();
+    kg.position.set(px, py, pz);
+    kg.rotation.y = yaw;
+    if (isUpperLanding) {
+      // Heavy welded dark-bronze backing flange bolted flush to upper mezzanine beam fascia
+      const backPlate = new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.30, 0.24), mats.bronzeMetal);
+      backPlate.position.set(0.01, -0.06, 0);
+      backPlate.castShadow = true;
+      kg.add(backPlate);
+      // Twin vertical dark-bronze cheek gusset plates sandwiching the curved glulam stringer end
+      for (const sz of [-0.088, 0.088]) {
+        const cheek = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.22, 0.018), mats.bronzeMetal);
+        cheek.position.set(-0.15, -0.06, sz);
+        cheek.castShadow = true;
+        kg.add(cheek);
+        // 4 Brushed-brass architectural hex through-bolts on each cheek plate
+        for (const [bx, by] of [[-0.08, -0.01], [-0.08, -0.11], [-0.22, -0.01], [-0.22, -0.11]]) {
+          const bolt = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.018, 6).rotateX(Math.PI / 2), mats.brushedBrass);
+          bolt.position.set(bx, by, sz + (sz > 0 ? 0.012 : -0.012));
+          kg.add(bolt);
+        }
+      }
+      // Underside stiffener gusset fin
+      const fin = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.018, 0.16), mats.bronzeMetal);
+      fin.position.set(-0.11, -0.17, 0);
+      kg.add(fin);
+    } else {
+      // Main-floor flanged dark-bronze steel base-shoe knife-plate gusset
+      const basePlate = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.020, 0.24), mats.bronzeMetal);
+      basePlate.position.set(0, 0.010, 0);
+      kg.add(basePlate);
+      // 4 Floor lag bolts in brushed brass
+      for (const [lx, lz] of [[-0.10, -0.08], [0.10, -0.08], [-0.10, 0.08], [0.10, 0.08]]) {
+        const lag = new THREE.Mesh(new THREE.CylinderGeometry(0.010, 0.010, 0.016, 6), mats.brushedBrass);
+        lag.position.set(lx, 0.024, lz);
+        kg.add(lag);
+      }
+      // Twin side cheek plates clamping the lower glulam stringer anchor block
+      for (const sz of [-0.095, 0.095]) {
+        const cheek = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.16, 0.016), mats.bronzeMetal);
+        cheek.position.set(0, 0.09, sz);
+        kg.add(cheek);
+        for (const bx of [-0.055, 0.055]) {
+          const pin = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.011, 0.016, 6).rotateX(Math.PI / 2), mats.brushedBrass);
+          pin.position.set(bx, 0.105, sz + (sz > 0 ? 0.010 : -0.010));
+          kg.add(pin);
+        }
+      }
+    }
+    g.add(kg);
+  };
+
+  for (const [pt, yaw] of [
+    [anchorAL, -0.35],
+    [anchorAR, -0.35],
+    [anchorBL, 1.15],
+    [anchorBR, 1.15],
+  ] as [THREE.Vector3, number][]) {
     const blk = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.14, 0.24), mats.glulam);
     blk.position.set(pt.x, baseY + 0.07, pt.z);
     blk.castShadow = true;
     blk.receiveShadow = true;
     g.add(blk);
+    addSteelKnifePlateGusset(pt.x, baseY, pt.z, yaw, false);
   }
+  // Upper mezzanine landing structural knife-plate saddle gussets anchoring both curved glulam stringers at x = 6.12
+  addSteelKnifePlateGusset(6.12, upperY - 0.06, 4.62, 0.0, true);
+  addSteelKnifePlateGusset(6.12, upperY - 0.06, 3.92, 0.0, true);
 
   // Helper: smooth extruded curved laminated glass ribbon between botCurve & topCurve
   const createCurvedGlassRibbon = (
@@ -1823,6 +1919,64 @@ export function buildHouse(scene: THREE.Scene, mats: MaterialLibrary): HouseSyst
   addBox(root, 9.35, 0.016, 0.022, -8.1, 1.012, 11.39, mats.coveGlow, false, false);
   addBox(root, 10.55, 0.016, 0.022, 4.9, 1.012, 11.39, mats.coveGlow, false, false);
 
+  // Weathered dark-bronze architectural entry plaque mounted flush on east moss-rock retaining wall beside Garden Stair
+  {
+    const plaqueCanvas = document.createElement('canvas');
+    plaqueCanvas.width = 512;
+    plaqueCanvas.height = 256;
+    const pctx = plaqueCanvas.getContext('2d')!;
+    // Patinated dark architectural bronze background w/ subtle hand-rubbed tonal grain
+    const pGrad = pctx.createLinearGradient(0, 0, 512, 256);
+    pGrad.addColorStop(0, '#2e2720');
+    pGrad.addColorStop(0.5, '#3b3228');
+    pGrad.addColorStop(1, '#26201a');
+    pctx.fillStyle = pGrad;
+    pctx.fillRect(0, 0, 512, 256);
+    // Double inlaid brushed-brass hairline border
+    pctx.strokeStyle = '#c9a66b';
+    pctx.lineWidth = 4;
+    pctx.strokeRect(18, 18, 476, 220);
+    pctx.strokeStyle = 'rgba(201, 166, 107, 0.45)';
+    pctx.lineWidth = 1.5;
+    pctx.strokeRect(28, 28, 456, 200);
+    // Architectural serif lettering
+    pctx.fillStyle = '#dec088';
+    pctx.textAlign = 'center';
+    pctx.font = '600 44px Georgia, serif';
+    pctx.fillText('THE LANAI', 256, 114);
+    // Thin center brass divider
+    pctx.fillStyle = '#b9935a';
+    pctx.fillRect(156, 134, 200, 2);
+    pctx.fillStyle = '#cdb07a';
+    pctx.font = '500 22px "Helvetica Neue", Arial, sans-serif';
+    pctx.fillText('VELZYLAND  ·  PUPUKEA', 256, 174);
+
+    const plaqueTex = new THREE.CanvasTexture(plaqueCanvas);
+    plaqueTex.colorSpace = THREE.SRGBColorSpace;
+    const plaqueMat = new THREE.MeshStandardMaterial({
+      map: plaqueTex,
+      roughness: 0.44,
+      metalness: 0.72,
+    });
+    const plaqueGroup = new THREE.Group();
+    plaqueGroup.position.set(-6.15, 0.56, 11.39);
+    // Beveled dark-bronze architectural backing plate
+    const backing = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.42, 0.022), mats.bronzeMetal);
+    backing.castShadow = true;
+    plaqueGroup.add(backing);
+    // Engraved bronze front face
+    const face = new THREE.Mesh(new THREE.PlaneGeometry(0.80, 0.38), plaqueMat);
+    face.position.z = 0.012;
+    plaqueGroup.add(face);
+    // 4 Corner countersunk brushed-brass architectural standoff pins
+    for (const [sx, sy] of [[-0.35, -0.145], [0.35, -0.145], [-0.35, 0.145], [0.35, 0.145]]) {
+      const pin = new THREE.Mesh(new THREE.CylinderGeometry(0.010, 0.010, 0.012, 10).rotateX(Math.PI / 2), mats.brushedBrass);
+      pin.position.set(sx, sy, 0.013);
+      plaqueGroup.add(pin);
+    }
+    root.add(plaqueGroup);
+  }
+
   // 3-Tier Architectural Wet Volcanic-Basalt Cascading Entry Water Feature beside Garden Stair (entry4.jpg!)
   const cascadeBaseX = -4.25;
   const cascadeBaseZ = 11.65;
@@ -2292,10 +2446,12 @@ export function buildHouse(scene: THREE.Scene, mats: MaterialLibrary): HouseSyst
     }
   }
 
-  // Tongue-and-groove cedar lanai soffit & recessed bronze-bezel LED downlights
+  // Tongue-and-groove cedar lanai soffit & twin rows of trimless dark-bronze recessed downlight baffles in beam bays
   addBox(root, 21.6, 0.14, 6.2, 9.0, mainCeilY + 0.44, -8.8, mats.cedarCeiling);
-  for (let x = 0.8; x <= 17.6; x += 2.8) {
-    addSoffitDownlight(root, x, mainCeilY + 0.36, -8.8, mats);
+  for (const lx of [1.55, 4.55, 7.60, 10.68, 13.72, 16.75]) {
+    for (const lz of [-7.35, -10.25]) {
+      addSoffitDownlight(root, lx, mainCeilY + 0.36, lz, mats);
+    }
   }
   // Interior architectural recessed ceiling can downlights across Living / Dining / Kitchen
   for (const cx of [1.8, 4.4, 7.6, 10.6, 13.6, 16.4]) {
@@ -2529,8 +2685,11 @@ export function buildHouse(scene: THREE.Scene, mats: MaterialLibrary): HouseSyst
   buildCableRailing(root, 6.2, -9.05, 6.2, -6.1, U, mats);
 
   // Gallery glass railing overlooking the 6.096 m Y-Staircase Void + A007/A008 mezzanine fascia LED cove
+  // Framed cleanly by top & bottom dark-bronze architectural shadow-gap reveal channels along x = 6.10
   buildGlassRailing(root, 6.18, 0.0, 6.18, 3.52, U, mats);
   buildGlassRailing(root, 6.18, 4.95, 6.18, 6.05, U, mats);
+  addBox(root, 0.042, 0.032, 12.4, 6.095, U - 0.016, 0.0, mats.bronzeMetal, false, true);
+  addBox(root, 0.042, 0.034, 12.4, 6.095, U - 0.236, 0.0, mats.bronzeMetal, false, true);
   addBox(root, 0.05, 0.028, 6.0, 6.12, U - 0.14, 3.0, mats.coveGlow, false, false);
 
   const upperCeilY = U + 2.95;

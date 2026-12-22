@@ -1303,39 +1303,57 @@ function createTropicalShrubBelt(scene: THREE.Scene) {
         scene.add(subMesh);
       }
 
-      // Layered alpha-tested feathery canopy clusters along each bough tip (zero blob spheres!)
-      for (let c = 0; c < 6; c++) {
-        const t = 0.45 + (c / 5) * 0.65;
+      // Deep layered under-canopy shade-leaf clusters (rich forest-emerald interior occlusion matching entry4.jpg)
+      for (let s = 0; s < 4; s++) {
+        const t = 0.42 + (s / 3) * 0.56;
         const pt = bCurve.getPoint(Math.min(1, t));
-        const sc = 2.1 + rand() * 1.55;
+        const sc = 1.95 + rand() * 1.35;
         canopyItems.push({
-          x: pt.x + (rand() - 0.5) * 2.2,
-          y: pt.y + 0.55 + rand() * 1.15,
-          z: pt.z + (rand() - 0.5) * 2.0,
-          sx: sc * 1.48,
-          sy: sc * 0.78,
-          sz: sc * 1.48,
+          x: pt.x + (rand() - 0.5) * 1.9,
+          y: pt.y + 0.12 + rand() * 0.55,
+          z: pt.z + (rand() - 0.5) * 1.8,
+          sx: sc * 1.52,
+          sy: sc * 0.72,
+          sz: sc * 1.52,
+          ry: rand() * Math.PI * 2,
+          tilt: (rand() - 0.5) * 0.16,
+          m: 1, // deep forest shade foliage
+        });
+      }
+      // Sunlit mid-to-upper feathery monkeypod umbrella leaf clusters along each bough
+      for (let c = 0; c < 7; c++) {
+        const t = 0.40 + (c / 6) * 0.65;
+        const pt = bCurve.getPoint(Math.min(1, t));
+        const sc = 2.15 + rand() * 1.65;
+        canopyItems.push({
+          x: pt.x + (rand() - 0.5) * 2.3,
+          y: pt.y + 0.62 + rand() * 1.25,
+          z: pt.z + (rand() - 0.5) * 2.1,
+          sx: sc * 1.52,
+          sy: sc * 0.80,
+          sz: sc * 1.52,
           ry: rand() * Math.PI * 2,
           tilt: (rand() - 0.5) * 0.14,
-          m: c % 3 === 0 ? 0 : c % 3 === 1 ? 1 : 2,
+          m: c % 3 === 0 ? 0 : c % 3 === 1 ? 2 : 0,
         });
       }
     }
-    // Crown dome clusters uniting the wide monkeypod umbrella
-    for (let k = 0; k < 10; k++) {
-      const ang = (k / 10) * Math.PI * 2 + rand() * 0.3;
-      const r = 1.2 + rand() * 3.2;
-      const sc = 2.4 + rand() * 1.4;
+    // Dense multi-tiered crown dome clusters uniting the wide Hawaiian monkeypod umbrella
+    for (let k = 0; k < 16; k++) {
+      const ang = (k / 16) * Math.PI * 2 + rand() * 0.28;
+      const r = 0.8 + rand() * 3.8;
+      const sc = 2.35 + rand() * 1.55;
+      const isShadeTier = k % 3 === 1;
       canopyItems.push({
-        x: 10.2 + Math.cos(ang) * r,
-        y: 7.4 + (1 - r / 4.8) * 1.35 + (rand() - 0.5) * 0.5,
-        z: 14.6 + Math.sin(ang) * r * 0.85,
-        sx: sc * 1.5,
-        sy: sc * 0.75,
-        sz: sc * 1.5,
+        x: 10.1 + Math.cos(ang) * r,
+        y: (isShadeTier ? 6.85 : 7.55) + (1 - r / 5.2) * 1.45 + (rand() - 0.5) * 0.55,
+        z: 14.5 + Math.sin(ang) * r * 0.88,
+        sx: sc * 1.55,
+        sy: sc * 0.78,
+        sz: sc * 1.55,
         ry: rand() * Math.PI * 2,
-        tilt: (rand() - 0.5) * 0.12,
-        m: k % 3,
+        tilt: (rand() - 0.5) * 0.13,
+        m: isShadeTier ? 1 : k % 2 === 0 ? 0 : 2,
       });
     }
   }
@@ -2979,6 +2997,62 @@ export function buildEnvironment(
   // Right-side stepping-stone forecourt bollard warm pools (balanced across full arrival court at Twilight)
   addArchLight(-2.2, 0.72, 14.5, 0xffc06a, 2.8, 7.5);
   addArchLight(1.8, 0.72, 15.2, 0xffc06a, 2.6, 7.5);
+
+  // Low-glare weathered dark-bronze architectural landscape uplight canisters tucked at monkeypod trunk & moss-rock entry walls
+  const uplightCanMat = new THREE.MeshStandardMaterial({ color: 0x2a241f, roughness: 0.46, metalness: 0.74 });
+  const uplightLensMat = new THREE.MeshStandardMaterial({
+    color: 0xfff0cc,
+    emissive: new THREE.Color(0xffbd66),
+    emissiveIntensity: 0.9,
+    roughness: 0.2,
+  });
+  const addLandscapeUplight = (
+    ux: number,
+    uz: number,
+    aimX: number,
+    aimY: number,
+    aimZ: number,
+    poolIntensity: number,
+    poolDist: number
+  ) => {
+    const ug = new THREE.Group();
+    ug.position.set(ux, 0.0, uz);
+    // Ground stake & swivel knuckle
+    const stake = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.010, 0.10, 8), uplightCanMat);
+    stake.position.y = 0.05;
+    ug.add(stake);
+    // Swivelled low-glare bronze optical canister w/ angled anti-glare visor hood
+    const headPivot = new THREE.Group();
+    headPivot.position.y = 0.11;
+    headPivot.lookAt(aimX, aimY, aimZ);
+    const body = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.032, 0.13, 12).rotateX(Math.PI / 2), uplightCanMat);
+    body.castShadow = true;
+    headPivot.add(body);
+    const visor = new THREE.Mesh(new THREE.CylinderGeometry(0.040, 0.038, 0.06, 12, 1, true, -Math.PI * 0.6, Math.PI * 1.2).rotateX(Math.PI / 2), uplightCanMat);
+    visor.position.z = 0.075;
+    headPivot.add(visor);
+    const lens = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.028, 0.008, 12).rotateX(Math.PI / 2), uplightLensMat);
+    lens.position.z = 0.064;
+    headPivot.add(lens);
+    ug.add(headPivot);
+    scene.add(ug);
+    // Subtle warm 2700K upward graze pool wired into dynamic time-of-day archLights
+    addArchLight(
+      ux + (aimX - ux) * 0.35,
+      Math.min(aimY * 0.65, 2.4),
+      uz + (aimZ - uz) * 0.35,
+      0xffc270,
+      poolIntensity,
+      poolDist
+    );
+  };
+  // Pair of monkeypod trunk & bough uplights (grazing gnarled trunk & lower umbrella limbs)
+  addLandscapeUplight(10.25, 14.35, 10.6, 3.6, 14.4, 3.6, 9.5);
+  addLandscapeUplight(11.85, 15.25, 10.8, 3.8, 14.5, 3.4, 9.5);
+  // 3 Moss-rock entry retaining-wall & bronze plaque low-glare graze uplights
+  addLandscapeUplight(-6.15, 11.62, -6.15, 0.95, 11.2, 1.5, 5.5);
+  addLandscapeUplight(1.85, 11.62, 1.85, 1.25, 11.1, 1.5, 5.5);
+  addLandscapeUplight(5.85, 11.62, 5.85, 1.25, 11.1, 1.5, 5.5);
   // Luminous turquoise underwater infinity-pool accent lights at Golden Hour & Twilight
   addArchLight(-3.8, LEVELS.MAIN - 0.35, -13.2, 0x2de6f2, 3.6, 11.0);
   addArchLight(1.4, LEVELS.MAIN - 0.35, -13.2, 0x2de6f2, 3.6, 11.0);
