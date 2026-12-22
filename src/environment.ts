@@ -264,146 +264,894 @@ function createCoconutPalm(
   return group;
 }
 
-function createTropicalShrubBelt(scene: THREE.Scene) {
-  const leafGeo = new THREE.IcosahedronGeometry(0.38, 2);
-  const p = leafGeo.attributes.position;
-  for (let i = 0; i < p.count; i++) {
-    const x = p.getX(i);
-    const y = p.getY(i);
-    const z = p.getZ(i);
-    const noise = 0.86 + Math.sin(x * 7 + y * 5) * 0.16 + Math.cos(z * 6) * 0.12;
-    p.setXYZ(i, x * noise * 1.15, y * noise * 0.78, z * noise * 1.15);
+// ============================================================================
+// PROCEDURAL ALPHA-TESTED HAWAIIAN BOTANICAL TEXTURES & CURVED FOLIAGE BUILDERS
+// (Naupaka, Monstera Deliciosa, Bird-of-Paradise, Plumeria, Hibiscus, Kukui/Monkeypod)
+// ============================================================================
+
+function mergeIndexedGeometries(geos: THREE.BufferGeometry[]): THREE.BufferGeometry {
+  let totalVerts = 0;
+  let totalIndices = 0;
+  for (const g of geos) {
+    totalVerts += g.attributes.position.count;
+    totalIndices += g.index ? g.index.count : g.attributes.position.count;
   }
-  leafGeo.computeVertexNormals();
+  const pos = new Float32Array(totalVerts * 3);
+  const norm = new Float32Array(totalVerts * 3);
+  const uv = new Float32Array(totalVerts * 2);
+  const idx = new Uint32Array(totalIndices);
 
-  // Coastal naupaka bright lime-emerald + deep tropical ironwood/kukui/monkeypod greens
-  const greens = [0x244d19, 0x356422, 0x1c3d13, 0x4f8031, 0x628c45];
-  const mats = greens.map(
-    (c) =>
-      new THREE.MeshStandardMaterial({
-        color: c,
-        roughness: 0.82,
-        metalness: 0.02,
-      })
-  );
+  let vOffset = 0;
+  let iOffset = 0;
+  for (const g of geos) {
+    const p = g.attributes.position;
+    const n = g.attributes.normal;
+    const u = g.attributes.uv;
+    pos.set(p.array as Float32Array, vOffset * 3);
+    norm.set(n.array as Float32Array, vOffset * 3);
+    uv.set(u.array as Float32Array, vOffset * 2);
+    if (g.index) {
+      const gi = g.index.array;
+      for (let k = 0; k < gi.length; k++) {
+        idx[iOffset + k] = gi[k] + vOffset;
+      }
+      iOffset += gi.length;
+    } else {
+      for (let k = 0; k < p.count; k++) {
+        idx[iOffset + k] = vOffset + k;
+      }
+      iOffset += p.count;
+    }
+    vOffset += p.count;
+  }
 
-  const clusters: { x: number; y: number; z: number; sx: number; sy: number; sz: number; m: number }[] = [];
-  let s = 42;
-  const rand = () => {
+  const out = new THREE.BufferGeometry();
+  out.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  out.setAttribute('normal', new THREE.BufferAttribute(norm, 3));
+  out.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  out.setIndex(new THREE.BufferAttribute(idx, 1));
+  return out;
+}
+
+function makeBotanicalRng(seed: number) {
+  let s = seed;
+  return () => {
     s = (s * 16807) % 2147483647;
     return (s - 1) / 2147483646;
   };
+}
 
-  // Coastal Naupaka dune hedge along Velzyland beachfront (keeping Beach Stair x=16.5..19.8 clear)
-  for (let x = -34; x <= 32; x += 1.0) {
-    if (x > 16.3 && x < 19.9) continue;
+// Coastal Naupaka / Tropical Understory / Silvery Kukui & Monkeypod Leaf-Spray Card (512x512)
+function createTropicalSprayTexture(
+  variant: 'naupaka' | 'understory' | 'canopy',
+  seed: number
+): THREE.CanvasTexture {
+  const size = 512;
+  const c = document.createElement('canvas');
+  c.width = size;
+  c.height = size;
+  const ctx = c.getContext('2d')!;
+  ctx.clearRect(0, 0, size, size);
+
+  const rand = makeBotanicalRng(seed);
+  const cx = size * 0.5;
+  const cy = size * 0.54;
+
+  const palettes: Record<typeof variant, { dark: string[]; mid: string[]; bright: string[]; vein: string; stem: string }> = {
+    naupaka: {
+      dark: ['#1e4a18', '#25551d', '#2b5d21'],
+      mid: ['#3c7726', '#4a882c', '#569433'],
+      bright: ['#74ab42', '#86ba4e', '#659d39'],
+      vein: 'rgba(182, 224, 118, 0.55)',
+      stem: '#4f462c',
+    },
+    understory: {
+      dark: ['#133516', '#18421b', '#1e4c20'],
+      mid: ['#245c26', '#2e6b2d', '#387733'],
+      bright: ['#4c8c3b', '#5d9c44', '#417e36'],
+      vein: 'rgba(135, 190, 108, 0.45)',
+      stem: '#3e3525',
+    },
+    canopy: {
+      dark: ['#1d3f1d', '#264b25', '#2f572b'],
+      mid: ['#3b6a34', '#4b7b3f', '#578348'],
+      bright: ['#729b5b', '#86ad6d', '#678f52'],
+      vein: 'rgba(170, 204, 146, 0.42)',
+      stem: '#4a3d2d',
+    },
+  };
+  const pal = palettes[variant];
+
+  // Woody radiating twigs from center-base
+  ctx.strokeStyle = pal.stem;
+  ctx.lineCap = 'round';
+  const branchCount = variant === 'canopy' ? 9 : 7;
+  const branchTips: { x: number; y: number; ang: number }[] = [];
+  for (let b = 0; b < branchCount; b++) {
+    const ang = (b / branchCount) * Math.PI * 2 + (rand() - 0.5) * 0.35;
+    const len = 105 + rand() * 88;
+    const tx = cx + Math.cos(ang) * len;
+    const ty = cy + Math.sin(ang) * len * 0.92;
+    ctx.lineWidth = 4.5 + rand() * 2.5;
+    ctx.beginPath();
+    ctx.moveTo(cx, cy + 20);
+    ctx.quadraticCurveTo(
+      cx + Math.cos(ang) * len * 0.5 + (rand() - 0.5) * 24,
+      cy + Math.sin(ang) * len * 0.45,
+      tx,
+      ty
+    );
+    ctx.stroke();
+    branchTips.push({ x: tx, y: ty, ang });
+  }
+
+  const drawLeaf = (
+    lx: number,
+    ly: number,
+    ang: number,
+    len: number,
+    wid: number,
+    fillHex: string,
+    tipHex: string
+  ) => {
+    ctx.save();
+    ctx.translate(lx, ly);
+    ctx.rotate(ang);
+    const grad = ctx.createLinearGradient(0, 0, len, 0);
+    grad.addColorStop(0, fillHex);
+    grad.addColorStop(0.68, tipHex);
+    grad.addColorStop(1, tipHex);
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    if (variant === 'naupaka') {
+      // Obovate / spatulate fleshy coastal naupaka leaf
+      ctx.bezierCurveTo(len * 0.25, -wid * 0.68, len * 0.78, -wid * 1.05, len, 0);
+      ctx.bezierCurveTo(len * 0.78, wid * 1.05, len * 0.25, wid * 0.68, 0, 0);
+    } else if (variant === 'canopy') {
+      // Compound feathery / broad kukui-monkeypod leaf cluster
+      ctx.bezierCurveTo(len * 0.22, -wid * 0.95, len * 0.72, -wid * 0.85, len, 0);
+      ctx.bezierCurveTo(len * 0.72, wid * 0.85, len * 0.22, wid * 0.95, 0, 0);
+    } else {
+      // Glossy pointed tropical lanceolate/ovate leaf
+      ctx.bezierCurveTo(len * 0.28, -wid * 0.95, len * 0.68, -wid * 0.62, len, 0);
+      ctx.bezierCurveTo(len * 0.68, wid * 0.62, len * 0.28, wid * 0.95, 0, 0);
+    }
+    ctx.closePath();
+    ctx.fill();
+
+    // Subtle dark edge for crisp separation
+    ctx.strokeStyle = 'rgba(12, 30, 10, 0.34)';
+    ctx.lineWidth = 1.4;
+    ctx.stroke();
+
+    // Central midrib & soft lateral veins
+    ctx.strokeStyle = pal.vein;
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(4, 0);
+    ctx.lineTo(len * 0.88, 0);
+    ctx.stroke();
+
+    ctx.lineWidth = 0.9;
+    for (let v = 1; v <= 3; v++) {
+      const vx = len * (0.24 + v * 0.17);
+      const vw = wid * (0.55 - v * 0.08);
+      ctx.beginPath();
+      ctx.moveTo(vx, 0);
+      ctx.lineTo(vx + len * 0.1, -vw);
+      ctx.moveTo(vx, 0);
+      ctx.lineTo(vx + len * 0.1, vw);
+      ctx.stroke();
+    }
+    ctx.restore();
+  };
+
+  // Layer 1: Deep shaded inner leaves for lush density & self-occlusion
+  const totalOuter = variant === 'canopy' ? 54 : 42;
+  for (let i = 0; i < totalOuter; i++) {
+    const tip = branchTips[i % branchTips.length];
+    const spread = (rand() - 0.5) * 1.9;
+    const t = 0.25 + rand() * 0.8;
+    const lx = cx + (tip.x - cx) * t + (rand() - 0.5) * 32;
+    const ly = cy + (tip.y - cy) * t + (rand() - 0.5) * 32;
+    const ang = tip.ang + spread;
+    const len = (variant === 'canopy' ? 54 : 62) + rand() * 44;
+    const wid = len * (variant === 'naupaka' ? 0.34 : 0.29);
+    const baseHex = pal.dark[Math.floor(rand() * pal.dark.length)];
+    const midHex = pal.mid[Math.floor(rand() * pal.mid.length)];
+    drawLeaf(lx, ly, ang, len, wid, baseHex, midHex);
+  }
+
+  // Layer 2: Sunlit upper rosette leaves catching Hawaiian sun
+  const totalTop = variant === 'canopy' ? 38 : 30;
+  for (let i = 0; i < totalTop; i++) {
+    const tip = branchTips[i % branchTips.length];
+    const ang = tip.ang + (rand() - 0.5) * 1.5;
+    const t = 0.42 + rand() * 0.62;
+    const lx = cx + (tip.x - cx) * t + (rand() - 0.5) * 26;
+    const ly = cy + (tip.y - cy) * t + (rand() - 0.5) * 26;
+    const len = (variant === 'canopy' ? 48 : 54) + rand() * 38;
+    const wid = len * (variant === 'naupaka' ? 0.35 : 0.28);
+    const midHex = pal.mid[Math.floor(rand() * pal.mid.length)];
+    const brightHex = pal.bright[Math.floor(rand() * pal.bright.length)];
+    drawLeaf(lx, ly, ang, len, wid, midHex, brightHex);
+  }
+
+  // Tiny delicate white coastal Naupaka half-flowers on naupaka variant
+  if (variant === 'naupaka') {
+    for (let f = 0; f < 5; f++) {
+      const tip = branchTips[f % branchTips.length];
+      const fx = tip.x + (rand() - 0.5) * 34;
+      const fy = tip.y + (rand() - 0.5) * 34;
+      ctx.save();
+      ctx.translate(fx, fy);
+      ctx.rotate(rand() * Math.PI * 2);
+      ctx.fillStyle = '#fffdf4';
+      for (let p = -2; p <= 2; p++) {
+        ctx.beginPath();
+        ctx.ellipse(Math.cos(p * 0.45) * 7, Math.sin(p * 0.45) * 7, 6, 2.6, p * 0.45, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.fillStyle = '#e7d06b';
+      ctx.beginPath();
+      ctx.arc(0, 0, 2.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+  }
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+// True Fenestrated (Split-Leaf) Monstera Deliciosa Blade Texture (512x512)
+function createMonsteraLeafTexture(): THREE.CanvasTexture {
+  const size = 512;
+  const c = document.createElement('canvas');
+  c.width = size;
+  c.height = size;
+  const ctx = c.getContext('2d')!;
+  ctx.clearRect(0, 0, size, size);
+
+  const cx = size * 0.5;
+  // Glossy heart-shaped tropical blade
+  const grad = ctx.createRadialGradient(cx, size * 0.42, 24, cx, size * 0.5, size * 0.48);
+  grad.addColorStop(0, '#1f5a23');
+  grad.addColorStop(0.55, '#2d722b');
+  grad.addColorStop(1, '#3d8635');
+  ctx.fillStyle = grad;
+
+  ctx.beginPath();
+  ctx.moveTo(cx, size * 0.92); // Base lobe notch
+  ctx.bezierCurveTo(cx - 88, size * 0.96, cx - 208, size * 0.78, cx - 210, size * 0.52);
+  ctx.bezierCurveTo(cx - 212, size * 0.24, cx - 110, size * 0.08, cx, size * 0.04); // Pointed tip
+  ctx.bezierCurveTo(cx + 110, size * 0.08, cx + 212, size * 0.24, cx + 210, size * 0.52);
+  ctx.bezierCurveTo(cx + 208, size * 0.78, cx + 88, size * 0.96, cx, size * 0.92);
+  ctx.closePath();
+  ctx.fill();
+
+  // Cut crisp Monstera fenestration splits out of alpha channel
+  ctx.save();
+  ctx.globalCompositeOperation = 'destination-out';
+  const splits = [
+    { y: 0.25, len: 130, w: 15, tilt: -0.22 },
+    { y: 0.40, len: 162, w: 18, tilt: -0.14 },
+    { y: 0.56, len: 165, w: 19, tilt: -0.04 },
+    { y: 0.72, len: 135, w: 16, tilt: 0.14 },
+  ];
+  for (const sp of splits) {
+    for (const side of [-1, 1]) {
+      ctx.save();
+      ctx.translate(cx + side * 224, size * sp.y);
+      ctx.rotate(side * sp.tilt);
+      ctx.beginPath();
+      ctx.moveTo(0, -sp.w * 0.75);
+      ctx.quadraticCurveTo(-side * sp.len * 0.65, -sp.w * 0.52, -side * sp.len, 0);
+      ctx.quadraticCurveTo(-side * sp.len * 0.65, sp.w * 0.52, 0, sp.w * 0.75);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+  }
+  // Inner oval perforations
+  for (const [ox, oy, rx, ry] of [
+    [-46, 0.36, 13, 8],
+    [48, 0.42, 14, 8],
+    [-54, 0.55, 15, 9],
+    [52, 0.60, 14, 8],
+  ]) {
+    ctx.beginPath();
+    ctx.ellipse(cx + ox, size * oy, rx, ry, ox < 0 ? -0.35 : 0.35, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+
+  // Central midrib & bold lateral ribs
+  ctx.strokeStyle = 'rgba(130, 198, 96, 0.62)';
+  ctx.lineCap = 'round';
+  ctx.lineWidth = 7;
+  ctx.beginPath();
+  ctx.moveTo(cx, size * 0.96);
+  ctx.lineTo(cx, size * 0.10);
+  ctx.stroke();
+
+  ctx.lineWidth = 3.5;
+  for (const y of [0.18, 0.33, 0.48, 0.64, 0.79]) {
+    for (const side of [-1, 1]) {
+      ctx.beginPath();
+      ctx.moveTo(cx, size * y);
+      ctx.quadraticCurveTo(cx + side * 85, size * (y - 0.03), cx + side * 160, size * (y - 0.07));
+      ctx.stroke();
+    }
+  }
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+// Bird-of-Paradise (Strelitzia) Graceful Upright Paddle Leaf Texture (256x512)
+function createBirdOfParadiseLeafTexture(): THREE.CanvasTexture {
+  const w = 256;
+  const h = 512;
+  const c = document.createElement('canvas');
+  c.width = w;
+  c.height = h;
+  const ctx = c.getContext('2d')!;
+  ctx.clearRect(0, 0, w, h);
+
+  const cx = w * 0.5;
+  // Slender upright stem petiole
+  ctx.strokeStyle = '#336a27';
+  ctx.lineWidth = 9;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(cx, h * 0.99);
+  ctx.lineTo(cx, h * 0.68);
+  ctx.stroke();
+
+  // Long paddle blade
+  const grad = ctx.createLinearGradient(0, h * 0.72, 0, h * 0.04);
+  grad.addColorStop(0, '#1e5420');
+  grad.addColorStop(0.55, '#2f722c');
+  grad.addColorStop(1, '#4b8d38');
+  ctx.fillStyle = grad;
+  ctx.beginPath();
+  ctx.moveTo(cx, h * 0.74);
+  ctx.bezierCurveTo(cx - 88, h * 0.62, cx - 96, h * 0.24, cx, h * 0.03);
+  ctx.bezierCurveTo(cx + 96, h * 0.24, cx + 88, h * 0.62, cx, h * 0.74);
+  ctx.closePath();
+  ctx.fill();
+
+  // Subtle trade-wind margin notches
+  ctx.save();
+  ctx.globalCompositeOperation = 'destination-out';
+  for (const [side, ny] of [[-1, 0.28], [1, 0.42], [-1, 0.53]]) {
+    ctx.beginPath();
+    ctx.moveTo(cx + side * 95, h * ny);
+    ctx.lineTo(cx + side * 38, h * (ny + 0.015));
+    ctx.lineTo(cx + side * 95, h * (ny + 0.035));
+    ctx.closePath();
+    ctx.fill();
+  }
+  ctx.restore();
+
+  // Golden-green central midrib & fine parallel veins
+  ctx.strokeStyle = 'rgba(176, 214, 110, 0.68)';
+  ctx.lineWidth = 5;
+  ctx.beginPath();
+  ctx.moveTo(cx, h * 0.74);
+  ctx.lineTo(cx, h * 0.08);
+  ctx.stroke();
+
+  ctx.strokeStyle = 'rgba(145, 195, 102, 0.30)';
+  ctx.lineWidth = 1.2;
+  for (let y = 0.14; y <= 0.66; y += 0.035) {
+    ctx.beginPath();
+    ctx.moveTo(cx, h * y);
+    ctx.lineTo(cx - 64, h * (y - 0.03));
+    ctx.moveTo(cx, h * y);
+    ctx.lineTo(cx + 64, h * (y - 0.03));
+    ctx.stroke();
+  }
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+// Flowering Plumeria / Hibiscus Leafy Branch Spray Texture (512x512)
+function createFloweringSprayTexture(species: 'plumeria' | 'hibiscusCoral' | 'hibiscusGold'): THREE.CanvasTexture {
+  const size = 512;
+  const c = document.createElement('canvas');
+  c.width = size;
+  c.height = size;
+  const ctx = c.getContext('2d')!;
+  ctx.clearRect(0, 0, size, size);
+
+  const cx = size * 0.5;
+  const cy = size * 0.55;
+  const rand = makeBotanicalRng(species === 'plumeria' ? 101 : species === 'hibiscusCoral' ? 202 : 303);
+
+  // Woody branch core
+  ctx.strokeStyle = '#5a4b38';
+  ctx.lineWidth = 7;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(cx, size * 0.96);
+  ctx.lineTo(cx, cy);
+  ctx.stroke();
+
+  // Radiating glossy lanceolate leaves
+  const leafCount = 16;
+  for (let i = 0; i < leafCount; i++) {
+    const ang = -Math.PI * 0.95 + (i / (leafCount - 1)) * Math.PI * 1.9 + (rand() - 0.5) * 0.14;
+    const len = 115 + rand() * 58;
+    const wid = species === 'plumeria' ? 26 + rand() * 8 : 34 + rand() * 10;
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(ang);
+    const grad = ctx.createLinearGradient(0, 0, len, 0);
+    grad.addColorStop(0, '#1c4d1a');
+    grad.addColorStop(0.65, '#316f29');
+    grad.addColorStop(1, '#4c8e38');
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.bezierCurveTo(len * 0.3, -wid, len * 0.78, -wid * 0.8, len, 0);
+    ctx.bezierCurveTo(len * 0.78, wid * 0.8, len * 0.3, wid, 0, 0);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.strokeStyle = 'rgba(165, 210, 118, 0.5)';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(6, 0);
+    ctx.lineTo(len * 0.9, 0);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // Clustered tropical blossoms on top
+  const flowers = [
+    { x: cx - 42, y: cy - 36, s: 1.05 },
+    { x: cx + 44, y: cy - 28, s: 0.95 },
+    { x: cx + 4, y: cy - 72, s: 1.1 },
+    { x: cx - 18, y: cy + 16, s: 0.88 },
+    { x: cx + 38, y: cy + 24, s: 0.82 },
+  ];
+  for (const fl of flowers) {
+    ctx.save();
+    ctx.translate(fl.x, fl.y);
+    ctx.scale(fl.s, fl.s);
+    ctx.rotate(rand() * Math.PI * 2);
+    for (let p = 0; p < 5; p++) {
+      ctx.save();
+      ctx.rotate((p / 5) * Math.PI * 2);
+      if (species === 'plumeria') {
+        const pg = ctx.createRadialGradient(0, 0, 2, 14, 0, 30);
+        pg.addColorStop(0, '#f5c02e');
+        pg.addColorStop(0.38, '#fff4b8');
+        pg.addColorStop(1, '#fffef7');
+        ctx.fillStyle = pg;
+        ctx.beginPath();
+        ctx.ellipse(18, -3, 19, 11, 0.18, 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        const base = species === 'hibiscusCoral' ? '#9e1b18' : '#c45814';
+        const mid = species === 'hibiscusCoral' ? '#e8493a' : '#f2a829';
+        const edge = species === 'hibiscusCoral' ? '#ff7d6b' : '#ffe066';
+        const hg = ctx.createRadialGradient(0, 0, 3, 16, 0, 36);
+        hg.addColorStop(0, base);
+        hg.addColorStop(0.45, mid);
+        hg.addColorStop(1, edge);
+        ctx.fillStyle = hg;
+        ctx.beginPath();
+        ctx.ellipse(20, 0, 21, 15, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+    // Blossom throat / stamen
+    ctx.fillStyle = species === 'plumeria' ? '#e6a817' : '#fff08a';
+    ctx.beginPath();
+    ctx.arc(0, 0, 5.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+// Curved arched leaf card with pivot at base (y = 0)
+function createCurvedLeafCard(width: number, height: number, arch = 0.24, cup = 0.08): THREE.BufferGeometry {
+  const geo = new THREE.PlaneGeometry(width, height, 3, 5);
+  const pos = geo.attributes.position;
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i);
+    const y = Math.max(0, pos.getY(i) + height * 0.5); // shift pivot to base (clamp Float32 epsilon)
+    const t = Math.max(0, Math.min(1, y / height));
+    const zCurve = -arch * Math.pow(t, 1.85) * height + cup * (1 - Math.abs((x / (width * 0.5)))) * width * Math.sin(t * Math.PI);
+    pos.setXYZ(i, x, y, zCurve);
+  }
+  geo.computeVertexNormals();
+  return geo;
+}
+
+// 6-card organic dome rosette (lush from both eye-level AND aerial dollhouse camera)
+function createShrubRosetteGeometry(): THREE.BufferGeometry {
+  const cards: THREE.BufferGeometry[] = [];
+
+  const makeDomedCard = (w: number, h: number, dome: number) => {
+    const g = new THREE.PlaneGeometry(w, h, 3, 3);
+    const p = g.attributes.position;
+    for (let i = 0; i < p.count; i++) {
+      const x = p.getX(i);
+      const y = p.getY(i);
+      const r2 = (x * x) / (w * w * 0.25) + (y * y) / (h * h * 0.25);
+      p.setZ(i, dome * (1 - Math.min(1.2, r2 * 0.65)));
+    }
+    g.computeVertexNormals();
+    return g;
+  };
+
+  // 3 outer lower cascading sprays around perimeter
+  for (let i = 0; i < 3; i++) {
+    const ang = (i / 3) * Math.PI * 2 + 0.25;
+    const g = makeDomedCard(1.08, 1.02, 0.18);
+    g.rotateX(-0.72);
+    g.rotateY(ang);
+    g.translate(Math.cos(ang) * 0.16, 0.34, Math.sin(ang) * 0.16);
+    cards.push(g);
+  }
+
+  // 2 crossed upright-tilted mid-body sprays (adds full horizontal silhouette)
+  for (let i = 0; i < 2; i++) {
+    const ang = i * Math.PI * 0.5 + 0.6;
+    const g = makeDomedCard(1.04, 0.96, 0.14);
+    g.rotateX(-0.28);
+    g.rotateY(ang);
+    g.translate(0, 0.44, 0);
+    cards.push(g);
+  }
+
+  // 1 upper crowning domed canopy spray (crucial for aerial dollhouse realism!)
+  const crown = makeDomedCard(1.16, 1.16, 0.24);
+  crown.rotateX(-Math.PI * 0.46);
+  crown.rotateY(0.4);
+  crown.translate(0, 0.56, 0);
+  cards.push(crown);
+
+  return mergeIndexedGeometries(cards);
+}
+
+// Broad umbrella tree canopy cluster (7 layered domed foliage cards for Monkeypod / Kukui / Foothills)
+function createTreeCanopyGeometry(): THREE.BufferGeometry {
+  const cards: THREE.BufferGeometry[] = [];
+  const makeCanopyCard = (w: number, h: number, dome: number) => {
+    const g = new THREE.PlaneGeometry(w, h, 3, 3);
+    const p = g.attributes.position;
+    for (let i = 0; i < p.count; i++) {
+      const x = p.getX(i);
+      const y = p.getY(i);
+      const r2 = (x * x) / (w * w * 0.25) + (y * y) / (h * h * 0.25);
+      p.setZ(i, dome * (1 - Math.min(1.2, r2 * 0.7)));
+    }
+    g.computeVertexNormals();
+    return g;
+  };
+
+  // 4 broad spreading lower-to-mid horizontal canopy umbrellas
+  for (let i = 0; i < 4; i++) {
+    const ang = (i / 4) * Math.PI * 2 + 0.35;
+    const g = makeCanopyCard(1.38, 1.32, 0.24);
+    g.rotateX(-Math.PI * 0.38);
+    g.rotateY(ang);
+    g.translate(Math.cos(ang) * 0.32, 0.12 + (i % 2) * 0.14, Math.sin(ang) * 0.32);
+    cards.push(g);
+  }
+
+  // 2 crossed vertical-ish foliage skirts for rich side profile
+  for (let i = 0; i < 2; i++) {
+    const g = makeCanopyCard(1.32, 0.88, 0.16);
+    g.rotateY(i * Math.PI * 0.5 + 0.2);
+    g.translate(0, 0.18, 0);
+    cards.push(g);
+  }
+
+  // 1 top dappled crown
+  const top = makeCanopyCard(1.42, 1.42, 0.28);
+  top.rotateX(-Math.PI * 0.49);
+  top.rotateY(0.8);
+  top.translate(0, 0.42, 0);
+  cards.push(top);
+
+  return mergeIndexedGeometries(cards);
+}
+
+// Branched North Shore shade tree (Monkeypod / Kukui / Ironwood) with gnarled trunk + spreading limbs
+function createBranchedTreeTrunk(
+  scene: THREE.Scene,
+  x: number,
+  y: number,
+  z: number,
+  height: number,
+  baseRadius: number,
+  spread: number,
+  trunkMat: THREE.Material,
+  rand: () => number
+) {
+  const g = new THREE.Group();
+  g.position.set(x, y, z);
+
+  // Main trunk
+  const trunk = new THREE.Mesh(
+    new THREE.CylinderGeometry(baseRadius * 0.62, baseRadius, height * 0.66, 9),
+    trunkMat
+  );
+  trunk.position.y = height * 0.33;
+  trunk.rotation.z = (rand() - 0.5) * 0.12;
+  trunk.castShadow = true;
+  trunk.receiveShadow = true;
+  g.add(trunk);
+
+  // 4-5 spreading woody primary limbs reaching into the umbrella canopy
+  const limbCount = 5;
+  for (let b = 0; b < limbCount; b++) {
+    const ang = (b / limbCount) * Math.PI * 2 + (rand() - 0.5) * 0.35;
+    const limbLen = spread * (0.58 + rand() * 0.32);
+    const limb = new THREE.Mesh(
+      new THREE.CylinderGeometry(baseRadius * 0.18, baseRadius * 0.42, limbLen, 7),
+      trunkMat
+    );
+    limb.position.set(
+      Math.cos(ang) * limbLen * 0.34,
+      height * 0.58 + limbLen * 0.26,
+      Math.sin(ang) * limbLen * 0.34
+    );
+    limb.rotation.order = 'YXZ';
+    limb.rotation.y = -ang + Math.PI / 2;
+    limb.rotation.x = 0.72 + rand() * 0.22;
+    limb.castShadow = true;
+    g.add(limb);
+  }
+
+  scene.add(g);
+}
+
+function createTropicalShrubBelt(scene: THREE.Scene) {
+  const naupakaTex = createTropicalSprayTexture('naupaka', 41);
+  const understoryTex = createTropicalSprayTexture('understory', 73);
+  const canopyTex = createTropicalSprayTexture('canopy', 109);
+
+  const makeFoliageMat = (tex: THREE.CanvasTexture, tint: number, roughness: number) =>
+    new THREE.MeshStandardMaterial({
+      map: tex,
+      color: tint,
+      alphaTest: 0.44,
+      side: THREE.DoubleSide,
+      roughness,
+      metalness: 0.02,
+    });
+
+  const makeDepthMat = (tex: THREE.CanvasTexture) =>
+    new THREE.MeshDepthMaterial({
+      depthPacking: THREE.RGBADepthPacking,
+      map: tex,
+      alphaTest: 0.44,
+    });
+
+  const shrubMats = [
+    makeFoliageMat(naupakaTex, 0xf6fff0, 0.66),    // 0: Sunlit coastal Naupaka
+    makeFoliageMat(naupakaTex, 0xd8f0cb, 0.70),    // 1: Shaded Naupaka olive-jade
+    makeFoliageMat(understoryTex, 0xe8f5e1, 0.62), // 2: Rich tropical emerald understory
+    makeFoliageMat(canopyTex, 0xeef5e4, 0.72),     // 3: Silvery-olive Kukui / coastal screen
+  ];
+  const shrubDepthMats = [
+    makeDepthMat(naupakaTex),
+    makeDepthMat(naupakaTex),
+    makeDepthMat(understoryTex),
+    makeDepthMat(canopyTex),
+  ];
+
+  const canopyMats = [
+    makeFoliageMat(canopyTex, 0xf0f7e6, 0.72),     // 0: Sunlit Monkeypod / Kukui
+    makeFoliageMat(understoryTex, 0xdfefd8, 0.68), // 1: Deep forest ironwood / tropical canopy
+    makeFoliageMat(naupakaTex, 0xdcebd0, 0.74),    // 2: Warm sunlit hill canopy
+  ];
+  const canopyDepthMats = [
+    makeDepthMat(canopyTex),
+    makeDepthMat(understoryTex),
+    makeDepthMat(naupakaTex),
+  ];
+
+  const shrubGeo = createShrubRosetteGeometry();
+  const canopyGeo = createTreeCanopyGeometry();
+
+  type InstanceItem = { x: number; y: number; z: number; sx: number; sy: number; sz: number; ry: number; tilt: number; m: number };
+  const shrubItems: InstanceItem[] = [];
+  const canopyItems: InstanceItem[] = [];
+  const rand = makeBotanicalRng(42);
+
+  // 1. Coastal Naupaka dune hedge along Velzyland beachfront (keeping Beach Stair x=16.3..19.9 clear)
+  for (let x = -36; x <= 34; x += 0.95) {
+    if (x > 16.2 && x < 20.0) continue;
     for (let k = 0; k < 4; k++) {
-      const cx = x + (rand() - 0.5) * 1.25;
-      const cz = -16.8 - rand() * 3.2;
-      const sc = 0.85 + rand() * 1.1;
-      clusters.push({
+      const cx = x + (rand() - 0.5) * 1.15;
+      const cz = -16.6 - rand() * 3.1;
+      const sc = 0.72 + rand() * 0.92;
+      shrubItems.push({
         x: cx,
-        y: 0.24 + rand() * 0.62,
+        y: 0.02 + rand() * 0.16,
         z: cz,
-        sx: sc * 1.32,
-        sy: sc * 0.88,
-        sz: sc * 1.18,
-        m: k === 0 ? 3 : Math.floor(rand() * 4),
+        sx: sc * (1.1 + rand() * 0.35),
+        sy: sc * (0.78 + rand() * 0.42),
+        sz: sc * (1.1 + rand() * 0.35),
+        ry: rand() * Math.PI * 2,
+        tilt: (rand() - 0.5) * 0.24,
+        m: k < 2 ? 0 : k === 2 ? 1 : 2,
       });
     }
   }
 
-  // Lush side privacy screens (flanking neighboring homes without blocking ocean views)
-  for (let z = -15; z <= 28; z += 1.45) {
-    for (const sideX of [-26.8, 24.2]) {
-      for (let k = 0; k < 4; k++) {
-        const sc = 1.35 + rand() * 2.0;
-        clusters.push({
-          x: sideX + (sideX < 0 ? -rand() * 8.5 : rand() * 8.5),
-          y: 0.65 + rand() * 2.6,
+  // 2. Lush side privacy screens (layered understory shrubs + taller multi-canopy coastal trees)
+  const trunkMat = new THREE.MeshStandardMaterial({ color: 0x584838, roughness: 0.92 });
+  for (let z = -15; z <= 28; z += 1.55) {
+    for (const sideX of [-26.5, 24.4]) {
+      // Lower dense leafy understory
+      for (let k = 0; k < 3; k++) {
+        const sc = 1.15 + rand() * 1.45;
+        shrubItems.push({
+          x: sideX + (sideX < 0 ? -rand() * 8.2 : rand() * 8.2),
+          y: 0.08 + rand() * 0.9,
           z: z + (rand() - 0.5) * 1.8,
-          sx: sc * 1.32,
-          sy: sc * 1.12,
-          sz: sc * 1.32,
-          m: Math.floor(rand() * 5),
+          sx: sc * 1.25,
+          sy: sc * 1.05,
+          sz: sc * 1.25,
+          ry: rand() * Math.PI * 2,
+          tilt: (rand() - 0.5) * 0.22,
+          m: Math.floor(rand() * 4),
         });
+      }
+      // Mid-to-upper canopy screens every ~4.5 m
+      if (Math.abs(z % 4.5) < 1.6) {
+        const tx = sideX + (sideX < 0 ? -(2.4 + rand() * 6.0) : 2.4 + rand() * 6.0);
+        const tz = z + (rand() - 0.5) * 1.5;
+        const th = 3.2 + rand() * 2.2;
+        createBranchedTreeTrunk(scene, tx, 0, tz, th, 0.22 + rand() * 0.12, 2.6 + rand() * 1.2, trunkMat, rand);
+        for (let c = 0; c < 4; c++) {
+          const ang = (c / 4) * Math.PI * 2 + rand() * 0.6;
+          const rad = 0.6 + rand() * 1.5;
+          const sc = 1.7 + rand() * 1.3;
+          canopyItems.push({
+            x: tx + Math.cos(ang) * rad,
+            y: th * 0.85 + rand() * 1.1,
+            z: tz + Math.sin(ang) * rad,
+            sx: sc * 1.28,
+            sy: sc * 0.95,
+            sz: sc * 1.28,
+            ry: rand() * Math.PI * 2,
+            tilt: (rand() - 0.5) * 0.18,
+            m: Math.floor(rand() * 3),
+          });
+        }
       }
     }
   }
 
-  // Arrival planter beds along coral retaining wall (keeping Garden Stair x=-3.3..-0.5 clear)
-  for (let x = -10; x <= 9; x += 0.9) {
+  // 3. Arrival planter beds along coral retaining wall (keeping Garden Stair x=-3.3..-0.5 clear)
+  for (let x = -10.4; x <= 9.4; x += 0.85) {
     if (x > -3.3 && x < -0.5) continue;
     for (let k = 0; k < 2; k++) {
-      const sc = 0.65 + rand() * 0.68;
-      clusters.push({
-        x: x + (rand() - 0.5) * 0.75,
-        y: 0.95 + rand() * 0.45,
-        z: 9.8 + rand() * 1.6,
-        sx: sc * 1.12,
+      const sc = 0.58 + rand() * 0.58;
+      shrubItems.push({
+        x: x + (rand() - 0.5) * 0.65,
+        y: 0.68 + rand() * 0.22,
+        z: 9.75 + rand() * 1.55,
+        sx: sc * 1.1,
         sy: sc * 0.86,
-        sz: sc * 1.12,
-        m: Math.floor(rand() * 4),
+        sz: sc * 1.1,
+        ry: rand() * Math.PI * 2,
+        tilt: (rand() - 0.5) * 0.22,
+        m: k === 0 ? 2 : Math.floor(rand() * 3),
       });
     }
   }
 
-  // Mature umbrella Monkeypod tree at SE arrival corner + second Monkeypod near NW Napo'onala Place
-  const trunkMat = new THREE.MeshStandardMaterial({ color: 0x5a4a3a, roughness: 0.92 });
-  for (const [mx, my, mz, radMax, count] of [
-    [14.5, 5.4, 15.5, 6.8, 36],
-    [-25.5, 5.8, 28.5, 7.6, 32],
-    [28.0, 5.2, 24.5, 6.4, 26],
-  ]) {
-    const mpTrunk = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.72, my, 10), trunkMat);
-    mpTrunk.position.set(mx, my * 0.46, mz);
-    mpTrunk.castShadow = true;
-    scene.add(mpTrunk);
+  // 4. Mature Umbrella Monkeypod & Kukui Shade Trees framing arrival & Napo'onala Place
+  const monkeypodSpecs: [number, number, number, number, number][] = [
+    [14.5, 5.4, 15.5, 6.6, 18],
+    [-25.5, 5.8, 28.5, 7.2, 18],
+    [28.0, 5.2, 24.5, 6.2, 16],
+    [-11.5, 5.0, 32.5, 5.8, 14],
+    [12.0, 5.1, 35.0, 6.0, 14],
+  ];
+  for (const [mx, my, mz, radMax, count] of monkeypodSpecs) {
+    createBranchedTreeTrunk(scene, mx, 0, mz, my, 0.54, radMax * 0.72, trunkMat, rand);
     for (let k = 0; k < count; k++) {
-      const ang = rand() * Math.PI * 2;
-      const rad = rand() * radMax;
-      const sc = 1.6 + rand() * 1.55;
-      clusters.push({
+      const ang = (k / count) * Math.PI * 2 + (rand() - 0.5) * 0.45;
+      const rad = (0.18 + Math.sqrt(rand()) * 0.82) * radMax * 0.78;
+      const sc = 2.0 + rand() * 1.65;
+      canopyItems.push({
         x: mx + Math.cos(ang) * rad,
-        y: my + (1 - rad / (radMax + 1)) * 2.5 + (rand() - 0.5) * 1.1,
+        y: my * 0.88 + (1 - rad / (radMax + 1)) * 1.9 + (rand() - 0.5) * 0.85,
         z: mz + Math.sin(ang) * rad,
-        sx: sc * 1.48,
-        sy: sc * 0.76,
-        sz: sc * 1.48,
-        m: Math.floor(rand() * 5),
+        sx: sc * 1.35,
+        sy: sc * 0.88,
+        sz: sc * 1.35,
+        ry: rand() * Math.PI * 2,
+        tilt: (rand() - 0.5) * 0.16,
+        m: k % 3 === 0 ? 0 : k % 3 === 1 ? 1 : 2,
       });
     }
   }
 
-  // Multi-tone Pupukea foothill canopy clusters (ironwood, silvery kukui, tropical forest belt)
-  for (let i = 0; i < 68; i++) {
-    const fx = -110 + rand() * 220;
-    const fz = 46 + rand() * 52;
+  // 5. Multi-Canopy Pupukea Foothill Forest Belt (layered Kukui, Ironwood & Koa canopies — zero blob spheres!)
+  for (let i = 0; i < 115; i++) {
+    const fx = -118 + rand() * 236;
+    const fz = 42 + rand() * 58;
     const t = Math.max(0, (fz - 23) / 190);
-    const fy = Math.pow(t, 1.45) * 24 + 1.8 + rand() * 2.5;
-    const sc = 3.2 + rand() * 3.6;
-    clusters.push({
+    const fy = Math.pow(t, 1.45) * 24 + 1.4 + rand() * 2.2;
+    const sc = 3.1 + rand() * 3.8;
+    canopyItems.push({
       x: fx,
       y: fy,
       z: fz,
-      sx: sc * 1.35,
+      sx: sc * 1.42,
       sy: sc * 0.92,
-      sz: sc * 1.35,
-      m: i % 5 === 0 ? 4 : Math.floor(rand() * 4),
+      sz: sc * 1.42,
+      ry: rand() * Math.PI * 2,
+      tilt: (rand() - 0.5) * 0.18,
+      m: i % 5 === 0 ? 0 : i % 3 === 0 ? 2 : 1,
     });
   }
 
-  const buckets: typeof clusters[] = [[], [], [], [], []];
-  for (const c of clusters) buckets[c.m].push(c);
-
   const dummy = new THREE.Object3D();
-  buckets.forEach((items, idx) => {
-    const inst = new THREE.InstancedMesh(leafGeo, mats[idx], items.length);
+
+  // Emit instanced shrub rosettes (4 draw calls total for hundreds of lush bushes)
+  const shrubBuckets: InstanceItem[][] = [[], [], [], []];
+  for (const item of shrubItems) shrubBuckets[item.m].push(item);
+  shrubBuckets.forEach((items, idx) => {
+    if (items.length === 0) return;
+    const inst = new THREE.InstancedMesh(shrubGeo, shrubMats[idx], items.length);
+    inst.customDepthMaterial = shrubDepthMats[idx];
     inst.castShadow = true;
     inst.receiveShadow = true;
     items.forEach((c, i) => {
       dummy.position.set(c.x, c.y, c.z);
-      dummy.rotation.set(rand() * 0.5, rand() * Math.PI * 2, rand() * 0.5);
+      dummy.rotation.set(c.tilt, c.ry, c.tilt * 0.7);
+      dummy.scale.set(c.sx, c.sy, c.sz);
+      dummy.updateMatrix();
+      inst.setMatrixAt(i, dummy.matrix);
+    });
+    inst.instanceMatrix.needsUpdate = true;
+    scene.add(inst);
+  });
+
+  // Emit instanced multi-canopy tree foliage (3 draw calls total for all trees & foothills)
+  const canopyBuckets: InstanceItem[][] = [[], [], []];
+  for (const item of canopyItems) canopyBuckets[item.m].push(item);
+  canopyBuckets.forEach((items, idx) => {
+    if (items.length === 0) return;
+    const inst = new THREE.InstancedMesh(canopyGeo, canopyMats[idx], items.length);
+    inst.customDepthMaterial = canopyDepthMats[idx];
+    inst.castShadow = true;
+    inst.receiveShadow = true;
+    items.forEach((c, i) => {
+      dummy.position.set(c.x, c.y, c.z);
+      dummy.rotation.set(c.tilt, c.ry, c.tilt * 0.6);
       dummy.scale.set(c.sx, c.sy, c.sz);
       dummy.updateMatrix();
       inst.setMatrixAt(i, dummy.matrix);
@@ -413,98 +1161,195 @@ function createTropicalShrubBelt(scene: THREE.Scene) {
   });
 }
 
-// Bird-of-Paradise, Monstera Broadleaf, Plumeria & Hibiscus Accent Botanicals
+// Bird-of-Paradise, Fenestrated Monstera, Flowering Plumeria & Hibiscus Accent Botanicals
 function createHawaiianAccentBotanicals(scene: THREE.Scene) {
-  const stemMat = new THREE.MeshStandardMaterial({ color: 0x2a5c22, roughness: 0.72 });
-  const monsteraMat = new THREE.MeshStandardMaterial({
-    color: 0x235920,
-    roughness: 0.45,
+  const bopTex = createBirdOfParadiseLeafTexture();
+  const monsteraTex = createMonsteraLeafTexture();
+  const plumeriaTex = createFloweringSprayTexture('plumeria');
+  const hibiscusCoralTex = createFloweringSprayTexture('hibiscusCoral');
+  const hibiscusGoldTex = createFloweringSprayTexture('hibiscusGold');
+
+  const bopLeafMat = new THREE.MeshStandardMaterial({
+    map: bopTex,
+    alphaTest: 0.42,
     side: THREE.DoubleSide,
+    roughness: 0.48,
   });
-  const bopOrangeMat = new THREE.MeshStandardMaterial({ color: 0xf47a1f, roughness: 0.55 });
-  const bopBlueMat = new THREE.MeshStandardMaterial({ color: 0x2246b5, roughness: 0.5 });
-  const plumeriaMat = new THREE.MeshStandardMaterial({ color: 0xfff3c2, roughness: 0.65 });
-  const plumeriaCoreMat = new THREE.MeshStandardMaterial({ color: 0xf5c842, roughness: 0.65 });
-  const hibiscusCoralMat = new THREE.MeshStandardMaterial({ color: 0xe85242, roughness: 0.6 });
-  const hibiscusGoldMat = new THREE.MeshStandardMaterial({ color: 0xf2b938, roughness: 0.6 });
+  const monsteraMat = new THREE.MeshStandardMaterial({
+    map: monsteraTex,
+    alphaTest: 0.42,
+    side: THREE.DoubleSide,
+    roughness: 0.42,
+  });
+  const plumeriaSprayMat = new THREE.MeshStandardMaterial({
+    map: plumeriaTex,
+    alphaTest: 0.42,
+    side: THREE.DoubleSide,
+    roughness: 0.54,
+  });
+  const hibiscusCoralMat = new THREE.MeshStandardMaterial({
+    map: hibiscusCoralTex,
+    alphaTest: 0.42,
+    side: THREE.DoubleSide,
+    roughness: 0.54,
+  });
+  const hibiscusGoldMat = new THREE.MeshStandardMaterial({
+    map: hibiscusGoldTex,
+    alphaTest: 0.42,
+    side: THREE.DoubleSide,
+    roughness: 0.54,
+  });
 
-  const paddleGeo = new THREE.ConeGeometry(0.18, 0.95, 5);
-  paddleGeo.scale(1.0, 1.0, 0.16);
-  const blossomGeo = new THREE.SphereGeometry(0.095, 6, 5);
-  const monsteraGeo = new THREE.CircleGeometry(0.32, 7);
+  const stemMat = new THREE.MeshStandardMaterial({ color: 0x2a5c22, roughness: 0.72 });
+  const woodyStemMat = new THREE.MeshStandardMaterial({ color: 0x564636, roughness: 0.9 });
+  const bopSpatheMat = new THREE.MeshStandardMaterial({ color: 0x486e34, roughness: 0.6 });
+  const bopOrangeMat = new THREE.MeshStandardMaterial({ color: 0xf47a1f, roughness: 0.48 });
+  const bopBlueMat = new THREE.MeshStandardMaterial({ color: 0x2246b5, roughness: 0.45 });
 
-  // Bird-of-Paradise clumps at Garden Entry, entry pillars, and Beach Stair flank
+  const bopLeafGeo = createCurvedLeafCard(0.42, 1.32, 0.22, 0.08);
+  const monsteraBladeGeo = createCurvedLeafCard(0.68, 0.78, 0.28, 0.10);
+  const flowerSprayGeo = createCurvedLeafCard(0.95, 0.95, 0.18, 0.08);
+
+  // 1. Bird-of-Paradise (Strelitzia) clumps at Garden Entry, entry pillars & Beach Stair flank
   const bopSpots: [number, number, number][] = [
-    [-4.2, 1.0, 10.6],
-    [0.6, 1.0, 10.5],
-    [3.8, 0.1, 21.8],
-    [-2.8, 0.1, 21.8],
-    [16.0, 0.2, -16.2],
-    [20.2, 0.2, -16.8],
-    [-11.8, 0.2, -16.4],
+    [-4.2, 0.92, 10.6],
+    [0.6, 0.92, 10.5],
+    [3.8, 0.05, 21.8],
+    [-2.8, 0.05, 21.8],
+    [15.9, 0.12, -16.1],
+    [20.2, 0.12, -16.7],
+    [-11.8, 0.12, -16.3],
+    [7.2, 0.12, -16.2],
   ];
   for (const [bx, by, bz] of bopSpots) {
     const g = new THREE.Group();
     g.position.set(bx, by, bz);
-    for (let k = 0; k < 7; k++) {
-      const ang = (k / 7) * Math.PI * 2 + bx * 0.4;
-      const leaf = new THREE.Mesh(paddleGeo, stemMat);
-      leaf.position.set(Math.cos(ang) * 0.22, 0.42, Math.sin(ang) * 0.22);
-      leaf.rotation.set(Math.sin(ang) * 0.42, ang, -Math.cos(ang) * 0.42);
+    const fanCount = 10;
+    for (let k = 0; k < fanCount; k++) {
+      const ang = (k / fanCount) * Math.PI * 2 + bx * 0.35;
+      const tilt = 0.28 + (k % 3) * 0.16;
+      const sc = 0.78 + (k % 4) * 0.11;
+      const leaf = new THREE.Mesh(bopLeafGeo, bopLeafMat);
+      leaf.position.set(Math.cos(ang) * 0.08, 0, Math.sin(ang) * 0.08);
+      leaf.rotation.order = 'YXZ';
+      leaf.rotation.y = -ang + Math.PI / 2;
+      leaf.rotation.x = tilt;
+      leaf.scale.setScalar(sc);
       leaf.castShadow = true;
       g.add(leaf);
     }
+    // Iconic orange & cobalt-blue crane blossoms on tall slender scapes
     for (let f = 0; f < 3; f++) {
-      const ang = f * 2.1 + bz * 0.3;
-      const crest = new THREE.Mesh(new THREE.ConeGeometry(0.075, 0.28, 4), bopOrangeMat);
-      crest.position.set(Math.cos(ang) * 0.16, 0.92 + f * 0.08, Math.sin(ang) * 0.16);
-      crest.rotation.set(0.55, ang, 0.4);
-      g.add(crest);
-      const tongue = new THREE.Mesh(new THREE.ConeGeometry(0.04, 0.18, 4), bopBlueMat);
-      tongue.position.set(Math.cos(ang) * 0.2, 0.90 + f * 0.08, Math.sin(ang) * 0.2);
-      tongue.rotation.set(0.85, ang, 0.65);
-      g.add(tongue);
+      const ang = f * 2.15 + bz * 0.3;
+      const scapeH = 0.96 + f * 0.11;
+      const scape = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.016, scapeH, 6), stemMat);
+      scape.position.set(Math.cos(ang) * 0.14, scapeH * 0.5, Math.sin(ang) * 0.14);
+      scape.rotation.z = -Math.cos(ang) * 0.18;
+      scape.rotation.x = Math.sin(ang) * 0.18;
+      g.add(scape);
+
+      const head = new THREE.Group();
+      head.position.set(Math.cos(ang) * 0.24, scapeH, Math.sin(ang) * 0.24);
+      head.rotation.y = -ang;
+      const spathe = new THREE.Mesh(new THREE.ConeGeometry(0.032, 0.22, 5), bopSpatheMat);
+      spathe.rotation.z = -Math.PI * 0.42;
+      head.add(spathe);
+      for (let p = 0; p < 3; p++) {
+        const sepal = new THREE.Mesh(new THREE.ConeGeometry(0.022, 0.16, 4), bopOrangeMat);
+        sepal.position.set(0.03 + p * 0.028, 0.075, (p - 1) * 0.014);
+        sepal.rotation.z = -0.35 + p * 0.18;
+        head.add(sepal);
+      }
+      const tongue = new THREE.Mesh(new THREE.ConeGeometry(0.018, 0.12, 4), bopBlueMat);
+      tongue.position.set(0.09, 0.055, 0);
+      tongue.rotation.z = -0.95;
+      head.add(tongue);
+      g.add(head);
     }
     scene.add(g);
   }
 
-  // Monstera tropical broadleaf accents in entry planters & shaded stair corners
+  // 2. Fenestrated Monstera Deliciosa broadleaf clumps in entry planters, pool flanks & shaded corners
   const monsteraSpots: [number, number, number][] = [
-    [-6.6, 1.0, 10.2],
-    [-8.5, 1.0, 10.4],
-    [2.4, 1.0, 10.3],
-    [5.8, 1.0, 10.2],
-    [15.4, 0.3, -15.6],
-    [-14.2, 0.2, -16.2],
+    [-6.6, 0.85, 10.15],
+    [-8.5, 0.85, 10.35],
+    [2.4, 0.85, 10.25],
+    [5.8, 0.85, 10.15],
+    [15.3, 0.15, -15.6],
+    [-14.2, 0.12, -16.2],
+    [-4.8, 0.12, -16.1],
+    [11.4, 0.12, -16.2],
   ];
   for (const [mx, my, mz] of monsteraSpots) {
     const mg = new THREE.Group();
     mg.position.set(mx, my, mz);
-    for (let k = 0; k < 6; k++) {
-      const ang = (k / 6) * Math.PI * 2 + mx;
-      const leaf = new THREE.Mesh(monsteraGeo, monsteraMat);
-      leaf.position.set(Math.cos(ang) * 0.34, 0.34 + (k % 3) * 0.14, Math.sin(ang) * 0.34);
-      leaf.rotation.set(-0.95 + (k % 2) * 0.25, ang, 0.2);
-      leaf.scale.set(1.15, 0.92, 1);
-      mg.add(leaf);
+    const leafCount = 9;
+    for (let k = 0; k < leafCount; k++) {
+      const ang = (k / leafCount) * Math.PI * 2 + mx * 0.7;
+      const petioleH = 0.34 + (k % 3) * 0.15;
+      const reach = 0.24 + (k % 3) * 0.10;
+      const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.010, 0.015, petioleH, 5), stemMat);
+      stem.position.set(Math.cos(ang) * reach * 0.45, petioleH * 0.48, Math.sin(ang) * reach * 0.45);
+      stem.rotation.order = 'YXZ';
+      stem.rotation.y = -ang + Math.PI / 2;
+      stem.rotation.x = 0.42;
+      mg.add(stem);
+
+      const blade = new THREE.Mesh(monsteraBladeGeo, monsteraMat);
+      blade.position.set(Math.cos(ang) * reach, petioleH * 0.88, Math.sin(ang) * reach);
+      blade.rotation.order = 'YXZ';
+      blade.rotation.y = -ang + Math.PI / 2;
+      blade.rotation.x = 0.92 + (k % 2) * 0.24;
+      const sc = 0.72 + (k % 3) * 0.18;
+      blade.scale.setScalar(sc);
+      blade.castShadow = true;
+      mg.add(blade);
     }
     scene.add(mg);
   }
 
-  // Plumeria & Coral/Gold Hibiscus blossom clusters along entry planters & boundary walls
-  for (let i = 0; i < 32; i++) {
-    const bx = -11.2 + i * 0.72;
-    if (bx > -3.2 && bx < -0.6) continue;
-    const isPlum = i % 3 === 0;
-    const mat = isPlum ? plumeriaMat : i % 3 === 1 ? hibiscusCoralMat : hibiscusGoldMat;
-    const bl = new THREE.Mesh(blossomGeo, mat);
-    bl.position.set(bx, 1.24 + (i % 3) * 0.14, 10.0 + (i % 2) * 0.72);
-    scene.add(bl);
-    if (isPlum) {
-      const core = new THREE.Mesh(new THREE.SphereGeometry(0.042, 5, 4), plumeriaCoreMat);
-      core.position.copy(bl.position).add(new THREE.Vector3(0, 0.04, 0));
-      scene.add(core);
+  // 3. Flowering Plumeria & Coral/Gold Hibiscus Woody Shrubs along entry planters & boundary edges
+  const floweringSpots: [number, number, number, 'plumeria' | 'coral' | 'gold', number][] = [
+    [-9.8, 0.85, 10.2, 'plumeria', 1.05],
+    [-7.4, 0.85, 10.4, 'coral', 0.92],
+    [-5.1, 0.85, 10.3, 'gold', 0.95],
+    [1.4, 0.85, 10.3, 'plumeria', 1.1],
+    [4.1, 0.85, 10.2, 'coral', 0.96],
+    [7.3, 0.85, 10.3, 'gold', 0.98],
+    [9.1, 0.85, 10.4, 'plumeria', 1.02],
+    [-16.5, 0.1, -16.4, 'coral', 1.12],
+    [22.4, 0.1, -16.5, 'plumeria', 1.15],
+    [12.4, 0.0, 14.2, 'plumeria', 1.38],
+    [-13.5, 0.0, 14.8, 'gold', 1.25],
+  ];
+  for (const [fx, fy, fz, kind, sc] of floweringSpots) {
+    const fg = new THREE.Group();
+    fg.position.set(fx, fy, fz);
+    const mat = kind === 'plumeria' ? plumeriaSprayMat : kind === 'coral' ? hibiscusCoralMat : hibiscusGoldMat;
+
+    // Multi-stemmed woody shrub base
+    for (let b = 0; b < 3; b++) {
+      const ang = (b / 3) * Math.PI * 2 + fx;
+      const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.036, 0.65 * sc, 6), woodyStemMat);
+      stem.position.set(Math.cos(ang) * 0.12, 0.30 * sc, Math.sin(ang) * 0.12);
+      stem.rotation.z = -Math.cos(ang) * 0.25;
+      stem.rotation.x = Math.sin(ang) * 0.25;
+      fg.add(stem);
     }
+
+    // 5 lush crossed & domed flowering leafy branch sprays
+    for (let k = 0; k < 5; k++) {
+      const ang = (k / 5) * Math.PI * 2 + fz * 0.4;
+      const spray = new THREE.Mesh(flowerSprayGeo, mat);
+      spray.position.set(Math.cos(ang) * 0.16 * sc, (0.36 + (k % 2) * 0.16) * sc, Math.sin(ang) * 0.16 * sc);
+      spray.rotation.order = 'YXZ';
+      spray.rotation.y = ang;
+      spray.rotation.x = k === 4 ? 1.18 : 0.48 + (k % 2) * 0.22;
+      spray.scale.setScalar(sc * (0.88 + (k % 3) * 0.1));
+      spray.castShadow = true;
+      fg.add(spray);
+    }
+    scene.add(fg);
   }
 }
 
@@ -597,6 +1442,9 @@ function createNeighborHomes(
     mats.copperRoof,
     new THREE.MeshStandardMaterial({ color: 0x3b484d, roughness: 0.52, metalness: 0.45 }),
   ];
+  const fasciaMat = new THREE.MeshStandardMaterial({ color: 0x3a2d22, roughness: 0.72 });
+  const mullionMat = new THREE.MeshStandardMaterial({ color: 0x26282a, roughness: 0.42, metalness: 0.45 });
+  const cedarPostMat = new THREE.MeshStandardMaterial({ color: 0x7c5335, roughness: 0.78 });
 
   const specs: { x: number; z: number; w: number; d: number; h: number; rotY: number; wi: number; ri: number }[] = [
     // West Velzyland beach flank (low-slung, well outside ocean sightlines)
@@ -629,29 +1477,101 @@ function createNeighborHomes(
     body.receiveShadow = true;
     g.add(body);
 
-    // Shaded teak lanai apron facing ocean (-Z)
-    const lanai = new THREE.Mesh(new THREE.BoxGeometry(sp.w * 0.82, 0.16, 2.4), mats.teakDeck);
-    lanai.position.set(0, 1.32, -sp.d / 2 - 1.1);
+    // Shaded teak lanai apron facing ocean (-Z) with warm wood posts, header beam & coastal railing
+    const lanaiW = sp.w * 0.86;
+    const lanaiD = 2.6;
+    const lanaiZ = -sp.d / 2 - lanaiD * 0.5;
+    const lanai = new THREE.Mesh(new THREE.BoxGeometry(lanaiW, 0.16, lanaiD), mats.teakDeck);
+    lanai.position.set(0, 1.32, lanaiZ);
+    lanai.receiveShadow = true;
     g.add(lanai);
 
-    // Overhanging Hawaiian hipped roof
+    // Warm cedar lanai posts & header beam
+    const postH = sp.h - 1.38;
+    const postZ = -sp.d / 2 - lanaiD + 0.18;
+    const postCount = 4;
+    for (let i = 0; i < postCount; i++) {
+      const px = -lanaiW * 0.46 + (i / (postCount - 1)) * lanaiW * 0.92;
+      const post = new THREE.Mesh(new THREE.BoxGeometry(0.16, postH, 0.16), cedarPostMat);
+      post.position.set(px, 1.38 + postH * 0.5, postZ);
+      post.castShadow = true;
+      g.add(post);
+    }
+    const headerBeam = new THREE.Mesh(new THREE.BoxGeometry(lanaiW + 0.25, 0.22, 0.20), cedarPostMat);
+    headerBeam.position.set(0, sp.h - 0.12, postZ);
+    g.add(headerBeam);
+
+    // Slim horizontal lanai handrail
+    const rail = new THREE.Mesh(new THREE.BoxGeometry(lanaiW, 0.06, 0.08), cedarPostMat);
+    rail.position.set(0, 2.34, postZ);
+    g.add(rail);
+
+    // Crisp overhanging roof soffit & dark cedar fascia eave box
+    const eaveW = sp.w + 1.8;
+    const eaveD = sp.d + 3.6;
+    const eaveZ = -0.65;
+    const soffit = new THREE.Mesh(new THREE.BoxGeometry(eaveW, 0.18, eaveD), cedarPostMat);
+    soffit.position.set(0, sp.h + 0.02, eaveZ);
+    soffit.castShadow = true;
+    g.add(soffit);
+    const fascia = new THREE.Mesh(new THREE.BoxGeometry(eaveW + 0.08, 0.22, eaveD + 0.08), fasciaMat);
+    fascia.position.set(0, sp.h + 0.10, eaveZ);
+    g.add(fascia);
+
+    // Overhanging Hawaiian hipped roof with ridge cap
     const roof = new THREE.Mesh(
-      new THREE.ConeGeometry(Math.max(sp.w, sp.d) * 0.78, 2.45, 4),
+      new THREE.ConeGeometry(Math.max(eaveW, eaveD) * 0.72, 2.25, 4),
       roofPalette[sp.ri]
     );
     roof.rotation.y = Math.PI / 4;
-    roof.scale.set(sp.w / Math.max(sp.w, sp.d), 1.0, (sp.d + 2.2) / Math.max(sp.w, sp.d));
-    roof.position.set(0, sp.h + 1.15, -0.35);
+    roof.scale.set(eaveW / Math.max(eaveW, eaveD), 1.0, eaveD / Math.max(eaveW, eaveD));
+    roof.position.set(0, sp.h + 1.26, eaveZ);
     roof.castShadow = true;
     g.add(roof);
 
-    // Warm interior windows (front & back)
-    const winW = sp.w * 0.68;
+    const ridgeCap = new THREE.Mesh(new THREE.BoxGeometry(sp.w * 0.34, 0.14, 0.18), fasciaMat);
+    ridgeCap.position.set(0, sp.h + 2.34, eaveZ);
+    g.add(ridgeCap);
+
+    // Framed architectural windows with dark mullions (front, back & side elevations)
+    const winW = sp.w * 0.72;
+    const winH = 1.85;
+    const winY = sp.h - 1.55;
     for (const wz of [-sp.d / 2 - 0.04, sp.d / 2 + 0.04]) {
-      const win = new THREE.Mesh(new THREE.PlaneGeometry(winW, 1.65), neighborWindowMat);
-      win.position.set(0, sp.h - 1.45, wz);
+      const win = new THREE.Mesh(new THREE.PlaneGeometry(winW, winH), neighborWindowMat);
+      win.position.set(0, winY, wz);
       if (wz < 0) win.rotation.y = Math.PI;
       g.add(win);
+
+      // Top & bottom window frames + 5 vertical mullions
+      const dir = wz < 0 ? -1 : 1;
+      for (const fy of [winY + winH * 0.5, winY - winH * 0.5]) {
+        const bar = new THREE.Mesh(new THREE.BoxGeometry(winW + 0.14, 0.08, 0.08), mullionMat);
+        bar.position.set(0, fy, wz + dir * 0.02);
+        g.add(bar);
+      }
+      for (let m = 0; m < 5; m++) {
+        const mx = -winW * 0.5 + (m / 4) * winW;
+        const mull = new THREE.Mesh(new THREE.BoxGeometry(0.06, winH, 0.08), mullionMat);
+        mull.position.set(mx, winY, wz + dir * 0.02);
+        g.add(mull);
+      }
+    }
+
+    // Side-elevation clerestory windows
+    const sideWinW = sp.d * 0.46;
+    for (const sx of [-sp.w / 2 - 0.04, sp.w / 2 + 0.04]) {
+      const sw = new THREE.Mesh(new THREE.PlaneGeometry(sideWinW, 1.15), neighborWindowMat);
+      sw.position.set(sx, winY + 0.25, 0);
+      sw.rotation.y = sx < 0 ? -Math.PI / 2 : Math.PI / 2;
+      g.add(sw);
+      const frame = new THREE.Mesh(new THREE.BoxGeometry(0.07, 1.22, sideWinW + 0.1), mullionMat);
+      frame.position.set(sx + (sx < 0 ? -0.01 : 0.01), winY + 0.25, 0);
+      // Thin center divider
+      const midDiv = new THREE.Mesh(new THREE.BoxGeometry(0.08, 1.18, 0.06), mullionMat);
+      midDiv.position.set(sx + (sx < 0 ? -0.02 : 0.02), winY + 0.25, 0);
+      g.add(midDiv);
+      void frame;
     }
 
     scene.add(g);

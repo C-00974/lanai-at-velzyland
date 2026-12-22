@@ -673,29 +673,411 @@ function createPopulatedBookcase(
   return g;
 }
 
-// Architectural glazed ceramic planter with sculpted tropical foliage
+// ============================================================================
+// PROCEDURAL ALPHA-TESTED PLANTER BOTANICALS (Areca/Kentia Palm, Monstera, Sprigs)
+// ============================================================================
+let _planterBotanicalCache: {
+  arecaMat: THREE.MeshStandardMaterial;
+  arecaBrightMat: THREE.MeshStandardMaterial;
+  arecaDepthMat: THREE.MeshDepthMaterial;
+  monsteraMat: THREE.MeshStandardMaterial;
+  monsteraDepthMat: THREE.MeshDepthMaterial;
+  sprigMat: THREE.MeshStandardMaterial;
+  caneMat: THREE.MeshStandardMaterial;
+  pebbleMat: THREE.MeshStandardMaterial;
+  potGeo: THREE.LatheGeometry;
+  arecaOuterGeo: THREE.BufferGeometry;
+  arecaInnerGeo: THREE.BufferGeometry;
+  monsteraGeo: THREE.BufferGeometry;
+  sprigGeo: THREE.BufferGeometry;
+  pebbleGeo: THREE.SphereGeometry;
+} | null = null;
+
+function createArecaFrondCanvasTexture(): THREE.CanvasTexture {
+  const size = 512;
+  const c = document.createElement('canvas');
+  c.width = size;
+  c.height = size;
+  const ctx = c.getContext('2d')!;
+  ctx.clearRect(0, 0, size, size);
+
+  const cx = size * 0.5;
+  // Slender arching central rachis
+  const rachisGrad = ctx.createLinearGradient(cx, size * 0.98, cx, size * 0.05);
+  rachisGrad.addColorStop(0, '#3a6627');
+  rachisGrad.addColorStop(0.5, '#4f8532');
+  rachisGrad.addColorStop(1, '#6ba442');
+  ctx.strokeStyle = rachisGrad;
+  ctx.lineWidth = 5;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(cx, size * 0.98);
+  ctx.lineTo(cx, size * 0.06);
+  ctx.stroke();
+
+  // 16 pairs of long, slender tapering pinnate Areca / Kentia leaflets
+  const pairs = 16;
+  for (let i = 0; i < pairs; i++) {
+    const t = i / (pairs - 1); // 0 = base, 1 = tip
+    const y = size * (0.86 - t * 0.78);
+    const env = Math.sin(Math.pow(t, 0.75) * Math.PI * 0.92 + 0.14);
+    const leafletLen = (72 + env * 148) * (1 - t * 0.22);
+    const leafletWid = 8.5 + env * 6.5;
+    const sweepUp = -0.34 - t * 0.52;
+
+    for (const side of [-1, 1]) {
+      ctx.save();
+      ctx.translate(cx, y);
+      ctx.scale(side, 1);
+      ctx.rotate(sweepUp);
+
+      const lg = ctx.createLinearGradient(0, 0, leafletLen, 0);
+      lg.addColorStop(0, i % 3 === 0 ? '#1d4f21' : '#245d26');
+      lg.addColorStop(0.55, i % 2 === 0 ? '#35792e' : '#3f8634');
+      lg.addColorStop(1, '#65a846');
+      ctx.fillStyle = lg;
+
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.quadraticCurveTo(leafletLen * 0.42, -leafletWid, leafletLen, -leafletWid * 0.12);
+      ctx.quadraticCurveTo(leafletLen * 0.45, leafletWid * 0.85, 0, 2.5);
+      ctx.closePath();
+      ctx.fill();
+
+      // Fine central midrib highlight
+      ctx.strokeStyle = 'rgba(176, 224, 128, 0.45)';
+      ctx.lineWidth = 1.1;
+      ctx.beginPath();
+      ctx.moveTo(3, 0);
+      ctx.lineTo(leafletLen * 0.88, -leafletWid * 0.1);
+      ctx.stroke();
+
+      ctx.restore();
+    }
+  }
+
+  // Terminal apical twin spear leaflets
+  for (const side of [-1, 1]) {
+    ctx.save();
+    ctx.translate(cx, size * 0.09);
+    ctx.scale(side, 1);
+    ctx.rotate(-1.28);
+    ctx.fillStyle = '#5a9b3d';
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.quadraticCurveTo(22, -6, 46, 0);
+    ctx.quadraticCurveTo(22, 6, 0, 0);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+function createPlanterMonsteraTexture(): THREE.CanvasTexture {
+  const size = 512;
+  const c = document.createElement('canvas');
+  c.width = size;
+  c.height = size;
+  const ctx = c.getContext('2d')!;
+  ctx.clearRect(0, 0, size, size);
+
+  const cx = size * 0.5;
+  const grad = ctx.createRadialGradient(cx, size * 0.45, 22, cx, size * 0.5, size * 0.48);
+  grad.addColorStop(0, '#194e1f');
+  grad.addColorStop(0.55, '#276828');
+  grad.addColorStop(1, '#398033');
+  ctx.fillStyle = grad;
+
+  ctx.beginPath();
+  ctx.moveTo(cx, size * 0.92);
+  ctx.bezierCurveTo(cx - 88, size * 0.96, cx - 206, size * 0.78, cx - 208, size * 0.50);
+  ctx.bezierCurveTo(cx - 208, size * 0.22, cx - 106, size * 0.07, cx, size * 0.04);
+  ctx.bezierCurveTo(cx + 106, size * 0.07, cx + 208, size * 0.22, cx + 208, size * 0.50);
+  ctx.bezierCurveTo(cx + 206, size * 0.78, cx + 88, size * 0.96, cx, size * 0.92);
+  ctx.closePath();
+  ctx.fill();
+
+  // Fenestration splits cut cleanly out of alpha
+  ctx.save();
+  ctx.globalCompositeOperation = 'destination-out';
+  for (const sp of [
+    { y: 0.26, len: 132, w: 16, tilt: -0.2 },
+    { y: 0.42, len: 162, w: 18, tilt: -0.1 },
+    { y: 0.58, len: 162, w: 18, tilt: 0.0 },
+    { y: 0.73, len: 128, w: 15, tilt: 0.14 },
+  ]) {
+    for (const side of [-1, 1]) {
+      ctx.save();
+      ctx.translate(cx + side * 222, size * sp.y);
+      ctx.rotate(side * sp.tilt);
+      ctx.beginPath();
+      ctx.moveTo(0, -sp.w * 0.72);
+      ctx.quadraticCurveTo(-side * sp.len * 0.65, -sp.w * 0.48, -side * sp.len, 0);
+      ctx.quadraticCurveTo(-side * sp.len * 0.65, sp.w * 0.48, 0, sp.w * 0.72);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+  }
+  ctx.restore();
+
+  ctx.strokeStyle = 'rgba(138, 204, 102, 0.58)';
+  ctx.lineWidth = 6.5;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(cx, size * 0.96);
+  ctx.lineTo(cx, size * 0.1);
+  ctx.stroke();
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+function createBotanicalSprigTexture(): THREE.CanvasTexture {
+  const w = 256;
+  const h = 512;
+  const c = document.createElement('canvas');
+  c.width = w;
+  c.height = h;
+  const ctx = c.getContext('2d')!;
+  ctx.clearRect(0, 0, w, h);
+
+  const cx = w * 0.5;
+  ctx.strokeStyle = '#3c6334';
+  ctx.lineWidth = 5;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(cx, h * 0.98);
+  ctx.quadraticCurveTo(cx + 12, h * 0.5, cx - 6, h * 0.08);
+  ctx.stroke();
+
+  for (let i = 0; i < 8; i++) {
+    const t = i / 7;
+    const y = h * (0.78 - t * 0.64);
+    const sx = cx + Math.sin(t * Math.PI) * 6;
+    for (const side of [-1, 1]) {
+      ctx.save();
+      ctx.translate(sx, y);
+      ctx.scale(side, 1);
+      ctx.rotate(-0.48 - t * 0.25);
+      const len = 46 - t * 14;
+      const wid = 20 - t * 5;
+      ctx.fillStyle = i % 2 === 0 ? '#3f7646' : '#538c56';
+      ctx.beginPath();
+      ctx.ellipse(len * 0.58, 0, len * 0.56, wid * 0.52, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+  }
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+function createCurvedPlanterFrondGeo(width: number, height: number, arch: number, cup: number): THREE.BufferGeometry {
+  const geo = new THREE.PlaneGeometry(width, height, 4, 8);
+  const pos = geo.attributes.position;
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i);
+    const y = Math.max(0, pos.getY(i) + height * 0.5); // base at y = 0 (clamp Float32 epsilon)
+    const t = Math.max(0, Math.min(1, y / height));
+    const zArch = -arch * Math.pow(t, 1.9) * height;
+    const yDroop = y - Math.pow(t, 2.6) * arch * height * 0.34;
+    const xNorm = Math.abs(x) / (width * 0.5);
+    const vCup = cup * (1 - xNorm) * width * Math.sin(t * Math.PI);
+    pos.setXYZ(i, x, yDroop, zArch + vCup);
+  }
+  geo.computeVertexNormals();
+  return geo;
+}
+
+function getPlanterBotanicalAssets() {
+  if (_planterBotanicalCache) return _planterBotanicalCache;
+
+  const arecaTex = createArecaFrondCanvasTexture();
+  const monsteraTex = createPlanterMonsteraTexture();
+  const sprigTex = createBotanicalSprigTexture();
+
+  const arecaMat = new THREE.MeshStandardMaterial({
+    map: arecaTex,
+    alphaTest: 0.42,
+    side: THREE.DoubleSide,
+    roughness: 0.50,
+    metalness: 0.02,
+  });
+  const arecaBrightMat = new THREE.MeshStandardMaterial({
+    map: arecaTex,
+    color: 0xf4ffe8,
+    alphaTest: 0.42,
+    side: THREE.DoubleSide,
+    roughness: 0.46,
+    metalness: 0.02,
+  });
+  const arecaDepthMat = new THREE.MeshDepthMaterial({
+    depthPacking: THREE.RGBADepthPacking,
+    map: arecaTex,
+    alphaTest: 0.42,
+  });
+
+  const monsteraMat = new THREE.MeshStandardMaterial({
+    map: monsteraTex,
+    alphaTest: 0.42,
+    side: THREE.DoubleSide,
+    roughness: 0.40,
+    metalness: 0.03,
+  });
+  const monsteraDepthMat = new THREE.MeshDepthMaterial({
+    depthPacking: THREE.RGBADepthPacking,
+    map: monsteraTex,
+    alphaTest: 0.42,
+  });
+
+  const sprigMat = new THREE.MeshStandardMaterial({
+    map: sprigTex,
+    alphaTest: 0.4,
+    side: THREE.DoubleSide,
+    roughness: 0.55,
+  });
+
+  // Sculpted architectural tapered ceramic vessel with subtle curved belly & rolled lip
+  const potGeo = new THREE.LatheGeometry(
+    [
+      new THREE.Vector2(0.0, 0.0),
+      new THREE.Vector2(0.185, 0.0),
+      new THREE.Vector2(0.195, 0.025),
+      new THREE.Vector2(0.215, 0.14),
+      new THREE.Vector2(0.258, 0.34),
+      new THREE.Vector2(0.285, 0.48),
+      new THREE.Vector2(0.292, 0.535),
+      new THREE.Vector2(0.275, 0.555),
+      new THREE.Vector2(0.252, 0.54),
+      new THREE.Vector2(0.246, 0.48),
+    ],
+    24
+  );
+
+  _planterBotanicalCache = {
+    arecaMat,
+    arecaBrightMat,
+    arecaDepthMat,
+    monsteraMat,
+    monsteraDepthMat,
+    sprigMat,
+    caneMat: new THREE.MeshStandardMaterial({ color: 0x456b2e, roughness: 0.65 }),
+    pebbleMat: new THREE.MeshStandardMaterial({ color: 0x3b3d3e, roughness: 0.78 }),
+    potGeo,
+    arecaOuterGeo: createCurvedPlanterFrondGeo(0.56, 1.08, 0.46, 0.12),
+    arecaInnerGeo: createCurvedPlanterFrondGeo(0.46, 0.96, 0.24, 0.10),
+    monsteraGeo: createCurvedPlanterFrondGeo(0.44, 0.48, 0.26, 0.08),
+    sprigGeo: createCurvedPlanterFrondGeo(0.13, 0.30, 0.18, 0.04),
+    pebbleGeo: new THREE.SphereGeometry(0.026, 7, 6),
+  };
+  return _planterBotanicalCache;
+}
+
+// Architectural glazed ceramic planter with lush Areca / Kentia parlor palm & split-leaf Monstera
 function createTropicalPlanter(acc: AccentPalette, potMat: THREE.Material, scale = 1): THREE.Group {
   const g = new THREE.Group();
-  const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.21, 0.54, 16), potMat);
-  pot.position.y = 0.27;
+  const assets = getPlanterBotanicalAssets();
+
+  const pot = new THREE.Mesh(assets.potGeo, potMat);
   pot.castShadow = true;
   pot.receiveShadow = true;
   g.add(pot);
-  const soil = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.25, 0.03, 14), acc.soilDark);
-  soil.position.y = 0.52;
+
+  // Dark potting soil mound
+  const soil = new THREE.Mesh(new THREE.CylinderGeometry(0.244, 0.238, 0.04, 18), acc.soilDark);
+  soil.position.y = 0.50;
+  soil.receiveShadow = true;
   g.add(soil);
 
-  // 7 arched tropical palm / bird-of-paradise leaves
-  const leafGeo = new THREE.PlaneGeometry(0.24, 0.72, 2, 4);
-  for (let i = 0; i < 7; i++) {
-    const ang = (i / 7) * Math.PI * 2 + (i % 2) * 0.2;
-    const tilt = 0.35 + (i % 3) * 0.18;
-    const leaf = new THREE.Mesh(leafGeo, i % 2 === 0 ? acc.foliageDeep : acc.foliageBright);
-    leaf.position.set(Math.cos(ang) * 0.18, 0.86 + (i % 2) * 0.12, Math.sin(ang) * 0.18);
-    leaf.rotation.set(tilt, -ang + Math.PI / 2, 0.1);
-    leaf.castShadow = true;
-    g.add(leaf);
+  // Top dressing of smooth volcanic Hawaiian river pebbles
+  for (let p = 0; p < 14; p++) {
+    const ang = p * 2.39996;
+    const rad = 0.055 + ((p * 0.037) % 0.165);
+    const peb = new THREE.Mesh(assets.pebbleGeo, assets.pebbleMat);
+    peb.position.set(Math.cos(ang) * rad, 0.522, Math.sin(ang) * rad);
+    peb.scale.set(1.15 + (p % 3) * 0.22, 0.52, 0.95 + ((p + 1) % 3) * 0.18);
+    peb.rotation.y = ang;
+    g.add(peb);
   }
+
+  // 4 slender clustered Areca palm canes rising out of the soil
+  for (let c = 0; c < 4; c++) {
+    const ang = (c / 4) * Math.PI * 2 + 0.4;
+    const h = 0.34 + (c % 2) * 0.10;
+    const cane = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.016, h, 7), assets.caneMat);
+    cane.position.set(Math.cos(ang) * 0.045, 0.51 + h * 0.46, Math.sin(ang) * 0.045);
+    cane.rotation.z = -Math.cos(ang) * 0.14;
+    cane.rotation.x = Math.sin(ang) * 0.14;
+    g.add(cane);
+  }
+
+  // Tier 1: 8 graceful outer cascading pinnate Areca / Kentia palm fronds
+  for (let i = 0; i < 8; i++) {
+    const ang = (i / 8) * Math.PI * 2 + (i % 2) * 0.18;
+    const frond = new THREE.Mesh(assets.arecaOuterGeo, i % 2 === 0 ? assets.arecaMat : assets.arecaBrightMat);
+    frond.customDepthMaterial = assets.arecaDepthMat;
+    frond.position.set(Math.cos(ang) * 0.04, 0.62 + (i % 2) * 0.06, Math.sin(ang) * 0.04);
+    frond.rotation.order = 'YXZ';
+    frond.rotation.y = -ang + Math.PI / 2;
+    frond.rotation.x = 0.36 + (i % 3) * 0.10;
+    frond.rotation.z = (i % 2 === 0 ? 1 : -1) * 0.08;
+    const sc = 0.88 + (i % 3) * 0.10;
+    frond.scale.setScalar(sc);
+    frond.castShadow = true;
+    g.add(frond);
+  }
+
+  // Tier 2: 6 upright central arching Areca palm spears for lush crown volume
+  for (let i = 0; i < 6; i++) {
+    const ang = (i / 6) * Math.PI * 2 + 0.52;
+    const frond = new THREE.Mesh(assets.arecaInnerGeo, i % 2 === 0 ? assets.arecaBrightMat : assets.arecaMat);
+    frond.customDepthMaterial = assets.arecaDepthMat;
+    frond.position.set(Math.cos(ang) * 0.025, 0.68 + (i % 2) * 0.08, Math.sin(ang) * 0.025);
+    frond.rotation.order = 'YXZ';
+    frond.rotation.y = -ang + Math.PI / 2;
+    frond.rotation.x = 0.14 + (i % 3) * 0.07;
+    const sc = 0.82 + (i % 3) * 0.09;
+    frond.scale.setScalar(sc);
+    frond.castShadow = true;
+    g.add(frond);
+  }
+
+  // Tier 3: 6 lower-tier curved split-leaf Monstera blades on slender petioles tucking around the rim
+  for (let i = 0; i < 6; i++) {
+    const ang = (i / 6) * Math.PI * 2 + 0.32;
+    const petioleH = 0.24 + (i % 2) * 0.08;
+    const petiole = new THREE.Mesh(new THREE.CylinderGeometry(0.007, 0.010, petioleH, 5), assets.caneMat);
+    petiole.position.set(Math.cos(ang) * 0.10, 0.52 + petioleH * 0.42, Math.sin(ang) * 0.10);
+    petiole.rotation.order = 'YXZ';
+    petiole.rotation.y = -ang + Math.PI / 2;
+    petiole.rotation.x = 0.58;
+    g.add(petiole);
+
+    const blade = new THREE.Mesh(assets.monsteraGeo, assets.monsteraMat);
+    blade.customDepthMaterial = assets.monsteraDepthMat;
+    blade.position.set(Math.cos(ang) * 0.18, 0.56 + petioleH * 0.72, Math.sin(ang) * 0.18);
+    blade.rotation.order = 'YXZ';
+    blade.rotation.y = -ang + Math.PI / 2;
+    blade.rotation.x = 0.86 + (i % 2) * 0.18;
+    const sc = 0.78 + (i % 3) * 0.12;
+    blade.scale.setScalar(sc);
+    blade.castShadow = true;
+    g.add(blade);
+  }
+
   g.scale.setScalar(scale);
   return g;
 }
@@ -1870,10 +2252,13 @@ export function buildFurniture(scene: THREE.Scene, mats: MaterialLibrary): Furni
   const bathVase = createCeramicVase(acc.ceramicTeal, 0.52);
   bathVase.position.set(16.95, U + 0.89, 5.68);
   root.add(bathVase);
+  const bathBotanical = getPlanterBotanicalAssets();
   for (let i = 0; i < 3; i++) {
-    const sprig = new THREE.Mesh(new THREE.PlaneGeometry(0.09, 0.24), i % 2 === 0 ? acc.foliageDeep : acc.foliageBright);
-    sprig.position.set(16.95 + (i - 1) * 0.05, U + 1.12, 5.68);
-    sprig.rotation.set(0.2, i * 0.9, (i - 1) * 0.3);
+    const sprig = new THREE.Mesh(bathBotanical.sprigGeo, bathBotanical.sprigMat);
+    sprig.position.set(16.95 + (i - 1) * 0.02, U + 1.05, 5.68);
+    sprig.rotation.order = 'YXZ';
+    sprig.rotation.y = i * 2.1 + 0.3;
+    sprig.rotation.x = 0.24 + (i % 2) * 0.14;
     root.add(sprig);
   }
   // Woven teak bath mat in front of dual vanities

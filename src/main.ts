@@ -1,4 +1,8 @@
 import * as THREE from 'three';
+import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { createMaterialLibrary } from './textures';
 import { buildEnvironment } from './environment';
 import { buildHouse } from './house';
@@ -14,7 +18,8 @@ const renderer = new THREE.WebGLRenderer({
   powerPreference: 'high-performance',
   preserveDrawingBuffer: true,
 });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+const initialPixelRatio = Math.min(window.devicePixelRatio, 2);
+renderer.setPixelRatio(initialPixelRatio);
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -33,16 +38,89 @@ const env = buildEnvironment(scene, renderer, mats);
 const house = buildHouse(scene, mats);
 const furniture = buildFurniture(scene, mats);
 
+// Refine sun shadow bias & penumbra softness for silky, acne-free interior architectural shadows
+scene.traverse((obj) => {
+  if (obj instanceof THREE.DirectionalLight && obj.castShadow) {
+    obj.shadow.bias = -0.00022;
+    obj.shadow.normalBias = 0.022;
+    obj.shadow.radius = 2.6;
+  }
+});
+
+// Arch-Viz Real-Time Post-Processing Pipeline:
+// HalfFloat HDR MSAA render target -> RenderPass -> time-tuned UnrealBloomPass -> OutputPass (ACES + sRGB)
+const isWebGL2 = renderer.capabilities.isWebGL2;
+const renderTarget = new THREE.WebGLRenderTarget(
+  Math.max(1, Math.floor(window.innerWidth * initialPixelRatio)),
+  Math.max(1, Math.floor(window.innerHeight * initialPixelRatio)),
+  {
+    type: THREE.HalfFloatType,
+    samples: isWebGL2 ? Math.min(4, renderer.capabilities.maxSamples) : 0,
+  }
+);
+
+const composer = new EffectComposer(renderer, renderTarget);
+composer.setPixelRatio(initialPixelRatio);
+composer.setSize(window.innerWidth, window.innerHeight);
+
+const renderPass = new RenderPass(scene, camera);
+composer.addPass(renderPass);
+
+const bloomPass = new UnrealBloomPass(
+  new THREE.Vector2(window.innerWidth, window.innerHeight),
+  0.16, // strength (updated per time preset)
+  0.35, // radius
+  0.96  // high luminance threshold so only true speculars & emissives glow
+);
+composer.addPass(bloomPass);
+
+const outputPass = new OutputPass();
+composer.addPass(outputPass);
+
+const BLOOM_PRESETS: Record<TimePreset, { threshold: number; strength: number; radius: number }> = {
+  midday: { threshold: 0.96, strength: 0.16, radius: 0.35 },
+  golden: { threshold: 0.90, strength: 0.26, radius: 0.48 },
+  twilight: { threshold: 0.85, strength: 0.34, radius: 0.56 },
+};
+
+function applyBloomPreset(preset: TimePreset) {
+  const cfg = BLOOM_PRESETS[preset];
+  bloomPass.threshold = cfg.threshold;
+  bloomPass.strength = cfg.strength;
+  bloomPass.radius = cfg.radius;
+}
+
+// Wrap environment controller so UI buttons & programmatic time switches keep bloom synced
+const envController = {
+  ...env,
+  applyTimePreset(preset: TimePreset) {
+    env.applyTimePreset(preset);
+    applyBloomPreset(preset);
+  },
+};
+applyBloomPreset('midday');
+
+function renderFrame() {
+  composer.render();
+}
+
 let uiRef: ReturnType<typeof initUI> | null = null;
 const nav = createNavigation(camera, scene, renderer.domElement, (vp) => {
   uiRef?.highlightViewpoint(vp);
 });
-uiRef = initUI(nav, env, house);
+uiRef = initUI(nav, envController, house);
 
 window.addEventListener('resize', () => {
-  camera.aspect = window.innerWidth / window.innerHeight;
+  const w = window.innerWidth;
+  const h = window.innerHeight;
+  const pr = Math.min(window.devicePixelRatio, 2);
+  camera.aspect = w / h;
   camera.updateProjectionMatrix();
-  renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.setPixelRatio(pr);
+  renderer.setSize(w, h);
+  composer.setPixelRatio(pr);
+  composer.setSize(w, h);
+  bloomPass.resolution.set(w, h);
 });
 
 // Programmatic verification & showcase hook
@@ -74,15 +152,15 @@ window.__LANAI__ = {
       nav.setMode('walk');
       nav.setCameraImmediate(cam.pos, cam.target);
     }
-    renderer.render(scene, camera);
+    renderFrame();
   },
   setTime(t) {
-    env.applyTimePreset(t);
-    renderer.render(scene, camera);
+    envController.applyTimePreset(t);
+    renderFrame();
   },
   setMode(m) {
     nav.setMode(m);
-    renderer.render(scene, camera);
+    renderFrame();
   },
   setSliders(open) {
     house.setSlidersOpen(open);
@@ -92,7 +170,7 @@ window.__LANAI__ = {
   },
   setHotspots(visible) {
     nav.setHotspotsVisible(visible);
-    renderer.render(scene, camera);
+    renderFrame();
   },
 };
 
@@ -111,7 +189,7 @@ function animate() {
   nav.update(dt, elapsed);
   uiRef?.updateFloorPlanCursor();
 
-  renderer.render(scene, camera);
+  renderFrame();
 
   frameCount++;
   if (frameCount === 3) {

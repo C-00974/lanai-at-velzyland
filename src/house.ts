@@ -47,14 +47,14 @@ function buildKnifePlateJoint(
 ) {
   const g = new THREE.Group();
   g.position.set(x, y, z);
-  // Vertical knife plate & horizontal bearing seat
-  addBox(g, 0.34, 0.44, 0.34, 0, 0.04, 0, mats.darkSteel);
-  addBox(g, 0.44, 0.03, 0.44, 0, -0.17, 0, mats.darkSteel);
-  // Side flitch plates + 4x2 hex bolt bosses on east/west faces
-  for (const sx of [-0.18, 0.18]) {
-    addBox(g, 0.02, 0.36, 0.46, sx, 0.08, 0, mats.darkSteel, false, false);
+  // Horizontal bearing plate seated flush on top of column, vertical saddle wrapping beam
+  addBox(g, 0.46, 0.032, 0.46, 0, -0.02, 0, mats.darkSteel);
+  addBox(g, 0.32, 0.38, 0.34, 0, 0.18, 0, mats.darkSteel);
+  // Side flitch plates + 3x2 hex bolt bosses on east/west faces
+  for (const sx of [-0.165, 0.165]) {
+    addBox(g, 0.022, 0.34, 0.44, sx, 0.18, 0, mats.darkSteel, false, false);
     for (const bz of [-0.14, 0, 0.14]) {
-      for (const by of [0.0, 0.16]) {
+      for (const by of [0.10, 0.26]) {
         const bolt = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.024, 6), mats.stainlessSteel);
         bolt.rotation.z = Math.PI / 2;
         bolt.position.set(sx + Math.sign(sx) * 0.012, by, bz);
@@ -604,138 +604,43 @@ function buildSlidingDoor(
 function buildYStaircase(parent: THREE.Object3D, mats: MaterialLibrary) {
   const g = new THREE.Group();
   const baseY = LEVELS.MAIN;
-  const rise = (LEVELS.UPPER - LEVELS.MAIN) / 19; // 0.16844 m exact
+  const upperY = LEVELS.UPPER;
+  const rise = (upperY - baseY) / 19; // 0.16844 m exact
 
-  const buildBranch = (pts: [number, number, number][], treadW: number, addBaseBlocks = false) => {
-    const spinePtsLeft: THREE.Vector3[] = [];
-    const spinePtsRight: THREE.Vector3[] = [];
-    const railPtsL: THREE.Vector3[] = [];
-    const railPtsR: THREE.Vector3[] = [];
-    const glassBotL: THREE.Vector3[] = [];
-    const glassBotR: THREE.Vector3[] = [];
+  type StairPt = [number, number, number];
+  interface ComputedStep {
+    px: number;
+    pz: number;
+    y: number;
+    angle: number;
+    perpX: number;
+    perpZ: number;
+    halfW: number;
+    minusBot: THREE.Vector3;
+    plusBot: THREE.Vector3;
+    minusTop: THREE.Vector3;
+    plusTop: THREE.Vector3;
+    spineL: THREE.Vector3;
+    spineR: THREE.Vector3;
+  }
 
-    for (let i = 0; i < pts.length; i++) {
-      const [px, pz, stepNum] = pts[i];
-      const next = pts[Math.min(i + 1, pts.length - 1)];
-      const prev = pts[Math.max(i - 1, 0)];
-      const angle = Math.atan2(next[0] - prev[0], next[1] - prev[1]);
-      const y = baseY + stepNum * rise;
-
-      // Sculpted open-riser thick solid wood tread (85 mm thick with beveled nosing)
-      const tread = new THREE.Mesh(new THREE.BoxGeometry(treadW, 0.085, 0.36), mats.interiorWood);
-      tread.position.set(px, y - 0.042, pz);
-      tread.rotation.y = angle;
-      tread.castShadow = true;
-      tread.receiveShadow = true;
-      g.add(tread);
-
-      const perpX = Math.cos(angle);
-      const perpZ = -Math.sin(angle);
-
-      // Twin floor anchor plinth blocks beneath T1A / T1B (matches Levy_Stairs_View1 & View2!)
-      if (addBaseBlocks && i === 0) {
-        for (const s of [-0.36, 0.36]) {
-          const blk = new THREE.Mesh(new THREE.BoxGeometry(0.18, y - baseY, 0.28), mats.glulam);
-          blk.position.set(px + perpX * s, baseY + (y - baseY) / 2 - 0.04, pz + perpZ * s);
-          blk.rotation.y = angle;
-          blk.castShadow = true;
-          g.add(blk);
-        }
-      }
-
-      // Twin curved 10x10 glulam stringers (left & right offset +-0.32 m beneath treads!)
-      const stOff = Math.min(0.34, treadW * 0.26);
-      spinePtsLeft.push(new THREE.Vector3(px - perpX * stOff, y - 0.16, pz - perpZ * stOff));
-      spinePtsRight.push(new THREE.Vector3(px + perpX * stOff, y - 0.16, pz + perpZ * stOff));
-
-      // Outer & inner handrail / glass balustrade paths
-      const halfW = treadW * 0.5 + 0.025;
-      railPtsL.push(new THREE.Vector3(px - perpX * halfW, y + 0.96, pz - perpZ * halfW));
-      railPtsR.push(new THREE.Vector3(px + perpX * halfW, y + 0.96, pz + perpZ * halfW));
-      glassBotL.push(new THREE.Vector3(px - perpX * halfW, y - 0.03, pz - perpZ * halfW));
-      glassBotR.push(new THREE.Vector3(px + perpX * halfW, y - 0.03, pz + perpZ * halfW));
-
-      // Cylindrical stainless standoff pucks (2 per tread edge!)
-      for (const side of [-1, 1]) {
-        const sx = px + side * perpX * halfW;
-        const sz = pz + side * perpZ * halfW;
-        const puck = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.055, 10), mats.stainlessSteel);
-        puck.position.set(sx, y - 0.035, sz);
-        puck.rotation.z = Math.PI / 2;
-        puck.rotation.y = angle;
-        g.add(puck);
-      }
-    }
-
-    // Build TWIN curved 10x10 glulam stringer beams
-    for (const sp of [spinePtsLeft, spinePtsRight]) {
-      if (sp.length >= 2) {
-        const curve = new THREE.CatmullRomCurve3(sp);
-        const tube = new THREE.Mesh(new THREE.TubeGeometry(curve, 36, 0.095, 8, false), mats.glulam);
-        tube.castShadow = true;
-        g.add(tube);
-      }
-    }
-
-    // Build continuous curved wood handrail + recessed warm LED underside glow + laminated glass panels
-    const addGuardSide = (topPts: THREE.Vector3[], botPts: THREE.Vector3[]) => {
-      if (topPts.length < 2) return;
-      const topCurve = new THREE.CatmullRomCurve3(topPts);
-      // Continuous round wood handrail
-      const rail = new THREE.Mesh(new THREE.TubeGeometry(topCurve, 44, 0.034, 12, false), mats.interiorWood);
-      rail.castShadow = true;
-      g.add(rail);
-
-      // Integrated recessed warm LED strip under handrail (Levy_Stairs_View3!)
-      const ledPts = topPts.map((p) => new THREE.Vector3(p.x, p.y - 0.032, p.z));
-      const ledCurve = new THREE.CatmullRomCurve3(ledPts);
-      const led = new THREE.Mesh(new THREE.TubeGeometry(ledCurve, 36, 0.009, 6, false), mats.coveGlow);
-      g.add(led);
-
-      // Smooth laminated glass balustrade segments following the stair curve
-      for (let i = 0; i < topPts.length - 1; i++) {
-        const a0 = botPts[i];
-        const a1 = botPts[i + 1];
-        const b0 = topPts[i];
-        const b1 = topPts[i + 1];
-        const segLen = Math.hypot(a1.x - a0.x, a1.z - a0.z);
-        if (segLen < 0.02) continue;
-        const midX = (a0.x + a1.x) / 2;
-        const midZ = (a0.z + a1.z) / 2;
-        const midY = (a0.y + a1.y + b0.y + b1.y) / 4;
-        const panelH = ((b0.y - a0.y) + (b1.y - a1.y)) / 2 - 0.04;
-        const ang = Math.atan2(a1.x - a0.x, a1.z - a0.z);
-        const panel = new THREE.Mesh(new THREE.BoxGeometry(0.016, panelH, segLen + 0.04), mats.balustradeGlass);
-        panel.position.set(midX, midY, midZ);
-        panel.rotation.y = ang;
-        g.add(panel);
-      }
-    };
-
-    addGuardSide(railPtsL, glassBotL);
-    addGuardSide(railPtsR, glassBotR);
-  };
-
-  // Branch A (T1A..T5A): curved entry from Hallway 17 / West Atrium
-  buildBranch([
+  const branchAPts: StairPt[] = [
     [0.85, 3.65, 1],
     [1.32, 3.45, 2],
     [1.82, 3.22, 3],
     [2.34, 3.04, 4],
     [2.88, 2.94, 5],
-  ], 1.24, true);
+  ];
 
-  // Branch B (T1B..T5B): curved entry from Living Room 22 / North Atrium
-  buildBranch([
+  const branchBPts: StairPt[] = [
     [2.65, 0.85, 1],
     [2.82, 1.32, 2],
     [3.04, 1.82, 3],
     [3.24, 2.34, 4],
     [3.38, 2.86, 5],
-  ], 1.24, true);
+  ];
 
-  // Shared Convergence Platform (T6) + Curved Upper Flight (T7..T18) to Upper Gallery (7.25, 4.12)
-  buildBranch([
+  const upperPts: StairPt[] = [
     [3.42, 3.05, 6],
     [3.88, 3.38, 7],
     [4.28, 3.74, 8],
@@ -749,7 +654,312 @@ function buildYStaircase(parent: THREE.Object3D, mats: MaterialLibrary) {
     [7.04, 4.15, 16],
     [7.16, 4.12, 17],
     [7.25, 4.12, 18],
-  ], 1.36, false);
+  ];
+
+  const addStandoffPuck = (x: number, y: number, z: number, angle: number, side: number, perpX: number, perpZ: number) => {
+    // Spacer barrel anchored into tread edge + brushed stainless outer cap disc
+    const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.052, 12), mats.stainlessSteel);
+    barrel.position.set(x - side * perpX * 0.014, y, z - side * perpZ * 0.014);
+    barrel.rotation.z = Math.PI / 2;
+    barrel.rotation.y = angle;
+    g.add(barrel);
+
+    const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.014, 14), mats.stainlessSteel);
+    cap.position.set(x + side * perpX * 0.012, y, z + side * perpZ * 0.012);
+    cap.rotation.z = Math.PI / 2;
+    cap.rotation.y = angle;
+    g.add(cap);
+  };
+
+  const buildFlightGeometry = (
+    pts: StairPt[],
+    treadW: number,
+    addBaseBlocks: boolean,
+    puckSides: (i: number) => number[]
+  ): ComputedStep[] => {
+    const steps: ComputedStep[] = [];
+    const halfW = treadW * 0.5 + 0.022;
+    const stOff = Math.min(0.34, treadW * 0.26);
+
+    for (let i = 0; i < pts.length; i++) {
+      const [px, pz, stepNum] = pts[i];
+      const next = pts[Math.min(i + 1, pts.length - 1)];
+      const prev = pts[Math.max(i - 1, 0)];
+      const angle = Math.atan2(next[0] - prev[0], next[1] - prev[1]);
+      const y = baseY + stepNum * rise;
+      const perpX = Math.cos(angle);
+      const perpZ = -Math.sin(angle);
+
+      // Sculpted open-riser thick solid wood tread (85 mm thick)
+      const tread = new THREE.Mesh(new THREE.BoxGeometry(treadW, 0.085, 0.36), mats.interiorWood);
+      tread.position.set(px, y - 0.042, pz);
+      tread.rotation.y = angle;
+      tread.castShadow = true;
+      tread.receiveShadow = true;
+      g.add(tread);
+
+      // Twin floor anchor plinth blocks beneath T1A / T1B (matches Levy_Stairs_View1 & View2)
+      if (addBaseBlocks && i === 0) {
+        for (const s of [-0.36, 0.36]) {
+          const blk = new THREE.Mesh(new THREE.BoxGeometry(0.18, y - baseY, 0.30), mats.glulam);
+          blk.position.set(px + perpX * s, baseY + (y - baseY) / 2 - 0.04, pz + perpZ * s);
+          blk.rotation.y = angle;
+          blk.castShadow = true;
+          blk.receiveShadow = true;
+          g.add(blk);
+        }
+      }
+
+      const minusBot = new THREE.Vector3(px - perpX * halfW, y - 0.045, pz - perpZ * halfW);
+      const plusBot = new THREE.Vector3(px + perpX * halfW, y - 0.045, pz + perpZ * halfW);
+      const minusTop = new THREE.Vector3(px - perpX * halfW, y + 0.955, pz - perpZ * halfW);
+      const plusTop = new THREE.Vector3(px + perpX * halfW, y + 0.955, pz + perpZ * halfW);
+
+      for (const side of puckSides(i)) {
+        const sx = px + side * perpX * halfW;
+        const sz = pz + side * perpZ * halfW;
+        addStandoffPuck(sx, y - 0.042, sz, angle, side, perpX, perpZ);
+      }
+
+      steps.push({
+        px,
+        pz,
+        y,
+        angle,
+        perpX,
+        perpZ,
+        halfW,
+        minusBot,
+        plusBot,
+        minusTop,
+        plusTop,
+        spineL: new THREE.Vector3(px - perpX * stOff, y - 0.15, pz - perpZ * stOff),
+        spineR: new THREE.Vector3(px + perpX * stOff, y - 0.15, pz + perpZ * stOff),
+      });
+    }
+
+    return steps;
+  };
+
+  // Build treads & tread-edge standoffs for both lower branches and upper flight
+  // Inner side standoffs stop before the V-merge (T1A..T4A and T1B..T3B) so none float inside the merged deck
+  const stepsA = buildFlightGeometry(branchAPts, 1.24, true, (i) => (i <= 3 ? [-1, 1] : [-1]));
+  const stepsB = buildFlightGeometry(branchBPts, 1.24, true, (i) => (i <= 2 ? [-1, 1] : [1]));
+  const stepsU = buildFlightGeometry(upperPts, 1.36, false, (i) => (i === 0 ? [-1] : [-1, 1]));
+
+  // Build continuous TWIN curved 10x10 glulam stringers anchored from floor plinths through T6 to upper landing
+  const buildStringer = (pts: THREE.Vector3[], segments = 48) => {
+    const curve = new THREE.CatmullRomCurve3(pts, false, 'centripetal', 0.5);
+    const tube = new THREE.Mesh(new THREE.TubeGeometry(curve, segments, 0.092, 10, false), mats.glulam);
+    tube.castShadow = true;
+    tube.receiveShadow = true;
+    g.add(tube);
+  };
+  const floorAnchorA_L = stepsA[0].spineL.clone().setY(baseY + 0.04);
+  const floorAnchorA_R = stepsA[0].spineR.clone().setY(baseY + 0.04);
+  const floorAnchorB_L = stepsB[0].spineL.clone().setY(baseY + 0.04);
+  const floorAnchorB_R = stepsB[0].spineR.clone().setY(baseY + 0.04);
+  buildStringer([floorAnchorA_L, ...stepsA.map((s) => s.spineL), stepsU[0].spineL], 32);
+  buildStringer([floorAnchorA_R, ...stepsA.map((s) => s.spineR), stepsU[0].spineR], 32);
+  buildStringer([floorAnchorB_L, ...stepsB.map((s) => s.spineL), stepsU[0].spineL], 32);
+  buildStringer([floorAnchorB_R, ...stepsB.map((s) => s.spineR), stepsU[0].spineR], 32);
+  buildStringer(stepsU.map((s) => s.spineL), 48);
+  buildStringer(stepsU.map((s) => s.spineR), 48);
+
+  // Helper: smooth extruded curved laminated glass ribbon between botCurve & topCurve (zero gaps, zero stepped boxes!)
+  const createCurvedGlassRibbon = (
+    botCurve: THREE.CatmullRomCurve3,
+    topCurve: THREE.CatmullRomCurve3,
+    segments: number,
+    thickness = 0.016
+  ): THREE.BufferGeometry => {
+    const halfT = thickness * 0.5;
+    const positions: number[] = [];
+    const indices: number[] = [];
+    const bPts: THREE.Vector3[] = [];
+    const tPts: THREE.Vector3[] = [];
+    const normalsXZ: THREE.Vector3[] = [];
+
+    for (let i = 0; i <= segments; i++) {
+      const u = i / segments;
+      const b = botCurve.getPoint(u);
+      const t = topCurve.getPoint(u);
+      const tan = botCurve.getTangent(u);
+      // Horizontal outward normal perpendicular to tangent and world +Y
+      const n = new THREE.Vector3(-tan.z, 0, tan.x);
+      if (n.lengthSq() < 1e-6) n.set(1, 0, 0);
+      else n.normalize();
+      bPts.push(b);
+      tPts.push(t);
+      normalsXZ.push(n);
+
+      // 4 vertices per cross-section slice: 0=bot+n, 1=top+n, 2=top-n, 3=bot-n
+      positions.push(
+        b.x + n.x * halfT, b.y, b.z + n.z * halfT,
+        t.x + n.x * halfT, t.y, t.z + n.z * halfT,
+        t.x - n.x * halfT, t.y, t.z - n.z * halfT,
+        b.x - n.x * halfT, b.y, b.z - n.z * halfT
+      );
+    }
+
+    const pushQuad = (a: number, b: number, c: number, d: number) => {
+      indices.push(a, b, c, a, c, d);
+    };
+
+    for (let i = 0; i < segments; i++) {
+      const base = i * 4;
+      const next = (i + 1) * 4;
+      // Front face (+n), Back face (-n), Top edge, Bottom edge
+      pushQuad(base + 0, next + 0, next + 1, base + 1);
+      pushQuad(base + 2, next + 2, next + 3, base + 3);
+      pushQuad(base + 1, next + 1, next + 2, base + 2);
+      pushQuad(base + 3, next + 3, next + 0, base + 0);
+    }
+    // Start & end caps
+    pushQuad(0, 1, 2, 3);
+    const last = segments * 4;
+    pushQuad(last + 3, last + 2, last + 1, last + 0);
+
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    geo.setIndex(indices);
+    geo.computeVertexNormals();
+    return geo;
+  };
+
+  // Helper: grounded vertical stainless & wood-capped end-post / newel connecting tread/slab up into handrail
+  const addEndNewel = (botPt: THREE.Vector3, topPt: THREE.Vector3, groundY: number) => {
+    const postBotY = Math.min(botPt.y - 0.04, groundY);
+    const postH = topPt.y - postBotY;
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.020, postH, 12), mats.stainlessSteel);
+    post.position.set(botPt.x, postBotY + postH * 0.5, botPt.z);
+    post.castShadow = true;
+    g.add(post);
+
+    // Base escutcheon flange seated on tread / slab
+    const flange = new THREE.Mesh(new THREE.CylinderGeometry(0.044, 0.048, 0.022, 16), mats.stainlessSteel);
+    flange.position.set(botPt.x, postBotY + 0.011, botPt.z);
+    g.add(flange);
+
+    // Rounded wood handrail end-cap sphere seated cleanly atop newel
+    const cap = new THREE.Mesh(new THREE.SphereGeometry(0.036, 12, 10), mats.interiorWood);
+    cap.position.copy(topPt);
+    cap.castShadow = true;
+    g.add(cap);
+  };
+
+  // Helper: continuous curved wood handrail + recessed warm underside LED + smooth curved laminated glass ribbon + panel seams
+  const buildContinuousGuard = (
+    topPts: THREE.Vector3[],
+    botPts: THREE.Vector3[],
+    segments: number,
+    seamCount: number,
+    startGroundY: number,
+    endGroundY: number
+  ) => {
+    const topCurve = new THREE.CatmullRomCurve3(topPts, false, 'centripetal', 0.5);
+    const botCurve = new THREE.CatmullRomCurve3(botPts, false, 'centripetal', 0.5);
+
+    // 1. Continuous curved round wood handrail
+    const rail = new THREE.Mesh(new THREE.TubeGeometry(topCurve, segments, 0.034, 14, false), mats.interiorWood);
+    rail.castShadow = true;
+    g.add(rail);
+
+    // 2. Recessed warm LED strip tucked cleanly inside underside of handrail (trimmed 2% at ends so it never pokes out)
+    const ledSamples: THREE.Vector3[] = [];
+    const ledSteps = Math.max(24, Math.floor(segments * 0.75));
+    for (let i = 0; i <= ledSteps; i++) {
+      const u = 0.018 + (i / ledSteps) * 0.964;
+      const p = topCurve.getPoint(u);
+      ledSamples.push(new THREE.Vector3(p.x, p.y - 0.030, p.z));
+    }
+    const ledCurve = new THREE.CatmullRomCurve3(ledSamples, false, 'centripetal', 0.5);
+    const led = new THREE.Mesh(new THREE.TubeGeometry(ledCurve, ledSteps, 0.008, 8, false), mats.coveGlow);
+    g.add(led);
+
+    // 3. Smooth curved laminated glass balustrade ribbon tucked cleanly into handrail underside & tread edges
+    const glassTopPts = topPts.map((p) => new THREE.Vector3(p.x, p.y - 0.016, p.z));
+    const glassTopCurve = new THREE.CatmullRomCurve3(glassTopPts, false, 'centripetal', 0.5);
+    const glassGeo = createCurvedGlassRibbon(botCurve, glassTopCurve, segments, 0.016);
+    const glassMesh = new THREE.Mesh(glassGeo, mats.balustradeGlass);
+    g.add(glassMesh);
+
+    // 4. Subtle vertical stainless glass-panel joint lines matching curved laminated panel segments (Levy_Stairs_View1–3)
+    for (let s = 1; s < seamCount; s++) {
+      const u = s / seamCount;
+      const bp = botCurve.getPoint(u);
+      const tp = glassTopCurve.getPoint(u);
+      const h = tp.y - bp.y;
+      const seam = new THREE.Mesh(new THREE.CylinderGeometry(0.0045, 0.0045, h, 6), mats.stainlessSteel);
+      seam.position.set((bp.x + tp.x) * 0.5, (bp.y + tp.y) * 0.5, (bp.z + tp.z) * 0.5);
+      g.add(seam);
+    }
+
+    // 5. Grounded start & end newel posts with rounded wood handrail caps
+    addEndNewel(botPts[0], topPts[0], startGroundY);
+    addEndNewel(botPts[botPts.length - 1], topPts[topPts.length - 1], endGroundY);
+  };
+
+  // Upper landing return points seated on Upper Gallery floor (LEVELS.UPPER = 5.6388)
+  const upperEndMinusBot = new THREE.Vector3(7.46, upperY, 4.825);
+  const upperEndMinusTop = new THREE.Vector3(7.46, upperY + 0.96, 4.825);
+  const upperEndPlusBot = new THREE.Vector3(7.46, upperY, 3.415);
+  const upperEndPlusTop = new THREE.Vector3(7.46, upperY + 0.96, 3.415);
+
+  // GUARD 1: Continuous South/Inland Outer Guard — T1A..T5A (minus) -> T6..T18 (minus) -> Upper Gallery Landing
+  const outerATop = [
+    ...stepsA.map((s) => s.minusTop),
+    ...stepsU.map((s) => s.minusTop),
+    upperEndMinusTop,
+  ];
+  const outerABot = [
+    ...stepsA.map((s) => s.minusBot),
+    ...stepsU.map((s) => s.minusBot),
+    upperEndMinusBot,
+  ];
+  buildContinuousGuard(outerATop, outerABot, 88, 9, baseY + rise - 0.085, upperY);
+
+  // GUARD 2: Continuous North/Ocean Outer Guard — T1B..T5B (plus) -> smooth transition -> T7..T18 (plus) -> Upper Gallery Landing
+  const transPlusBot = new THREE.Vector3(4.14, baseY + 6 * rise - 0.045, 2.75);
+  const transPlusTop = new THREE.Vector3(4.14, baseY + 6 * rise + 0.955, 2.75);
+  const outerBTop = [
+    ...stepsB.map((s) => s.plusTop),
+    transPlusTop,
+    ...stepsU.slice(1).map((s) => s.plusTop),
+    upperEndPlusTop,
+  ];
+  const outerBBot = [
+    ...stepsB.map((s) => s.plusBot),
+    transPlusBot,
+    ...stepsU.slice(1).map((s) => s.plusBot),
+    upperEndPlusBot,
+  ];
+  buildContinuousGuard(outerBTop, outerBBot, 88, 9, baseY + rise - 0.085, upperY);
+
+  // GUARD 3: Iconic Sculpted Inner Arch Guard — T1A..T4A (plus) -> sculpted V-crotch saddle arch -> T3B..T1B (minus)
+  const archApexBot = new THREE.Vector3(2.40, baseY + 4.75 * rise - 0.045, 2.26);
+  const archApexTop = new THREE.Vector3(2.40, baseY + 5.15 * rise + 0.955, 2.26);
+  const innerArchTop = [
+    stepsA[0].plusTop,
+    stepsA[1].plusTop,
+    stepsA[2].plusTop,
+    stepsA[3].plusTop,
+    archApexTop,
+    stepsB[2].minusTop,
+    stepsB[1].minusTop,
+    stepsB[0].minusTop,
+  ];
+  const innerArchBot = [
+    stepsA[0].plusBot,
+    stepsA[1].plusBot,
+    stepsA[2].plusBot,
+    stepsA[3].plusBot,
+    archApexBot,
+    stepsB[2].minusBot,
+    stepsB[1].minusBot,
+    stepsB[0].minusBot,
+  ];
+  buildContinuousGuard(innerArchTop, innerArchBot, 64, 6, baseY + rise - 0.085, baseY + rise - 0.085);
 
   // 12" High Coral-Stone Planter Wall under the stairs (A010 Detail 4: "12" HIGH CORAL STONE WALL PLANTER UNDER STAIRS")
   addBox(g, 2.4, 0.305, 1.25, 4.65, baseY + 0.152, 3.95, mats.coralStone);
@@ -978,9 +1188,9 @@ export function buildHouse(scene: THREE.Scene, mats: MaterialLibrary): HouseSyst
     buildCoralColumn(root, x, F, mainCeilY, 0.0, 0.54, mats);
     buildCoralColumn(root, x, F, mainCeilY, 6.096, 0.54, mats);
   }
-  // Oceanfront board-formed concrete corner columns
-  for (const cx of [-0.1, 6.096, 12.192, 18.29]) {
-    addBox(root, 0.52, 3.08, 0.52, cx, F + 1.54, -10.35, mats.concrete);
+  // Oceanfront board-formed concrete corner columns (aligned cleanly with glulam grid & knife-plate seats)
+  for (const cx of [0.0, 6.096, 12.192, 18.29]) {
+    addBox(root, 0.52, 3.05, 0.52, cx, F + 1.525, -10.35, mats.concrete);
   }
 
   // Deep Cantilevered Douglas-Fir Glulam Beams + Bolted Dark-Steel Knife-Plate Connectors (A013/A014)
