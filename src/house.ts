@@ -491,10 +491,13 @@ function buildCoralColumn(
 ) {
   const h = yTop - yBottom;
   addBox(parent, size, h, depth, x, yBottom + h / 2, z, mats.coralStone);
-  // Two-tier honed coral-stone base plinth + crisp 16 mm dark-bronze shadow-reveal trim (A013)
-  addBox(parent, size + 0.085, 0.075, depth + 0.085, x, yBottom + 0.0375, z, mats.coralStone);
-  addBox(parent, size + 0.048, 0.032, depth + 0.048, x, yBottom + 0.091, z, mats.coralStone);
-  addBox(parent, size + 0.022, 0.016, depth + 0.022, x, yBottom + 0.115, z, mats.bronzeMetal, false, false);
+  // Round 25: Crisp 22 mm dark-bronze flush architectural base-shoe shadow-gap reveal where coral column meets hardwood floor (A013)
+  addBox(parent, size + 0.096, 0.022, depth + 0.096, x, yBottom + 0.011, z, mats.bronzeMetal, false, true);
+  addBox(parent, size + 0.068, 0.012, depth + 0.068, x, yBottom + 0.026, z, mats.darkSteel, false, false);
+  // Two-tier honed coral-stone base plinth + crisp 16 mm dark-bronze upper shadow-reveal trim
+  addBox(parent, size + 0.085, 0.066, depth + 0.085, x, yBottom + 0.063, z, mats.coralStone);
+  addBox(parent, size + 0.048, 0.030, depth + 0.048, x, yBottom + 0.111, z, mats.coralStone);
+  addBox(parent, size + 0.022, 0.016, depth + 0.022, x, yBottom + 0.134, z, mats.bronzeMetal, false, false);
   // Round 24: Crisp dark-bronze architectural shadow-reveal collar, honed-coral cap return & top bearing flange (A013)
   addBox(parent, size + 0.030, 0.024, depth + 0.030, x, yTop - 0.118, z, mats.bronzeMetal, false, false);
   addBox(parent, size + 0.058, 0.036, depth + 0.058, x, yTop - 0.088, z, mats.coralStone);
@@ -583,7 +586,8 @@ function buildCableRailing(
   z2: number,
   yBase: number,
   mats: MaterialLibrary,
-  height = 1.04
+  height = 1.04,
+  airy = false
 ) {
   const dx = x2 - x1;
   const dz = z2 - z1;
@@ -595,37 +599,48 @@ function buildCableRailing(
   g.position.set(x1, yBase, z1);
   g.rotation.y = angle;
 
-  // Warm wood/teak top handrail cap
-  addBox(g, 0.085, 0.055, len, 0, height, len / 2, mats.teakDeck);
-  // Subtle bottom steel bar
-  addBox(g, 0.03, 0.025, len, 0, 0.08, len / 2, mats.bronzeMetal, false, false);
+  // Warm wood/teak top handrail cap (slimmer architectural profile when airy = true for entry4.jpg cedar facade)
+  const capW = airy ? 0.062 : 0.085;
+  const capH = airy ? 0.036 : 0.055;
+  addBox(g, capW, capH, len, 0, height, len / 2, mats.teakDeck);
+  // Subtle bottom steel tension bar
+  addBox(g, airy ? 0.018 : 0.03, airy ? 0.016 : 0.025, len, 0, 0.08, len / 2, mats.bronzeMetal, false, false);
 
-  // Crisp vertical bronze posts every ~1.8 m anchored with flanged dark-bronze stanchion base plates & stainless anchor bolts
-  const postCount = Math.max(2, Math.round(len / 1.8) + 1);
+  // Crisp vertical dark-bronze stanchions anchored with flanged base plates & stainless anchor bolts
+  const postStep = airy ? 2.2 : 1.8;
+  const postW = airy ? 0.036 : 0.055;
+  const plateW = airy ? 0.082 : 0.115;
+  const boltOff = airy ? 0.028 : 0.04;
+  const postCount = Math.max(2, Math.round(len / postStep) + 1);
   const postZs: number[] = [];
-  const boltGeo = new THREE.CylinderGeometry(0.0055, 0.0055, 0.008, 6);
+  const boltGeo = new THREE.CylinderGeometry(airy ? 0.0042 : 0.0055, airy ? 0.0042 : 0.0055, 0.008, 6);
   for (let i = 0; i < postCount; i++) {
     const pz = (i / (postCount - 1)) * len;
     postZs.push(pz);
-    addBox(g, 0.055, height, 0.055, 0, height / 2, pz, mats.bronzeMetal);
-    addBox(g, 0.115, 0.014, 0.115, 0, 0.007, pz, mats.bronzeMetal, false, true);
-    for (const [bx, bz] of [[-0.04, -0.04], [0.04, -0.04], [-0.04, 0.04], [0.04, 0.04]] as [number, number][]) {
+    addBox(g, postW, height, postW, 0, height / 2, pz, mats.bronzeMetal);
+    addBox(g, plateW, 0.012, plateW, 0, 0.006, pz, mats.bronzeMetal, false, true);
+    for (const [bx, bz] of [[-boltOff, -boltOff], [boltOff, -boltOff], [-boltOff, boltOff], [boltOff, boltOff]] as [number, number][]) {
       const bolt = new THREE.Mesh(boltGeo, mats.stainlessSteel);
-      bolt.position.set(bx, 0.016, pz + bz);
+      bolt.position.set(bx, 0.014, pz + bz);
       g.add(bolt);
     }
   }
 
-  // 8 taut horizontal stainless steel cables + crisp brushed-stainless end-post turnbuckles, swage studs & grommets
-  const cableGeo = new THREE.CylinderGeometry(0.0045, 0.0045, len, 6).rotateX(Math.PI / 2);
-  const turnbuckleGeo = new THREE.CylinderGeometry(0.0095, 0.0095, 0.072, 8).rotateX(Math.PI / 2);
-  const swageGeo = new THREE.CylinderGeometry(0.0068, 0.0068, 0.038, 6).rotateX(Math.PI / 2);
-  const lockNutGeo = new THREE.CylinderGeometry(0.0115, 0.0115, 0.014, 6).rotateX(Math.PI / 2);
-  const grommetGeo = new THREE.CylinderGeometry(0.0078, 0.0078, 0.068, 6).rotateX(Math.PI / 2);
+  // Taut horizontal stainless steel cables + crisp brushed-stainless end-post turnbuckles, swage studs & grommets
+  const cableCount = airy ? 7 : 8;
+  const cableR = airy ? 0.0026 : 0.0045;
+  const cableGeo = new THREE.CylinderGeometry(cableR, cableR, len, 6).rotateX(Math.PI / 2);
+  const turnbuckleGeo = new THREE.CylinderGeometry(airy ? 0.0065 : 0.0095, airy ? 0.0065 : 0.0095, airy ? 0.058 : 0.072, 8).rotateX(Math.PI / 2);
+  const swageGeo = new THREE.CylinderGeometry(airy ? 0.0048 : 0.0068, airy ? 0.0048 : 0.0068, airy ? 0.032 : 0.038, 6).rotateX(Math.PI / 2);
+  const lockNutGeo = new THREE.CylinderGeometry(airy ? 0.0082 : 0.0115, airy ? 0.0082 : 0.0115, 0.012, 6).rotateX(Math.PI / 2);
+  const grommetGeo = new THREE.CylinderGeometry(airy ? 0.0056 : 0.0078, airy ? 0.0056 : 0.0078, airy ? 0.048 : 0.068, 6).rotateX(Math.PI / 2);
+  const cableMat = airy
+    ? new THREE.MeshStandardMaterial({ color: 0xd8dfe4, roughness: 0.24, metalness: 0.88 })
+    : mats.stainlessSteel;
 
-  for (let i = 1; i <= 8; i++) {
-    const cy = 0.09 + (i / 9) * (height - 0.14);
-    const cable = new THREE.Mesh(cableGeo, mats.stainlessSteel);
+  for (let i = 1; i <= cableCount; i++) {
+    const cy = 0.09 + (i / (cableCount + 1)) * (height - 0.14);
+    const cable = new THREE.Mesh(cableGeo, cableMat);
     cable.position.set(0, cy, len / 2);
     g.add(cable);
 
@@ -2665,7 +2680,7 @@ export function buildHouse(scene: THREE.Scene, mats: MaterialLibrary): HouseSyst
   // Warm horizontal cedar upper eave fascia band along Guest Wing south parapet
   addWorldScaledCedarSiding(21.8, 0.32, 0.18, -12.3, G + 3.06, 8.15);
   buildCableRailing(root, -22.4, -8.1, -2.4, -8.1, G, mats);
-  buildCableRailing(root, -22.4, 8.6, -3.8, 8.6, G, mats);
+  buildCableRailing(root, -22.4, 8.6, -3.8, 8.6, G, mats, 1.04, true); // Round 25: airy slim-stanchion taut-cable south deck railing (entry4.jpg!)
   buildCableRailing(root, -22.4, -8.1, -22.4, 8.6, G, mats);
 
   // Round 24: Guest Wing Upper Exterior Facade — Full Horizontal Western Red Cedar T&G Siding (entry4.jpg!)
@@ -2692,6 +2707,29 @@ export function buildHouse(scene: THREE.Scene, mats: MaterialLibrary): HouseSyst
   addBox(root, 20.36, 0.026, 0.055, -12.25, G + 0.905, 6.235, mats.bronzeMetal, false, true); // continuous bronze sill shadow-line
   addBox(root, 20.36, 0.024, 0.04, -12.25, G + 0.02, 6.23, mats.bronzeMetal, false, false);   // base-of-wall bronze reveal above deck
   // 6x W12 south windows + 2x jalousie windows with warm cedar/bronze casings
+  // Round 25: Warm recessed interior suite depth, cedar ceiling soffit valance & pleated cream-linen side drapery stacks
+  // Exterior-facing shaded glass depth plane (FrontSide facing +Z only -> invisible from inside Guest Suite 16!)
+  const gwDepthBackdropMat = new THREE.MeshStandardMaterial({
+    color: 0x362c24,
+    roughness: 0.88,
+    metalness: 0.0,
+    transparent: true,
+    opacity: 0.56,
+    side: THREE.FrontSide,
+    depthWrite: false,
+  });
+  const gwDraperyMat = new THREE.MeshStandardMaterial({
+    color: 0xd8cfc0,
+    roughness: 0.93,
+    metalness: 0.0,
+    envMapIntensity: 0.28,
+  });
+  const gwDraperyShadowMat = new THREE.MeshStandardMaterial({
+    color: 0xc2b6a4,
+    roughness: 0.95,
+    metalness: 0.0,
+    envMapIntensity: 0.22,
+  });
   for (let i = 0; i < 6; i++) {
     const wx = -19.8 + i * 1.48;
     buildWindowUnit(root, wx, G + 0.92, 6.08, 1.18, 1.45, 'x', 1, mats, false); // 6x W12 south
@@ -2699,6 +2737,26 @@ export function buildHouse(scene: THREE.Scene, mats: MaterialLibrary): HouseSyst
     for (const side of [-1, 1]) {
       addBox(root, 0.055, 1.47, 0.04, wx + side * 0.615, G + 1.645, 6.232, mats.cedarSidingWorld, false, true);
     }
+    // Recessed warm-cedar interior valance soffit & slim dark-bronze drapery track
+    addBox(root, 1.24, 0.26, 0.62, wx, G + 2.52, 5.62, mats.cedarTG, false, true);
+    addBox(root, 1.16, 0.018, 0.024, wx, G + 2.38, 5.86, mats.bronzeMetal, false, false);
+    // Softly pleated cream-linen side drapery stacks tucked cleanly on left/right window edges (center open!)
+    for (const side of [-1, 1]) {
+      for (let p = 0; p < 3; p++) {
+        const px = wx + side * (0.50 - p * 0.062);
+        const pleat = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.032, 0.038, 1.44, 10),
+          p % 2 === 0 ? gwDraperyMat : gwDraperyShadowMat
+        );
+        pleat.scale.set(1.0, 1.0, 0.65);
+        pleat.position.set(px, G + 1.645, 5.86 - (p % 2) * 0.014);
+        root.add(pleat);
+      }
+    }
+    // Exterior-only warm shaded interior room depth filter (prevents sky blow-out from arrival court; back-face culled from inside!)
+    const depthPlane = new THREE.Mesh(new THREE.PlaneGeometry(1.12, 1.39), gwDepthBackdropMat);
+    depthPlane.position.set(wx, G + 1.645, 5.955);
+    root.add(depthPlane);
   }
   for (const jx of [-9.2, -5.2]) {
     buildWindowUnit(root, jx, G + 0.92, 6.08, 2.2, 1.45, 'x', 2, mats, true);

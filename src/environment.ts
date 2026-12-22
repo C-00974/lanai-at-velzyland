@@ -2975,10 +2975,13 @@ export function buildEnvironment(
   // A007/A008 Y-stair handrail LED & mezzanine fascia wash
   addArchLight(2.1, LEVELS.MAIN + 1.55, 2.85, 0xffc980, 3.8, 8.5);
   addArchLight(5.1, LEVELS.UPPER - 0.35, 4.1, 0xffc575, 4.2, 9.0);
-  // Kitchen 18 backlit ceiling coffer glow, dual island 2700K toe-kick floor wash & coral column-top cove pools
+  // Kitchen 18 backlit ceiling coffer glow, dual island 2700K toe-kick floor wash, under-cabinet task pools & coral column-top cove pools
   addArchLight(11.1, LEVELS.MAIN + 2.55, 2.4, 0xffca7a, 5.0, 10.0);
   addArchLight(9.85, LEVELS.MAIN + 0.14, 0.72, 0xffc26c, 2.4, 5.5);
   addArchLight(11.65, LEVELS.MAIN + 0.14, 2.62, 0xffc26c, 2.2, 5.5);
+  // Round 25: Warm 2700K under-cabinet LED task lights washing Kitchen 18 honed quartzite counter & aqua sea-glass backsplash
+  addArchLight(10.55, LEVELS.MAIN + 1.68, 5.64, 0xffca76, 4.8, 4.8);
+  addArchLight(13.85, LEVELS.MAIN + 1.68, 5.64, 0xffca76, 4.8, 4.8);
   addArchLight(6.1, LEVELS.MAIN + 2.75, 0.0, 0xffc672, 3.2, 7.5);
   addArchLight(12.2, LEVELS.MAIN + 2.75, 0.0, 0xffc672, 3.2, 7.5);
   // Primary Bath 31 floating curly-koa vanity under-glow & softly elevated ceiling vanity wash (avoids direct mirror glare)

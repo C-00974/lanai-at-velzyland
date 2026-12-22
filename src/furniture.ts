@@ -1436,6 +1436,7 @@ let _planterBotanicalCache: {
   monsteraDepthMat: THREE.MeshDepthMaterial;
   strelitziaMat: THREE.MeshStandardMaterial;
   strelitziaSunMat: THREE.MeshStandardMaterial;
+  strelitziaChartreuseMat: THREE.MeshStandardMaterial;
   strelitziaDepthMat: THREE.MeshDepthMaterial;
   sprigMat: THREE.MeshStandardMaterial;
   caneMat: THREE.MeshStandardMaterial;
@@ -1476,21 +1477,28 @@ function createStrelitziaLeafTexture(): THREE.CanvasTexture {
   ctx.bezierCurveTo(cx + w * 0.42, h * 0.52, cx + w * 0.28, h * 0.84, cx, h * 0.94);
   ctx.closePath();
 
-  const grad = ctx.createLinearGradient(cx - w * 0.35, h * 0.92, cx + w * 0.35, h * 0.04);
-  grad.addColorStop(0.0, '#1f4a24');
-  grad.addColorStop(0.32, '#2f6831');
-  grad.addColorStop(0.68, '#46873b');
-  grad.addColorStop(1.0, '#62a24a');
+  const grad = ctx.createLinearGradient(cx - w * 0.34, h * 0.94, cx + w * 0.32, h * 0.02);
+  grad.addColorStop(0.0, '#1b421f');
+  grad.addColorStop(0.28, '#2d662d');
+  grad.addColorStop(0.60, '#4f913a');
+  grad.addColorStop(0.84, '#79ba4b');
+  grad.addColorStop(1.0, '#a6da64');
   ctx.fillStyle = grad;
   ctx.fill();
 
-  // Clip to blade for fine parallel pinnate lateral venation & backlit sheen
+  // Clip to blade for fine parallel pinnate lateral venation & warm sunlit chartreuse translucency
   ctx.clip();
-  const sheen = ctx.createRadialGradient(cx + w * 0.10, h * 0.36, 12, cx, h * 0.45, w * 0.48);
-  sheen.addColorStop(0, 'rgba(175, 226, 118, 0.26)');
-  sheen.addColorStop(0.55, 'rgba(125, 185, 86, 0.08)');
-  sheen.addColorStop(1, 'rgba(15, 42, 18, 0.22)');
+  const sheen = ctx.createRadialGradient(cx + w * 0.12, h * 0.28, 10, cx, h * 0.44, w * 0.50);
+  sheen.addColorStop(0, 'rgba(218, 246, 134, 0.42)');
+  sheen.addColorStop(0.45, 'rgba(156, 208, 92, 0.16)');
+  sheen.addColorStop(1, 'rgba(14, 38, 16, 0.26)');
   ctx.fillStyle = sheen;
+  ctx.fillRect(0, 0, w, h);
+  // Subtle sunlit chartreuse-olive apex & outer-edge dapple
+  const tipGlow = ctx.createRadialGradient(cx, h * 0.12, 8, cx, h * 0.18, w * 0.36);
+  tipGlow.addColorStop(0, 'rgba(206, 240, 118, 0.34)');
+  tipGlow.addColorStop(1, 'rgba(206, 240, 118, 0.0)');
+  ctx.fillStyle = tipGlow;
   ctx.fillRect(0, 0, w, h);
 
   // Parallel pinnate lateral veins radiating cleanly from central midrib
@@ -1516,11 +1524,11 @@ function createStrelitziaLeafTexture(): THREE.CanvasTexture {
   ctx.quadraticCurveTo(cx + 4, h * 0.50, cx + 1, h * 0.05);
   ctx.stroke();
 
-  // Luminous pale olive-chartreuse central midrib
+  // Luminous sunlit golden-chartreuse central midrib
   const ribGrad = ctx.createLinearGradient(cx, h * 0.98, cx, h * 0.04);
-  ribGrad.addColorStop(0, '#5a8e3a');
-  ribGrad.addColorStop(0.5, '#92c85e');
-  ribGrad.addColorStop(1, '#b6e082');
+  ribGrad.addColorStop(0, '#62983b');
+  ribGrad.addColorStop(0.48, '#a6d866');
+  ribGrad.addColorStop(1, '#d8f494');
   ctx.strokeStyle = ribGrad;
   ctx.lineWidth = 6.5;
   ctx.lineCap = 'round';
@@ -1880,17 +1888,30 @@ function getPlanterBotanicalAssets() {
   const strelitziaTex = createStrelitziaLeafTexture();
   const strelitziaMat = new THREE.MeshStandardMaterial({
     map: strelitziaTex,
+    color: 0xd4e6cc,
     alphaTest: 0.38,
     side: THREE.DoubleSide,
-    roughness: 0.42,
+    roughness: 0.44,
     metalness: 0.02,
   });
   const strelitziaSunMat = new THREE.MeshStandardMaterial({
     map: strelitziaTex,
-    color: 0xeaf8d6,
+    color: 0xf0f8c4,
+    emissive: new THREE.Color(0x22360e),
+    emissiveIntensity: 0.09,
     alphaTest: 0.38,
     side: THREE.DoubleSide,
-    roughness: 0.38,
+    roughness: 0.37,
+    metalness: 0.02,
+  });
+  const strelitziaChartreuseMat = new THREE.MeshStandardMaterial({
+    map: strelitziaTex,
+    color: 0xf8fca4,
+    emissive: new THREE.Color(0x3a5816),
+    emissiveIntensity: 0.14,
+    alphaTest: 0.38,
+    side: THREE.DoubleSide,
+    roughness: 0.33,
     metalness: 0.02,
   });
   const strelitziaDepthMat = new THREE.MeshDepthMaterial({
@@ -1971,6 +1992,7 @@ function getPlanterBotanicalAssets() {
     monsteraDepthMat,
     strelitziaMat,
     strelitziaSunMat,
+    strelitziaChartreuseMat,
     strelitziaDepthMat,
     sprigMat,
     caneMat: new THREE.MeshStandardMaterial({ color: 0x456b2e, roughness: 0.65 }),
@@ -2161,9 +2183,16 @@ function createHeroLanaiPlanter(
     stem.castShadow = true;
     g.add(stem);
 
+    const bladeMat = isInner
+      ? idx % 2 === 0
+        ? assets.strelitziaChartreuseMat
+        : assets.strelitziaSunMat
+      : idx % 3 === 0
+        ? assets.strelitziaSunMat
+        : assets.strelitziaMat;
     const blade = new THREE.Mesh(
       isInner ? assets.strelitziaInnerGeo : assets.strelitziaOuterGeo,
-      idx % 2 === 0 ? assets.strelitziaSunMat : assets.strelitziaMat
+      bladeMat
     );
     blade.customDepthMaterial = assets.strelitziaDepthMat;
     blade.position.set(
@@ -3283,14 +3312,45 @@ export function buildFurniture(scene: THREE.Scene, mats: MaterialLibrary): Furni
   const backsplash = new THREE.Mesh(new THREE.BoxGeometry(5.6, 0.92, 0.06), mats.aquaBacksplash);
   backsplash.position.set(12.2, F + counterH + 0.52, 5.96);
   root.add(backsplash);
+  // Round 25: Crisp 2700K under-cabinet recessed bronze LED extrusion channels + soft downward warm task-wash onto backsplash & quartzite counter
+  const taskWashCanvas = document.createElement('canvas');
+  taskWashCanvas.width = 128;
+  taskWashCanvas.height = 128;
+  const twCtx = taskWashCanvas.getContext('2d')!;
+  const twGrad = twCtx.createLinearGradient(0, 0, 0, 128);
+  twGrad.addColorStop(0.0, 'rgba(255, 212, 138, 0.52)');
+  twGrad.addColorStop(0.32, 'rgba(255, 204, 124, 0.22)');
+  twGrad.addColorStop(0.75, 'rgba(255, 196, 112, 0.06)');
+  twGrad.addColorStop(1.0, 'rgba(255, 196, 112, 0.0)');
+  twCtx.fillStyle = twGrad;
+  twCtx.fillRect(0, 0, 128, 128);
+  const taskWashTex = new THREE.CanvasTexture(taskWashCanvas);
+  taskWashTex.colorSpace = THREE.SRGBColorSpace;
+  const taskWashMat = new THREE.MeshBasicMaterial({
+    map: taskWashTex,
+    transparent: true,
+    opacity: 0.72,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+  });
   for (const ux of [10.55, 13.85]) {
     const taskShelf = new THREE.Mesh(new THREE.BoxGeometry(1.96, 0.045, 0.28), mats.curlyKoa);
     taskShelf.position.set(ux, F + counterH + 0.86, 5.84);
     taskShelf.castShadow = true;
     root.add(taskShelf);
-    const taskStrip = new THREE.Mesh(new THREE.BoxGeometry(1.88, 0.016, 0.035), mats.coveGlow);
-    taskStrip.position.set(ux, F + counterH + 0.832, 5.76);
+    // Anodized dark-bronze recessed aluminum LED channel housing
+    const ledChannel = new THREE.Mesh(new THREE.BoxGeometry(1.90, 0.018, 0.044), mats.bronzeMetal);
+    ledChannel.position.set(ux, F + counterH + 0.830, 5.76);
+    root.add(ledChannel);
+    // Warm 2700K frosted diffuser lens tucked cleanly in the channel
+    const taskStrip = new THREE.Mesh(new THREE.BoxGeometry(1.86, 0.012, 0.028), mats.coveGlow);
+    taskStrip.position.set(ux, F + counterH + 0.822, 5.76);
     root.add(taskStrip);
+    // Soft downward warm 2700K wash grazing the backlit ocean-teal sea-glass backsplash
+    const washPlane = new THREE.Mesh(new THREE.PlaneGeometry(1.88, 0.76), taskWashMat);
+    washPlane.position.set(ux, F + counterH + 0.44, 5.918);
+    washPlane.rotation.y = Math.PI;
+    root.add(washPlane);
   }
 
   // Tall Paneled Curly-Koa Refrigerator & Pantry Towers framing the backsplash
@@ -4565,6 +4625,239 @@ export function buildFurniture(scene: THREE.Scene, mats: MaterialLibrary): Furni
   bathMat.receiveShadow = true;
   root.add(bathMat);
 
+  // Round 25: Sleek recessed brushed-brass framed coastal botanical & Velzyland surf line-art print
+  // Mounted on foreground right plaster pier return (x = 15.85, z = 1.690 facing -Z; clear of spa robe & door swing!)
+  {
+    const artCanvas = document.createElement('canvas');
+    artCanvas.width = 256;
+    artCanvas.height = 512;
+    const ctx = artCanvas.getContext('2d')!;
+    // Warm ivory museum cotton-rag mat
+    ctx.fillStyle = '#f5f0e6';
+    ctx.fillRect(0, 0, 256, 512);
+    // Subtle inner mat window shadow bevel
+    ctx.strokeStyle = 'rgba(92, 80, 66, 0.22)';
+    ctx.lineWidth = 3;
+    ctx.strokeRect(30, 52, 196, 408);
+    ctx.fillStyle = '#fbf8f1';
+    ctx.fillRect(32, 54, 192, 404);
+    // Soft sun-washed coastal sand-and-ocean watercolor wash behind line art
+    const bgWash = ctx.createLinearGradient(0, 70, 0, 440);
+    bgWash.addColorStop(0.0, 'rgba(218, 232, 230, 0.45)');
+    bgWash.addColorStop(0.55, 'rgba(244, 235, 218, 0.35)');
+    bgWash.addColorStop(1.0, 'rgba(222, 206, 184, 0.42)');
+    ctx.fillStyle = bgWash;
+    ctx.fillRect(36, 58, 184, 396);
+    // Minimalist North Shore horizon & rolling Velzyland swell lines (fine charcoal-sepia ink)
+    ctx.strokeStyle = '#3c3630';
+    ctx.lineWidth = 2.0;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(52, 366);
+    ctx.bezierCurveTo(96, 352, 152, 376, 204, 360);
+    ctx.stroke();
+    ctx.lineWidth = 1.4;
+    ctx.strokeStyle = 'rgba(60, 54, 48, 0.65)';
+    ctx.beginPath();
+    ctx.moveTo(58, 384);
+    ctx.bezierCurveTo(108, 374, 148, 394, 198, 382);
+    ctx.stroke();
+    // Fine-line botanical Monstera / Bird-of-Paradise silhouette rising cleanly in center
+    ctx.strokeStyle = '#2d3b2e';
+    ctx.lineWidth = 2.6;
+    ctx.beginPath();
+    ctx.moveTo(128, 352);
+    ctx.quadraticCurveTo(124, 240, 134, 118);
+    ctx.stroke();
+    // Sculptural arching botanical leaf blades (charcoal-olive line art + muted sage accent wash)
+    const leafPairs: [number, number, number, number, number][] = [
+      [129, 165, -48, -26, 0.34],
+      [130, 168, 46, -22, 0.30],
+      [128, 214, -56, -14, 0.28],
+      [129, 218, 54, -12, 0.26],
+      [128, 266, -50, -4, 0.24],
+      [129, 270, 48, -2, 0.22],
+      [128, 314, -38, 6, 0.18],
+      [128, 316, 36, 8, 0.18],
+    ];
+    for (const [sx, sy, dx, dy, alpha] of leafPairs) {
+      ctx.fillStyle = `rgba(96, 128, 98, ${alpha})`;
+      ctx.beginPath();
+      ctx.moveTo(sx, sy);
+      ctx.quadraticCurveTo(sx + dx * 0.55, sy + dy - 18, sx + dx, sy + dy);
+      ctx.quadraticCurveTo(sx + dx * 0.45, sy + dy + 14, sx, sy + 6);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = '#2d3b2e';
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
+    }
+    // Warm golden sun circle above the botanical crest
+    ctx.fillStyle = 'rgba(206, 162, 102, 0.38)';
+    ctx.beginPath();
+    ctx.arc(166, 122, 22, 0, Math.PI * 2);
+    ctx.fill();
+
+    const artTex = new THREE.CanvasTexture(artCanvas);
+    artTex.colorSpace = THREE.SRGBColorSpace;
+    const artGroup = new THREE.Group();
+    artGroup.position.set(15.85, U + 1.50, 1.688);
+    // Recessed dark-bronze shadow backing & slim 6 mm brushed-brass gallery frame
+    const frameW = 0.172;
+    const frameH = 0.365;
+    const backing = new THREE.Mesh(new THREE.BoxGeometry(frameW + 0.008, frameH + 0.008, 0.008), mats.bronzeMetal);
+    backing.position.z = 0.002;
+    artGroup.add(backing);
+    const frameOuter = new THREE.Mesh(new THREE.BoxGeometry(frameW, frameH, 0.016), mats.brushedBrass);
+    frameOuter.position.z = -0.004;
+    frameOuter.castShadow = true;
+    artGroup.add(frameOuter);
+    const artPrint = new THREE.Mesh(
+      new THREE.PlaneGeometry(frameW - 0.014, frameH - 0.014),
+      new THREE.MeshStandardMaterial({ map: artTex, roughness: 0.42, metalness: 0.02 })
+    );
+    artPrint.position.z = -0.013;
+    artPrint.rotation.y = Math.PI; // face -Z toward Bath 31 entry camera
+    artGroup.add(artPrint);
+    root.add(artGroup);
+  }
+
+  // Round 25: Bath 31 East D27 Balcony Exterior Tropical Foliage (Hawaiian Red Ginger Alpinia purpurata & Arching Ti/Palm)
+  // Sleek cantilevered dark-bronze & cedar planter trough tucked just outside the east cable railing (x = 19.62)
+  {
+    const troughGroup = new THREE.Group();
+    troughGroup.position.set(19.62, U - 0.18, 3.65);
+    const troughBody = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.34, 3.55), mats.bronzeMetal);
+    troughBody.castShadow = true;
+    troughBody.receiveShadow = true;
+    troughGroup.add(troughBody);
+    const troughSlats = new THREE.Mesh(new THREE.BoxGeometry(0.375, 0.28, 3.50), mats.teakDeck);
+    troughGroup.add(troughSlats);
+    const troughSoil = new THREE.Mesh(new THREE.BoxGeometry(0.31, 0.04, 3.44), acc.soilDark);
+    troughSoil.position.y = 0.16;
+    troughGroup.add(troughSoil);
+    // Support brackets tying cleanly back to balcony slab edge
+    for (const bz of [-1.45, 0.0, 1.45]) {
+      const br = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.04, 0.05), mats.bronzeMetal);
+      br.position.set(-0.22, 0.08, bz);
+      troughGroup.add(br);
+    }
+    root.add(troughGroup);
+
+    const gingerStemMat = new THREE.MeshStandardMaterial({ color: 0x3b6a2c, roughness: 0.56 });
+    const gingerBractMat = new THREE.MeshStandardMaterial({
+      color: 0xc61d2b,
+      emissive: new THREE.Color(0x3a060b),
+      emissiveIntensity: 0.14,
+      roughness: 0.26,
+      metalness: 0.04,
+      side: THREE.DoubleSide,
+    });
+    const gingerTipMat = new THREE.MeshStandardMaterial({
+      color: 0xe63642,
+      emissive: new THREE.Color(0x4a0b10),
+      emissiveIntensity: 0.16,
+      roughness: 0.24,
+      side: THREE.DoubleSide,
+    });
+    const tiLeafMat = new THREE.MeshStandardMaterial({
+      color: 0x2f6b2f,
+      roughness: 0.34,
+      metalness: 0.02,
+      side: THREE.DoubleSide,
+    });
+    const tiBurgundyMat = new THREE.MeshStandardMaterial({
+      color: 0x6a2834,
+      roughness: 0.36,
+      metalness: 0.02,
+      side: THREE.DoubleSide,
+    });
+    const bAssets = getPlanterBotanicalAssets();
+
+    // 3 lush tropical foliage pockets outside D27 balcony railing (z = 2.35, 3.65, 4.95)
+    const pockets: [number, number, number][] = [
+      [19.65, 2.35, 1.05],
+      [19.68, 3.65, 1.15],
+      [19.64, 4.95, 1.00],
+    ];
+    for (let pi = 0; pi < pockets.length; pi++) {
+      const [px, pz, pScale] = pockets[pi];
+      const pg = new THREE.Group();
+      pg.position.set(px, U - 0.02, pz);
+
+      // 4 arching tropical Areca/Strelitzia fronds fanning above the handrail
+      for (let f = 0; f < 4; f++) {
+        const ang = (f / 4) * Math.PI * 1.4 - 0.7 + pi * 0.4;
+        const frond = new THREE.Mesh(
+          f % 2 === 0 ? bAssets.strelitziaOuterGeo : bAssets.arecaOuterGeo,
+          f % 2 === 0 ? bAssets.strelitziaChartreuseMat : bAssets.arecaBrightMat
+        );
+        frond.position.set(Math.cos(ang) * 0.06, 0.42 + (f % 2) * 0.22, Math.sin(ang) * 0.14);
+        frond.rotation.order = 'YXZ';
+        frond.rotation.y = ang + Math.PI * 0.45;
+        frond.rotation.x = 0.22 + (f % 3) * 0.10;
+        frond.scale.setScalar((0.88 + (f % 2) * 0.16) * pScale);
+        frond.castShadow = true;
+        pg.add(frond);
+      }
+
+      // 5 sculpted tapered pointed Hawaiian Ti (Cordyline fruticosa) paddle leaves adding lush low-mid tropical fullness
+      const tiShape = new THREE.Shape();
+      tiShape.moveTo(0, 0);
+      tiShape.bezierCurveTo(-0.075, 0.14, -0.088, 0.36, 0, 0.58);
+      tiShape.bezierCurveTo(0.088, 0.36, 0.075, 0.14, 0, 0);
+      const tiGeo = new THREE.ShapeGeometry(tiShape, 8);
+      for (let t = 0; t < 5; t++) {
+        const ang = (t / 5) * Math.PI * 2 + pi * 0.7;
+        const tiLeaf = new THREE.Mesh(tiGeo, t % 3 === 0 ? tiBurgundyMat : tiLeafMat);
+        tiLeaf.position.set(Math.cos(ang) * 0.11, 0.28 + (t % 2) * 0.14, Math.sin(ang) * 0.14);
+        tiLeaf.rotation.order = 'YXZ';
+        tiLeaf.rotation.y = ang;
+        tiLeaf.rotation.x = 0.42 + (t % 3) * 0.12;
+        tiLeaf.rotation.z = (t % 2 === 0 ? 1 : -1) * 0.08;
+        pg.add(tiLeaf);
+      }
+
+      // 3 upright glossy crimson Hawaiian Red Ginger (Alpinia purpurata) floral plumes
+      for (let gIdx = 0; gIdx < 3; gIdx++) {
+        const caneH = (1.02 + gIdx * 0.22 + (pi % 2) * 0.12) * pScale;
+        const leanX = -0.14 - gIdx * 0.04;
+        const leanZ = (gIdx - 1) * 0.24;
+        const stemCurve = new THREE.CatmullRomCurve3([
+          new THREE.Vector3(0, 0.0, (gIdx - 1) * 0.10),
+          new THREE.Vector3(leanX * 0.45, caneH * 0.52, leanZ * 0.55),
+          new THREE.Vector3(leanX, caneH, leanZ),
+        ]);
+        const stem = new THREE.Mesh(new THREE.TubeGeometry(stemCurve, 10, 0.014, 6, false), gingerStemMat);
+        pg.add(stem);
+
+        // Tiered imbricate crimson bract cone (6 overlapping flaring scarlet-crimson cups)
+        const cone = new THREE.Group();
+        cone.position.set(leanX, caneH, leanZ);
+        cone.rotation.z = 0.18 + gIdx * 0.05;
+        cone.rotation.x = (gIdx - 1) * 0.12;
+        for (let tier = 0; tier < 6; tier++) {
+          const tFrac = tier / 5;
+          const rTop = (0.046 - tFrac * 0.026) * pScale;
+          const rBot = (0.022 - tFrac * 0.012) * pScale;
+          const bract = new THREE.Mesh(
+            new THREE.CylinderGeometry(rTop, rBot, 0.052 * pScale, 8, 1, true),
+            tier >= 4 ? gingerTipMat : gingerBractMat
+          );
+          bract.position.y = tier * 0.036 * pScale;
+          cone.add(bract);
+        }
+        // Bright scarlet crown bud tip
+        const bud = new THREE.Mesh(new THREE.ConeGeometry(0.020 * pScale, 0.065 * pScale, 7), gingerTipMat);
+        bud.position.y = 6 * 0.036 * pScale + 0.01;
+        cone.add(bud);
+        pg.add(cone);
+      }
+
+      root.add(pg);
+    }
+  }
+
   // =========================================================================
   // 10. MIDDAY CONTACT-AO GROUNDING DECALS (Living, Dining, Kitchen, Bath 31)
   // =========================================================================
@@ -4594,10 +4887,19 @@ export function buildFurniture(scene: THREE.Scene, mats: MaterialLibrary): Furni
   addFurnAO(17.008, U, 1.89, 2.35, 1.38, 0.62, THREE.MathUtils.degToRad(30));
   addFurnAO(17.42, U, 2.92, 0.65, 0.65, 0.48);
   addFurnAO(16.95, U, 5.55, 2.75, 1.05, 0.60);
-  // Oceanfront Lanai & Pool Deck: subtle coastal grounding shadows under lounge chairs, outdoor dining & chaises
-  addFurnAO(3.2, F, -8.25, 1.35, 1.35, 0.48);
-  addFurnAO(4.85, F, -8.25, 1.35, 1.35, 0.48);
-  addFurnAO(4.02, F, -8.42, 0.95, 0.95, 0.42);
+  // Oceanfront Lanai & Pool Deck: layered coastal grounding contact-AO decals under foreground lounge chairs, drum table & planters
+  // Tight high-density core + soft wider outer penumbra (depthWrite: false, polygonOffset) so every piece sits heavy on honey-teak decking
+  addFurnAO(3.2, F, -8.25, 1.04, 1.04, 0.66);
+  addFurnAO(3.2, F, -8.25, 1.62, 1.62, 0.34);
+  addFurnAO(4.85, F, -8.25, 1.04, 1.04, 0.66);
+  addFurnAO(4.85, F, -8.25, 1.62, 1.62, 0.34);
+  addFurnAO(4.02, F, -8.42, 0.84, 0.84, 0.68);
+  addFurnAO(4.02, F, -8.42, 1.28, 1.28, 0.34);
+  // All 4 Hero Lanai wheel-thrown stoneware planters (foreground terracotta at x = 0.52 + east lanai planters)
+  for (const px of [0.52, 6.68, 12.78, 17.65]) {
+    addFurnAO(px, F, -9.75, 0.78, 0.78, 0.72);
+    addFurnAO(px, F, -9.75, 1.32, 1.32, 0.36);
+  }
   addFurnAO(14.5, F, -8.55, 3.25, 2.15, 0.50);
   for (let i = 0; i < 4; i++) {
     addFurnAO(6.2 + i * 1.85, F, -13.15, 1.15, 2.25, 0.44);
