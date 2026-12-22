@@ -3015,44 +3015,51 @@ export function buildFurniture(scene: THREE.Scene, mats: MaterialLibrary): Furni
     }
   };
 
-  // Island 1 (Ocean-facing social/prep island with sink near (8.987, 1.38))
+  // Round 26: Dining-side Bar (Island 1) — Permit 7/A011, 12/A012 Elev D & Nov 2026 IMG_5452.jpeg fidelity
+  // Flush double-sided curly-koa storage bar (~12'-6" x 2'-10" = 3.82 m x 0.86 m) — zero counter overhang, zero stools!
   const isl1 = new THREE.Group();
-  const isl1Kick = new THREE.Mesh(new THREE.BoxGeometry(3.72, 0.1, 1.04), mats.bronzeMetal);
+  const isl1Kick = new THREE.Mesh(new THREE.BoxGeometry(3.72, 0.1, 0.74), mats.bronzeMetal);
   isl1Kick.position.set(9.85, F + 0.05, 1.35);
   isl1.add(isl1Kick);
   // Warm 2700K recessed LED toe-kick glow strips tucked cleanly beneath Island 1 curly-koa overhang
-  for (const kz of [1.35 - 0.535, 1.35 + 0.535]) {
+  for (const kz of [1.35 - 0.385, 1.35 + 0.385]) {
     const ledStrip = new THREE.Mesh(new THREE.BoxGeometry(3.68, 0.018, 0.022), mats.coveGlow);
     ledStrip.position.set(9.85, F + 0.095, kz);
     isl1.add(ledStrip);
   }
-  const isl1Body = new THREE.Mesh(new RoundedBoxGeometry(3.85, counterH - 0.14, 1.16, 2, 0.01), mats.curlyKoa);
+  const isl1Body = new THREE.Mesh(new RoundedBoxGeometry(3.82, counterH - 0.14, 0.84, 2, 0.01), mats.curlyKoa);
   isl1Body.position.set(9.85, F + 0.1 + (counterH - 0.14) / 2, 1.35);
   isl1Body.castShadow = true;
   isl1Body.receiveShadow = true;
   isl1.add(isl1Body);
-  // Book-matched vertical curly-koa front & rear door panels w/ brass edge tab pulls & prep-side drawer reveals
-  addKoaDoorPanels(isl1, 9.85, F + 0.11, 0.77, 3.74, counterH - 0.17, 6, -1, true, false);
-  addKoaDoorPanels(isl1, 9.85, F + 0.11, 1.93, 3.74, counterH - 0.17, 6, 1, true, true);
+  // Double-sided book-matched vertical curly-koa storage doors on both Dining (-Z) and Kitchen (+Z) faces w/ brass edge pulls
+  addKoaDoorPanels(isl1, 9.85, F + 0.11, 0.93, 3.72, counterH - 0.17, 6, -1, true, false);
+  addKoaDoorPanels(isl1, 9.85, F + 0.11, 1.77, 3.72, counterH - 0.17, 6, 1, true, true);
+  // Solid vertical curly-koa structural pilaster stiles dividing the double-sided dining bar cabinets (IMG_5452.jpeg!)
+  for (const px of [8.58, 9.85, 11.12]) {
+    const stile = new THREE.Mesh(new THREE.BoxGeometry(0.055, counterH - 0.08, 0.88), mats.curlyKoa);
+    stile.position.set(px, F + (counterH - 0.04) / 2, 1.35);
+    stile.castShadow = true;
+    isl1.add(stile);
+  }
 
-  // Waterfall white-veined honed quartzite top & mitered 45° side slabs w/ crisp shadow-gap reveal beneath slab
-  const isl1Top = new THREE.Mesh(new RoundedBoxGeometry(3.96, 0.055, 1.32, 2, 0.008), mats.quartzite);
-  isl1Top.position.set(9.85, F + counterH - 0.025, 1.3);
+  // Flush waterfall white-veined honed quartzite top & mitered 45° side slabs (zero seating overhang!)
+  const isl1Top = new THREE.Mesh(new RoundedBoxGeometry(3.94, 0.055, 0.90, 2, 0.008), mats.quartzite);
+  isl1Top.position.set(9.85, F + counterH - 0.025, 1.35);
   isl1Top.castShadow = true;
   isl1Top.receiveShadow = true;
   isl1.add(isl1Top);
   // Crisp bronze shadow-gap reveal beneath top quartzite slab where koa doors meet stone
-  const isl1Reveal = new THREE.Mesh(new THREE.BoxGeometry(3.86, 0.012, 1.20), mats.bronzeMetal);
+  const isl1Reveal = new THREE.Mesh(new THREE.BoxGeometry(3.84, 0.012, 0.86), mats.bronzeMetal);
   isl1Reveal.position.set(9.85, F + counterH - 0.056, 1.35);
   isl1.add(isl1Reveal);
-  for (const sx of [7.89, 11.81]) {
-    const wf = new THREE.Mesh(new THREE.BoxGeometry(0.055, counterH, 1.32), mats.quartzite);
-    wf.position.set(sx, F + counterH / 2, 1.3);
+  for (const sx of [7.90, 11.80]) {
+    const wf = new THREE.Mesh(new THREE.BoxGeometry(0.055, counterH, 0.90), mats.quartzite);
+    wf.position.set(sx, F + counterH / 2, 1.35);
     wf.castShadow = true;
     isl1.add(wf);
-    // Subtle chamfered miter seam hairline along waterfall top-outer edge
-    const miterBevel = new THREE.Mesh(new THREE.BoxGeometry(0.016, 0.016, 1.324), mats.quartzite);
-    miterBevel.position.set(sx + (sx < 9 ? -0.022 : 0.022), F + counterH - 0.006, 1.3);
+    const miterBevel = new THREE.Mesh(new THREE.BoxGeometry(0.016, 0.016, 0.904), mats.quartzite);
+    miterBevel.position.set(sx + (sx < 9 ? -0.022 : 0.022), F + counterH - 0.006, 1.35);
     miterBevel.rotation.z = Math.PI / 4;
     isl1.add(miterBevel);
   }
@@ -3061,7 +3068,7 @@ export function buildFurniture(scene: THREE.Scene, mats: MaterialLibrary): Furni
   sink1.position.set(8.987, F + counterH + 0.001, 1.38);
   isl1.add(sink1);
   const f1 = createGooseneckFaucet(mats, true);
-  f1.position.set(8.987, F + counterH, 1.66);
+  f1.position.set(8.987, F + counterH, 1.63);
   isl1.add(f1);
 
   // Countertop accents on Island 1: koa fruit bowl w/ Hawaiian golden pineapple & citrus, espresso bar & mugs
@@ -3141,17 +3148,7 @@ export function buildFurniture(scene: THREE.Scene, mats: MaterialLibrary): Furni
   }
   root.add(isl1);
 
-  // 4 Sculpted curved-back counter stools along ocean side of Island 1
-  for (let i = 0; i < 4; i++) {
-    const stool = createSculptedChair(mats, 0.65, mats.interiorWood);
-    stool.position.set(8.55 + i * 0.86, F, 0.34);
-    root.add(stool);
-  }
-
-  // 3 Sculpted brushed-brass & frosted-globe pendant lights over Island 1
-  for (const px of [8.75, 9.85, 10.95]) {
-    root.add(createPendantLight(mats, acc, px, F + 2.74, 0.82, 1.3, 'cone'));
-  }
+  // Permit 7/A011, A007 & IMG_5452.jpeg: Zero counter stools along Dining-side storage bar and zero pendants in Kitchen 18!
 
   // Island 2 (Secondary prep/chef island parallel behind Island 1)
   const isl2 = new THREE.Group();
@@ -3199,177 +3196,131 @@ export function buildFurniture(scene: THREE.Scene, mats: MaterialLibrary): Furni
   isl2.add(crock);
   root.add(isl2);
 
-  // 2 Matching pendant lights over Island 2
-  for (const px of [10.65, 12.65]) {
-    root.add(createPendantLight(mats, acc, px, F + 2.74, 0.82, 3.25, 'cone'));
-  }
+  // Permit A007: Zero hanging pendants over Island 2 (lit cleanly by recessed downlights & floating ceiling coffer)
 
-  // Kitchen Back Wall: Base Cabinetry, 48" Stainless Range, Sculpted Koa/Brass Range Hood,
-  // Backlit Aqua Sea-Glass Backsplash & Tall Paneled Koa Refrigerator/Pantry Towers
-  const backLeftBase = new THREE.Mesh(new THREE.BoxGeometry(2.05, counterH, 0.72), mats.curlyKoa);
-  backLeftBase.position.set(10.55, F + counterH / 2, 5.65);
-  backLeftBase.castShadow = true;
-  root.add(backLeftBase);
-  const backRightBase = new THREE.Mesh(new THREE.BoxGeometry(2.05, counterH, 0.72), mats.curlyKoa);
-  backRightBase.position.set(13.85, F + counterH / 2, 5.65);
-  backRightBase.castShadow = true;
-  root.add(backRightBase);
-  for (const bx of [10.55, 13.85]) {
-    const bTop = new THREE.Mesh(new THREE.BoxGeometry(2.08, 0.05, 0.76), mats.quartzite);
-    bTop.position.set(bx, F + counterH + 0.025, 5.65);
-    root.add(bTop);
-    addKoaDoorPanels(root, bx, F + 0.1, 5.29, 1.98, counterH - 0.14, 3, -1, true, true);
-  }
+  // Round 26: Kitchen Back Wall — Permit 7/A011, 12/A012 Elev C & Nov 2026 IMG_5452.jpeg fidelity
+  // Continuous flush curly-koa base cabinetry, 36" flush induction cooktop + pop-up brushed-stainless rear downdraft vent
+  // (zero range hood, zero upper wall cabinets!), clean backlit ocean-teal sea-glass backsplash & smooth warm-white wall above
+  const backKick = new THREE.Mesh(new THREE.BoxGeometry(5.26, 0.10, 0.66), mats.bronzeMetal);
+  backKick.position.set(12.2, F + 0.05, 5.67);
+  root.add(backKick);
+  const backBaseRun = new THREE.Mesh(new THREE.BoxGeometry(5.30, counterH - 0.10, 0.72), mats.curlyKoa);
+  backBaseRun.position.set(12.2, F + 0.10 + (counterH - 0.10) / 2, 5.65);
+  backBaseRun.castShadow = true;
+  backBaseRun.receiveShadow = true;
+  root.add(backBaseRun);
+  addKoaDoorPanels(root, 12.2, F + 0.11, 5.29, 5.20, counterH - 0.15, 7, -1, true, true);
+  const backCounterTop = new THREE.Mesh(new RoundedBoxGeometry(5.32, 0.052, 0.76, 2, 0.008), mats.quartzite);
+  backCounterTop.position.set(12.2, F + counterH + 0.024, 5.65);
+  backCounterTop.receiveShadow = true;
+  root.add(backCounterTop);
 
-  // 48" Pro Stainless-Steel Range centered at (12.2, F, 5.62)
-  const rangeBody = new THREE.Mesh(new RoundedBoxGeometry(1.22, counterH, 0.74, 2, 0.01), mats.stainlessSteel);
-  rangeBody.position.set(12.2, F + counterH / 2, 5.62);
-  rangeBody.castShadow = true;
-  root.add(rangeBody);
-  // Stainless bullnose front drip rail & rear island trim backguard
-  const bullnose = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 1.22, 10).rotateZ(Math.PI / 2), mats.stainlessSteel);
-  bullnose.position.set(12.2, F + counterH - 0.02, 5.245);
-  root.add(bullnose);
-  const rangeBackguard = new THREE.Mesh(new THREE.BoxGeometry(1.22, 0.14, 0.05), mats.stainlessSteel);
-  rangeBackguard.position.set(12.2, F + counterH + 0.07, 5.965);
-  root.add(rangeBackguard);
-  // Recessed dark-enamel cooktop burner pan
-  const burnerPan = new THREE.Mesh(new THREE.BoxGeometry(1.12, 0.012, 0.56), acc.matteBlack);
-  burnerPan.position.set(12.2, F + counterH + 0.004, 5.61);
-  root.add(burnerPan);
-  // Double oven doors with brushed-brass tubular handles & standoffs
-  for (const ox of [11.9, 12.5]) {
-    const oHandle = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.44, 10).rotateZ(Math.PI / 2), mats.brushedBrass);
-    oHandle.position.set(ox, F + 0.66, 5.21);
-    root.add(oHandle);
-    for (const hx of [-0.18, 0.18]) {
-      const stand = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.04, 8).rotateX(Math.PI / 2), mats.brushedBrass);
-      stand.position.set(ox + hx, F + 0.66, 5.23);
-      root.add(stand);
-    }
-    const oWindow = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.32, 0.02), acc.matteBlack);
-    oWindow.position.set(ox, F + 0.44, 5.25);
-    root.add(oWindow);
+  // Flush 36" (0.914 m x 0.54 m) Induction / Stainless Cooktop set cleanly into the honed quartzite counter
+  const cooktopFrame = new THREE.Mesh(new THREE.BoxGeometry(0.934, 0.012, 0.56), mats.stainlessSteel);
+  cooktopFrame.position.set(12.2, F + counterH + 0.052, 5.56);
+  root.add(cooktopFrame);
+  const cooktopGlass = new THREE.Mesh(new THREE.BoxGeometry(0.904, 0.014, 0.53), acc.matteBlack);
+  cooktopGlass.position.set(12.2, F + counterH + 0.054, 5.56);
+  root.add(cooktopGlass);
+  // 5 Crisp matte-silver induction zone rings + front touch-control bar
+  const ringMat = new THREE.MeshStandardMaterial({ color: 0x8e959c, roughness: 0.45, metalness: 0.35 });
+  for (const [rx, rz, rad] of [
+    [-0.28, -0.10, 0.095],
+    [-0.28, 0.12, 0.082],
+    [0.0, 0.01, 0.120],
+    [0.28, -0.10, 0.085],
+    [0.28, 0.12, 0.098],
+  ]) {
+    const ring = new THREE.Mesh(new THREE.RingGeometry(rad - 0.006, rad, 24).rotateX(-Math.PI / 2), ringMat);
+    ring.position.set(12.2 + rx, F + counterH + 0.0625, 5.56 + rz);
+    root.add(ring);
   }
-  // 3 Open slatted cast-iron burner grates + 6 brushed-brass dual-stacked burner caps
-  for (let gx = 0; gx < 3; gx++) {
-    const cx = 11.82 + gx * 0.38;
-    // Outer cast-iron grate frame rails
-    for (const gz of [-0.24, 0.24]) {
-      const rail = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.024, 0.022), acc.matteBlack);
-      rail.position.set(cx, F + counterH + 0.020, 5.61 + gz);
-      root.add(rail);
-    }
-    for (const gOff of [-0.16, -0.055, 0.055, 0.16]) {
-      const bar = new THREE.Mesh(new THREE.BoxGeometry(0.016, 0.024, 0.50), acc.matteBlack);
-      bar.position.set(cx + gOff, F + counterH + 0.020, 5.61);
-      root.add(bar);
-    }
-    // Front & rear brass sealed burner caps
-    for (const bz of [-0.125, 0.125]) {
-      const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.046, 0.016, 14), mats.brushedBrass);
-      cap.position.set(cx, F + counterH + 0.014, 5.61 + bz);
-      root.add(cap);
-    }
-  }
-  // 6 Knurled metallic pro-range control knobs with dark-bronze bezel collars
-  for (let k = 0; k < 6; k++) {
-    const kx = 11.72 + k * 0.19;
-    const bezel = new THREE.Mesh(new THREE.CylinderGeometry(0.027, 0.029, 0.012, 14).rotateX(Math.PI / 2), mats.bronzeMetal);
-    bezel.position.set(kx, F + counterH - 0.09, 5.245);
-    root.add(bezel);
-    const knob = new THREE.Mesh(new THREE.CylinderGeometry(0.021, 0.022, 0.032, 16).rotateX(Math.PI / 2), mats.stainlessSteel);
-    knob.position.set(kx, F + counterH - 0.09, 5.228);
-    root.add(knob);
-    const knobCap = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.006, 12).rotateX(Math.PI / 2), mats.brushedBrass);
-    knobCap.position.set(kx, F + counterH - 0.09, 5.211);
-    root.add(knobCap);
-  }
+  const touchBar = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.002, 0.028), ringMat);
+  touchBar.position.set(12.2, F + counterH + 0.0625, 5.335);
+  root.add(touchBar);
 
-  // Sculpted Curly-Koa, Brushed-Brass & Brushed-Stainless Architectural Range Hood above 48" Range
-  const hoodLower = new THREE.Mesh(new THREE.BoxGeometry(1.42, 0.34, 0.68), mats.curlyKoa);
-  hoodLower.position.set(12.2, F + 1.98, 5.65);
-  hoodLower.castShadow = true;
-  root.add(hoodLower);
-  const hoodStainlessTrim = new THREE.Mesh(new THREE.BoxGeometry(1.44, 0.022, 0.695), mats.stainlessSteel);
-  hoodStainlessTrim.position.set(12.2, F + 2.155, 5.65);
-  root.add(hoodStainlessTrim);
-  const hoodBand = new THREE.Mesh(new THREE.BoxGeometry(1.45, 0.048, 0.705), mats.brushedBrass);
-  hoodBand.position.set(12.2, F + 1.83, 5.65);
-  root.add(hoodBand);
-  // Brushed-stainless recessed baffle filter liner & warm task light strip
-  const hoodLiner = new THREE.Mesh(new THREE.BoxGeometry(1.34, 0.022, 0.56), mats.stainlessSteel);
-  hoodLiner.position.set(12.2, F + 1.808, 5.65);
-  root.add(hoodLiner);
-  const hoodGlow = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.018, 0.14), mats.coveGlow);
-  hoodGlow.position.set(12.2, F + 1.796, 5.80);
-  root.add(hoodGlow);
-  const hoodChimney = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.78, 0.46), mats.curlyKoa);
-  hoodChimney.position.set(12.2, F + 2.52, 5.76);
-  root.add(hoodChimney);
+  // 36" Brushed-Stainless Pop-Up Powered Rear Downdraft Vent directly behind cooktop (z = 5.90, no overhead hood!)
+  const ddBase = new THREE.Mesh(new THREE.BoxGeometry(0.93, 0.018, 0.085), mats.stainlessSteel);
+  ddBase.position.set(12.2, F + counterH + 0.056, 5.89);
+  root.add(ddBase);
+  const ddBody = new THREE.Mesh(new THREE.BoxGeometry(0.914, 0.28, 0.058), mats.stainlessSteel);
+  ddBody.position.set(12.2, F + counterH + 0.195, 5.90);
+  ddBody.castShadow = true;
+  root.add(ddBody);
+  const ddCap = new THREE.Mesh(new THREE.BoxGeometry(0.924, 0.014, 0.066), mats.stainlessSteel);
+  ddCap.position.set(12.2, F + counterH + 0.34, 5.90);
+  root.add(ddCap);
+  // Dark recessed stainless-mesh downdraft intake grille
+  const ddGrille = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.16, 0.010), mats.darkSteel);
+  ddGrille.position.set(12.2, F + counterH + 0.215, 5.869);
+  root.add(ddGrille);
 
-  // Glowing Backlit Aqua Sea-Glass Backsplash + crisp warm LED under-shelf task glow strips
-  const backsplash = new THREE.Mesh(new THREE.BoxGeometry(5.6, 0.92, 0.06), mats.aquaBacksplash);
-  backsplash.position.set(12.2, F + counterH + 0.52, 5.96);
+  // Clean Backlit Ocean-Teal Sea-Glass Backsplash capped by sleek dark-bronze trim & smooth warm-white gypsum wall above (IMG_5452.jpeg!)
+  const backsplash = new THREE.Mesh(new THREE.BoxGeometry(5.32, 0.90, 0.045), mats.aquaBacksplash);
+  backsplash.position.set(12.2, F + counterH + 0.50, 5.98);
   root.add(backsplash);
-  // Round 25: Crisp 2700K under-cabinet recessed bronze LED extrusion channels + soft downward warm task-wash onto backsplash & quartzite counter
-  const taskWashCanvas = document.createElement('canvas');
-  taskWashCanvas.width = 128;
-  taskWashCanvas.height = 128;
-  const twCtx = taskWashCanvas.getContext('2d')!;
-  const twGrad = twCtx.createLinearGradient(0, 0, 0, 128);
-  twGrad.addColorStop(0.0, 'rgba(255, 212, 138, 0.52)');
-  twGrad.addColorStop(0.32, 'rgba(255, 204, 124, 0.22)');
-  twGrad.addColorStop(0.75, 'rgba(255, 196, 112, 0.06)');
-  twGrad.addColorStop(1.0, 'rgba(255, 196, 112, 0.0)');
-  twCtx.fillStyle = twGrad;
-  twCtx.fillRect(0, 0, 128, 128);
-  const taskWashTex = new THREE.CanvasTexture(taskWashCanvas);
-  taskWashTex.colorSpace = THREE.SRGBColorSpace;
-  const taskWashMat = new THREE.MeshBasicMaterial({
-    map: taskWashTex,
-    transparent: true,
-    opacity: 0.72,
-    depthWrite: false,
-    blending: THREE.AdditiveBlending,
-  });
-  for (const ux of [10.55, 13.85]) {
-    const taskShelf = new THREE.Mesh(new THREE.BoxGeometry(1.96, 0.045, 0.28), mats.curlyKoa);
-    taskShelf.position.set(ux, F + counterH + 0.86, 5.84);
-    taskShelf.castShadow = true;
-    root.add(taskShelf);
-    // Anodized dark-bronze recessed aluminum LED channel housing
-    const ledChannel = new THREE.Mesh(new THREE.BoxGeometry(1.90, 0.018, 0.044), mats.bronzeMetal);
-    ledChannel.position.set(ux, F + counterH + 0.830, 5.76);
-    root.add(ledChannel);
-    // Warm 2700K frosted diffuser lens tucked cleanly in the channel
-    const taskStrip = new THREE.Mesh(new THREE.BoxGeometry(1.86, 0.012, 0.028), mats.coveGlow);
-    taskStrip.position.set(ux, F + counterH + 0.822, 5.76);
-    root.add(taskStrip);
-    // Soft downward warm 2700K wash grazing the backlit ocean-teal sea-glass backsplash
-    const washPlane = new THREE.Mesh(new THREE.PlaneGeometry(1.88, 0.76), taskWashMat);
-    washPlane.position.set(ux, F + counterH + 0.44, 5.918);
-    washPlane.rotation.y = Math.PI;
-    root.add(washPlane);
+  const bsTopTrim = new THREE.Mesh(new THREE.BoxGeometry(5.34, 0.018, 0.052), mats.bronzeMetal);
+  bsTopTrim.position.set(12.2, F + counterH + 0.955, 5.98);
+  root.add(bsTopTrim);
+  const upperSmoothWall = new THREE.Mesh(new THREE.BoxGeometry(5.36, 1.12, 0.04), mats.plasterWhite);
+  upperSmoothWall.position.set(12.2, F + counterH + 1.52, 5.99);
+  upperSmoothWall.receiveShadow = true;
+  root.add(upperSmoothWall);
+
+  // West Paneled Curly-Koa Integrated Refrigerator Tower (x = 8.95)
+  const fridgeTower = new THREE.Mesh(new THREE.BoxGeometry(1.22, 2.74, 0.74), mats.curlyKoa);
+  fridgeTower.position.set(8.95, F + 1.37, 5.64);
+  fridgeTower.castShadow = true;
+  root.add(fridgeTower);
+  addKoaDoorPanels(root, 8.95, F + 0.1, 5.27, 1.16, 2.56, 2, -1, false, false);
+  for (const dx of [-0.08, 0.08]) {
+    const pull = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.85, 8), mats.brushedBrass);
+    pull.position.set(8.95 + dx, F + 1.32, 5.22);
+    root.add(pull);
   }
 
-  // Tall Paneled Curly-Koa Refrigerator & Pantry Towers framing the backsplash
-  for (const [px, isFridge] of [
-    [8.95, true],
-    [15.45, false],
-  ] as const) {
-    const tower = new THREE.Mesh(new THREE.BoxGeometry(1.22, 2.74, 0.74), mats.curlyKoa);
-    tower.position.set(px, F + 1.37, 5.64);
-    tower.castShadow = true;
-    root.add(tower);
-    addKoaDoorPanels(root, px, F + 0.1, 5.27, 1.16, 2.56, 2, -1);
-    // Vertical brushed-brass integrated appliance pulls
-    for (const dx of [-0.08, 0.08]) {
-      const pull = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, isFridge ? 0.85 : 0.62, 8), mats.brushedBrass);
-      pull.position.set(px + dx, F + 1.32, 5.22);
-      root.add(pull);
+  // Round 26: East Kitchen Wall Full-Height Curly-Koa Tall Cabinetry w/ Open Backlit Display Niches (Nov 2026 IMG_5452.jpeg!)
+  // Right-side tall pantry & backlit open niche display tower framing the east side of the backsplash (x = 15.48)
+  const eastTowerBase = new THREE.Mesh(new THREE.BoxGeometry(1.26, 0.92, 0.74), mats.curlyKoa);
+  eastTowerBase.position.set(15.48, F + 0.46, 5.64);
+  eastTowerBase.castShadow = true;
+  root.add(eastTowerBase);
+  addKoaDoorPanels(root, 15.48, F + 0.1, 5.27, 1.18, 0.80, 2, -1, true, false);
+  // Upper full-height surround & open backlit display niches (two stacked recessed dark-koa cubbies w/ 2700K uplight strips)
+  const eastTowerBack = new THREE.Mesh(new THREE.BoxGeometry(1.26, 1.82, 0.14), mats.curlyKoa);
+  eastTowerBack.position.set(15.48, F + 1.83, 5.94);
+  root.add(eastTowerBack);
+  for (const sx of [14.88, 15.48, 16.08]) {
+    const sidePanel = new THREE.Mesh(new THREE.BoxGeometry(0.06, 1.82, 0.74), mats.curlyKoa);
+    sidePanel.position.set(sx, F + 1.83, 5.64);
+    sidePanel.castShadow = true;
+    root.add(sidePanel);
+  }
+  for (const sy of [F + 0.95, F + 1.62, F + 2.26, F + 2.72]) {
+    const shelf = new THREE.Mesh(new THREE.BoxGeometry(1.24, 0.045, 0.72), mats.curlyKoa);
+    shelf.position.set(15.48, sy, 5.64);
+    shelf.castShadow = true;
+    root.add(shelf);
+    if (sy < F + 2.5) {
+      // Warm 2700K recessed niche uplight strip
+      const nicheLed = new THREE.Mesh(new THREE.BoxGeometry(1.12, 0.012, 0.025), mats.coveGlow);
+      nicheLed.position.set(15.48, sy + 0.028, 5.82);
+      root.add(nicheLed);
     }
   }
+  // Curated ceramic vessels nestled inside the backlit open curly-koa display niches
+  const nVase1 = createCeramicVase(acc.ceramicIvory, 0.68);
+  nVase1.position.set(15.18, F + 0.975, 5.62);
+  root.add(nVase1);
+  const nVase2 = createCeramicVase(acc.ceramicTeal, 0.56);
+  nVase2.position.set(15.78, F + 1.645, 5.62);
+  root.add(nVase2);
+  const nBowl = new THREE.Mesh(BOWL_GEO, acc.ceramicTerracotta);
+  nBowl.position.set(15.18, F + 1.655, 5.60);
+  root.add(nBowl);
+  const nVase3 = createCeramicVase(acc.ceramicCharcoal, 0.62);
+  nVase3.position.set(15.78, F + 0.975, 5.62);
+  root.add(nVase3);
 
   // =========================================================================
   // 3. DINING BAY (x = 7.0..11.4, z = -4.6..-1.8 on F) — 10-Seat Live-Edge Hawaiian Monkeypod Slab & Sculpted Trestle
@@ -4876,8 +4827,8 @@ export function buildFurniture(scene: THREE.Scene, mats: MaterialLibrary): Furni
   addFurnAO(5.65, F, -3.65, 1.35, 1.35, 0.32);
   // Dining Bay: 10-seat live-edge teak table + surrounding chairs
   addFurnAO(9.2, F, -3.35, 4.6, 2.55, 0.40);
-  // Kitchen 18: Double Curly-Koa islands, counter stools & back cabinetry toe-kick shadow
-  addFurnAO(10.0, F, 0.75, 4.4, 1.75, 0.44);
+  // Kitchen 18: Flush double-sided Curly-Koa dining bar, prep island & back cabinetry toe-kick shadow
+  addFurnAO(9.85, F, 1.35, 4.15, 1.18, 0.42);
   addFurnAO(10.0, F, 2.85, 4.2, 1.55, 0.42);
   addFurnAO(10.2, F, 5.25, 6.2, 1.35, 0.40);
   // Family Lounge sofa & coffee table

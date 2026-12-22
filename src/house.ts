@@ -1271,60 +1271,71 @@ function buildYStaircase(parent: THREE.Object3D, mats: MaterialLibrary) {
     g.add(mesh);
   };
 
-  // Compute tread inner/outer quarter-points for sculpted double stringers directly from the trace
+  // Round 26: Permit A028 Details 4 & 6 + Levy_Stairs_View4_c1.jpg — THREE curved 10x10 laminated timber stringers
+  // (STRINGER 1 South/Outer, STRINGER 2 Central Spine merging Branch A & Branch B inner legs, STRINGER 3 North/Outer)
   const lerpXZ = (a: [number, number], b: [number, number], t: number): [number, number] => [
     a[0] + (b[0] - a[0]) * t,
     a[1] + (b[1] - a[1]) * t,
   ];
-  const treadSpanPts = (id: string, sideA: [number, number], sideB: [number, number]): [THREE.Vector3, THREE.Vector3] => {
+  const treadSpanPts3 = (
+    id: string,
+    sideA: [number, number],
+    sideB: [number, number]
+  ): [THREE.Vector3, THREE.Vector3, THREE.Vector3] => {
     const tr = byId.get(id)!;
     const y = baseY + tr.y_m - 0.085;
-    const [lx, lz] = lerpXZ(sideA, sideB, 0.28);
-    const [rx, rz] = lerpXZ(sideA, sideB, 0.72);
-    return [new THREE.Vector3(lx, y, lz), new THREE.Vector3(rx, y, rz)];
+    const [sx, sz] = lerpXZ(sideA, sideB, 0.20);
+    const [cx, cz] = lerpXZ(sideA, sideB, 0.50);
+    const [nx, nz] = lerpXZ(sideA, sideB, 0.80);
+    return [new THREE.Vector3(sx, y, sz), new THREE.Vector3(cx, y, cz), new THREE.Vector3(nx, y, nz)];
   };
 
-  // Upper sweeping flight double stringer control points (T6..T18 -> Upper Gallery beam at x=6.14)
-  const upperSpans: [THREE.Vector3, THREE.Vector3][] = [
-    treadSpanPts('T6', [1.61, 3.72], [3.42, 2.62]),
-    treadSpanPts('T8', [2.01, 3.78], [3.49, 2.93]),
-    treadSpanPts('T10', [2.60, 4.14], [3.68, 3.23]),
-    treadSpanPts('T12', [3.31, 4.72], [4.03, 3.51]),
-    treadSpanPts('T14', [4.15, 5.08], [4.43, 3.68]),
-    treadSpanPts('T16', [5.05, 5.18], [4.88, 3.76]),
-    treadSpanPts('T18', [5.92, 5.00], [5.38, 3.71]),
-    [new THREE.Vector3(6.14, upperY - 0.10, 4.62), new THREE.Vector3(6.14, upperY - 0.10, 3.92)],
+  // Upper sweeping flight 3-stringer control points (T6..T18 -> Upper Gallery beam at x = 6.14)
+  const upperSpans: [THREE.Vector3, THREE.Vector3, THREE.Vector3][] = [
+    treadSpanPts3('T6', [1.61, 3.72], [3.42, 2.62]),
+    treadSpanPts3('T8', [2.01, 3.78], [3.49, 2.93]),
+    treadSpanPts3('T10', [2.60, 4.14], [3.68, 3.23]),
+    treadSpanPts3('T12', [3.31, 4.72], [4.03, 3.51]),
+    treadSpanPts3('T14', [4.15, 5.08], [4.43, 3.68]),
+    treadSpanPts3('T16', [5.05, 5.18], [4.88, 3.76]),
+    treadSpanPts3('T18', [5.92, 5.00], [5.38, 3.71]),
+    [
+      new THREE.Vector3(6.14, upperY - 0.10, 4.74),
+      new THREE.Vector3(6.14, upperY - 0.10, 4.27),
+      new THREE.Vector3(6.14, upperY - 0.10, 3.80),
+    ],
   ];
 
-  // Branch A double stringers (T1A..T5A) sweeping seamlessly into Upper Stringers at T6/T8!
-  const branchASpans: [THREE.Vector3, THREE.Vector3][] = [
-    treadSpanPts('T1A', [-0.60, 2.78], [-0.10, 4.62]),
-    treadSpanPts('T2A', [-0.33, 2.68], [0.22, 4.36]),
-    treadSpanPts('T3A', [0.04, 2.58], [0.55, 4.12]),
-    treadSpanPts('T4A', [0.52, 2.46], [0.85, 3.93]),
-    treadSpanPts('T5A', [1.05, 2.30], [1.14, 3.80]),
+  // Branch A control points (T1A..T5A) sweeping seamlessly into Upper Stringers 1 & 2
+  const branchASpans: [THREE.Vector3, THREE.Vector3, THREE.Vector3][] = [
+    treadSpanPts3('T1A', [-0.60, 2.78], [-0.10, 4.62]),
+    treadSpanPts3('T2A', [-0.33, 2.68], [0.22, 4.36]),
+    treadSpanPts3('T3A', [0.04, 2.58], [0.55, 4.12]),
+    treadSpanPts3('T4A', [0.52, 2.46], [0.85, 3.93]),
+    treadSpanPts3('T5A', [1.05, 2.30], [1.14, 3.80]),
   ];
   const anchorAL = branchASpans[0][0].clone().setY(baseY + 0.12);
-  const anchorAR = branchASpans[0][1].clone().setY(baseY + 0.12);
-  // South outer stringer sweeps continuously from Branch A through T6..T18 to Upper Gallery!
-  buildTaperedStringer([anchorAR, ...branchASpans.map((s) => s[1]), ...upperSpans.map((s) => s[0])], 76, 0.075, 0.22, 0.13);
-  // Inner Branch A stringer merges cleanly into the upper south stringer at T8
-  buildTaperedStringer([anchorAL, ...branchASpans.map((s) => s[0]), upperSpans[0][0].clone().lerp(upperSpans[0][1], 0.35), upperSpans[1][0]], 40, 0.068, 0.19, 0.12);
+  const anchorAR = branchASpans[0][2].clone().setY(baseY + 0.12);
 
-  // Branch B double stringers (T1B..T5B) sweeping seamlessly into Upper Stringers at T6/T8!
-  const branchBSpans: [THREE.Vector3, THREE.Vector3][] = [
-    treadSpanPts('T1B', [2.52, 0.36], [3.90, 1.26]),
-    treadSpanPts('T2B', [2.45, 0.66], [3.72, 1.49]),
-    treadSpanPts('T3B', [2.36, 0.95], [3.58, 1.74]),
-    treadSpanPts('T4B', [2.24, 1.28], [3.49, 2.00]),
-    treadSpanPts('T5B', [2.00, 1.66], [3.43, 2.24]),
+  // Branch B control points (T1B..T5B) sweeping seamlessly into Upper Stringers 2 & 3
+  const branchBSpans: [THREE.Vector3, THREE.Vector3, THREE.Vector3][] = [
+    treadSpanPts3('T1B', [2.52, 0.36], [3.90, 1.26]),
+    treadSpanPts3('T2B', [2.45, 0.66], [3.72, 1.49]),
+    treadSpanPts3('T3B', [2.36, 0.95], [3.58, 1.74]),
+    treadSpanPts3('T4B', [2.24, 1.28], [3.49, 2.00]),
+    treadSpanPts3('T5B', [2.00, 1.66], [3.43, 2.24]),
   ];
   const anchorBL = branchBSpans[0][0].clone().setY(baseY + 0.12);
-  const anchorBR = branchBSpans[0][1].clone().setY(baseY + 0.12);
-  // North outer stringer sweeps continuously from Branch B through T6..T18 to Upper Gallery!
-  buildTaperedStringer([anchorBR, ...branchBSpans.map((s) => s[1]), ...upperSpans.map((s) => s[1])], 76, 0.075, 0.22, 0.13);
-  // Inner Branch B stringer merges cleanly into the upper north stringer at T8
-  buildTaperedStringer([anchorBL, ...branchBSpans.map((s) => s[0]), upperSpans[0][0].clone().lerp(upperSpans[0][1], 0.65), upperSpans[1][1]], 40, 0.068, 0.19, 0.12);
+  const anchorBR = branchBSpans[0][2].clone().setY(baseY + 0.12);
+
+  // STRINGER 1 (South/Outer): continuous sculpted 10x10 laminated timber stringer from Branch A outer through T6..T18 to Upper Gallery
+  buildTaperedStringer([anchorAR, ...branchASpans.map((s) => s[2]), ...upperSpans.map((s) => s[0])], 80, 0.082, 0.23, 0.14);
+  // STRINGER 2 (Central Spine): Branch A inner leg sweeps continuously into the central upper spine stringer through T6..T18 to Upper Gallery
+  buildTaperedStringer([anchorAL, ...branchASpans.map((s) => s[0]), ...upperSpans.map((s) => s[1])], 80, 0.080, 0.22, 0.135);
+  // Branch B inner leg converges smoothly into STRINGER 2 (Central Spine) beneath the Y-bifurcation landing (T6..T8)
+  buildTaperedStringer([anchorBL, ...branchBSpans.map((s) => s[0]), upperSpans[0][1].clone(), upperSpans[1][1].clone()], 44, 0.076, 0.21, 0.13);
+  // STRINGER 3 (North/Outer): continuous sculpted 10x10 laminated timber stringer from Branch B outer through T6..T18 to Upper Gallery
+  buildTaperedStringer([anchorBR, ...branchBSpans.map((s) => s[2]), ...upperSpans.map((s) => s[2])], 80, 0.082, 0.23, 0.14);
 
   // Twin floor anchor plinth blocks w/ flanged dark-bronze steel base-shoe knife-plate gussets & brushed-brass hex bolts
   const addSteelKnifePlateGusset = (
@@ -1399,9 +1410,10 @@ function buildYStaircase(parent: THREE.Object3D, mats: MaterialLibrary) {
     g.add(blk);
     addSteelKnifePlateGusset(pt.x, baseY, pt.z, yaw, false);
   }
-  // Upper mezzanine landing structural knife-plate saddle gussets anchoring both curved glulam stringers at x = 6.12
-  addSteelKnifePlateGusset(6.12, upperY - 0.06, 4.62, 0.0, true);
-  addSteelKnifePlateGusset(6.12, upperY - 0.06, 3.92, 0.0, true);
+  // Upper mezzanine landing structural knife-plate saddle gussets anchoring all 3 curved laminated timber stringers at x = 6.12
+  addSteelKnifePlateGusset(6.12, upperY - 0.06, 4.74, 0.0, true);
+  addSteelKnifePlateGusset(6.12, upperY - 0.06, 4.27, 0.0, true);
+  addSteelKnifePlateGusset(6.12, upperY - 0.06, 3.80, 0.0, true);
 
   // Helper: smooth extruded curved laminated glass ribbon between botCurve & topCurve
   const createCurvedGlassRibbon = (
@@ -1613,86 +1625,110 @@ function buildSculptedOvalTub(parent: THREE.Object3D, mats: MaterialLibrary) {
   parent.add(tubGroup);
 }
 
-// 7 ft (2.13 m) Exterior Dark-Steel & Teak Spiral Stair (14 rises) — Permit A010 East/West Elevations
-// Features: dark-steel central mast, continuous helical outer steel stringer,
-// 14 steel-framed teak treads, vertical stainless stanchions, 3 helical cable rails & smooth top rail!
+// Round 26: 7 ft (2.13 m) Exterior Matte Dark-Steel Spiral Stair — Exact 18 Risers at 7.00" (0.1778 m)
+// Verified directly against Permit 4/A010 (126" rise / 18 = 7.0" exact) and Jan 18, 2026 site photo IMG_1354.jpeg
+// Features: matte dark-steel center mast, 17 wedge-shaped dark-steel tread pans + upper landing sector,
+// continuous helical dark-steel outer stringer & handrail, and thin vertical dark-steel balusters!
 function buildExteriorSpiralStair(parent: THREE.Object3D, x: number, z: number, mats: MaterialLibrary) {
   const g = new THREE.Group();
   const baseY = LEVELS.MAIN;
-  const totalH = LEVELS.UPPER - LEVELS.MAIN;
+  const totalH = LEVELS.UPPER - LEVELS.MAIN; // exact 3.2004 m = 126.0"
   const radius = 1.067; // exact 7'-0" diameter (3'-6" radius)
   g.position.set(x, baseY, z);
 
-  // Dark-steel central structural column with top cap & base flange
-  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.085, totalH + 1.15, 20), mats.darkSteel);
-  pole.position.y = (totalH + 1.15) / 2;
+  // Matte dark-steel central structural column with top cap & bolted base flange
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.085, totalH + 1.12, 20), mats.darkSteel);
+  pole.position.y = (totalH + 1.12) / 2;
   pole.castShadow = true;
   g.add(pole);
+  const poleCap = new THREE.Mesh(new THREE.CylinderGeometry(0.095, 0.095, 0.025, 20), mats.darkSteel);
+  poleCap.position.y = totalH + 1.13;
+  g.add(poleCap);
   const flange = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.19, 0.04, 20), mats.darkSteel);
   flange.position.y = 0.02;
   g.add(flange);
 
-  const rises = 14;
+  const rises = 18; // exact 18 risers @ 7.00" (0.1778 m) -> 17 wedge treads + top landing
+  const totalSweep = Math.PI * 1.85; // ~333 deg helical ascent matching 4/A010 & IMG_1354.jpeg
+  const stepAng = totalSweep / rises;
   const outerStringerPts: THREE.Vector3[] = [];
   const railPts: THREE.Vector3[] = [];
-  const cablePts1: THREE.Vector3[] = [];
-  const cablePts2: THREE.Vector3[] = [];
-  const cablePts3: THREE.Vector3[] = [];
+
+  // Reusable radial pie-wedge dark-steel tread pan geometry
+  const makeWedgeGeo = (arcSpan: number, innerR: number, outerR: number, thickness: number) => {
+    const sh = new THREE.Shape();
+    sh.absarc(0, 0, outerR, -arcSpan * 0.5, arcSpan * 0.5, false);
+    sh.absarc(0, 0, innerR, arcSpan * 0.5, -arcSpan * 0.5, true);
+    sh.closePath();
+    const geo = new THREE.ExtrudeGeometry(sh, {
+      depth: thickness,
+      bevelEnabled: true,
+      bevelThickness: 0.004,
+      bevelSize: 0.004,
+      bevelSegments: 1,
+    });
+    geo.rotateX(-Math.PI / 2);
+    return geo;
+  };
+  const treadWedgeGeo = makeWedgeGeo(stepAng * 1.16, 0.085, radius - 0.015, 0.038);
+  const landingWedgeGeo = makeWedgeGeo(stepAng * 2.2, 0.085, radius + 0.04, 0.052);
+  const balusterGeo = new THREE.CylinderGeometry(0.009, 0.009, 1.06, 8);
 
   for (let i = 0; i <= rises; i++) {
     const t = i / rises;
-    const ang = t * Math.PI * 1.65;
-    const y = t * totalH;
+    const ang = t * totalSweep;
+    const y = t * totalH; // exact i * 0.1778 m (7.00")
 
-    outerStringerPts.push(new THREE.Vector3(Math.cos(ang) * radius, y - 0.04, Math.sin(ang) * radius));
+    outerStringerPts.push(new THREE.Vector3(Math.cos(ang) * radius, y - 0.035, Math.sin(ang) * radius));
     railPts.push(new THREE.Vector3(Math.cos(ang) * radius, y + 1.02, Math.sin(ang) * radius));
-    cablePts1.push(new THREE.Vector3(Math.cos(ang) * radius, y + 0.28, Math.sin(ang) * radius));
-    cablePts2.push(new THREE.Vector3(Math.cos(ang) * radius, y + 0.54, Math.sin(ang) * radius));
-    cablePts3.push(new THREE.Vector3(Math.cos(ang) * radius, y + 0.78, Math.sin(ang) * radius));
 
-    if (i > 0) {
-      // Dark-steel tread support tray + honey-teak tread slab
-      const tray = new THREE.Mesh(new THREE.BoxGeometry(radius - 0.06, 0.032, 0.34), mats.darkSteel);
-      tray.position.set(Math.cos(ang) * (radius * 0.52), y - 0.042, Math.sin(ang) * (radius * 0.52));
-      tray.rotation.y = -ang;
-      g.add(tray);
-
-      const tread = new THREE.Mesh(new THREE.BoxGeometry(radius - 0.08, 0.048, 0.32), mats.teakDeck);
-      tread.position.set(Math.cos(ang) * (radius * 0.52), y - 0.008, Math.sin(ang) * (radius * 0.52));
+    if (i > 0 && i < rises) {
+      // Dark-steel radial wedge tread pan with crisp structural underside stiffener
+      const tread = new THREE.Mesh(treadWedgeGeo, mats.darkSteel);
+      tread.position.y = y - 0.038;
       tread.rotation.y = -ang;
       tread.castShadow = true;
+      tread.receiveShadow = true;
       g.add(tread);
+    } else if (i === rises) {
+      // Top dark-steel landing sector flush with Upper Level U
+      const landing = new THREE.Mesh(landingWedgeGeo, mats.darkSteel);
+      landing.position.y = totalH - 0.052;
+      landing.rotation.y = -ang;
+      landing.castShadow = true;
+      landing.receiveShadow = true;
+      g.add(landing);
+    }
 
-      // Vertical stainless steel guard stanchion on every tread
-      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 1.06, 8), mats.stainlessSteel);
-      post.position.set(Math.cos(ang) * radius, y + 0.5, Math.sin(ang) * radius);
-      g.add(post);
+    // Two slim vertical dark-steel balusters per tread (~3.8" spacing, matching IMG_1354.jpeg)
+    if (i < rises) {
+      for (const sub of [0.25, 0.75]) {
+        const bt = (i + sub) / rises;
+        const bAng = bt * totalSweep;
+        const bY = bt * totalH;
+        const baluster = new THREE.Mesh(balusterGeo, mats.darkSteel);
+        baluster.position.set(Math.cos(bAng) * radius, bY + 0.49, Math.sin(bAng) * radius);
+        baluster.castShadow = true;
+        g.add(baluster);
+      }
     }
   }
 
-  // Continuous helical outer dark-steel stringer ribbon
+  // Continuous helical outer matte dark-steel stringer ribbon
   const stringerMesh = new THREE.Mesh(
-    new THREE.TubeGeometry(new THREE.CatmullRomCurve3(outerStringerPts), 56, 0.055, 8, false),
+    new THREE.TubeGeometry(new THREE.CatmullRomCurve3(outerStringerPts), 72, 0.044, 8, false),
     mats.darkSteel
   );
   stringerMesh.castShadow = true;
   g.add(stringerMesh);
 
-  // Continuous helical stainless top handrail
+  // Continuous helical matte dark-steel top handrail
   const railMesh = new THREE.Mesh(
-    new THREE.TubeGeometry(new THREE.CatmullRomCurve3(railPts), 56, 0.024, 10, false),
-    mats.stainlessSteel
+    new THREE.TubeGeometry(new THREE.CatmullRomCurve3(railPts), 72, 0.022, 10, false),
+    mats.darkSteel
   );
+  railMesh.castShadow = true;
   g.add(railMesh);
-
-  // 3 parallel helical stainless safety cables
-  for (const cPts of [cablePts1, cablePts2, cablePts3]) {
-    const cable = new THREE.Mesh(
-      new THREE.TubeGeometry(new THREE.CatmullRomCurve3(cPts), 48, 0.005, 6, false),
-      mats.stainlessSteel
-    );
-    g.add(cable);
-  }
 
   // Ground-level honed coral-stone structural plinth supporting the exterior spiral stair landing down to grade
   const plinth = new THREE.Mesh(
@@ -2426,14 +2462,13 @@ export function buildHouse(scene: THREE.Scene, mats: MaterialLibrary): HouseSyst
   addBox(root, 20.4, 0.42, 0.28, 9.1, mainCeilY + 0.2, -10.35, mats.glulam);
   addBox(root, 19.6, 0.38, 0.26, 9.1, mainCeilY + 0.18, -6.096, mats.glulam);
 
-  // Coffered Douglas-Fir Ceiling Beams inside Living 22, Dining 12 & Library 21 (A013 Detail 5 — warm satin glulam, zero clearcoat glare)
-  for (const bx of [2.0, 4.0, 8.1, 10.1, 14.2, 16.2]) {
+  // Round 26: Permit A007 — Exposed Douglas-Fir Glulam Rafters strictly in Living 22 (OPEN TO STRUCTURE, x = 0..6.096)!
+  // Dining 12, Family 13 & Libraries east of Grid 6 (x > 6.096) carry smooth painted white gypsum at 9'-10" (U - 0.252)
+  for (const bx of [2.0, 4.0]) {
     addBox(root, 0.16, 0.22, 5.6, bx, mainCeilY - 0.11, -3.0, mats.glulam, false, true);
-    // Clean dark-bronze beam-end caps at the south/north glulam intersections
     for (const endZ of [-5.80, -0.20]) {
       addBox(root, 0.176, 0.232, 0.022, bx, mainCeilY - 0.11, endZ, mats.bronzeMetal, false, false);
     }
-    // Dark-bronze architectural U-stirrup rafter hanger clips where secondary rafters tie into the ocean & inland glulam beams
     for (const hz of [-5.88, -0.14]) {
       addBox(root, 0.195, 0.18, 0.065, bx, mainCeilY - 0.12, hz, mats.bronzeMetal, false, false);
       addBox(root, 0.245, 0.16, 0.018, bx, mainCeilY - 0.11, hz + (hz < -3 ? -0.032 : 0.032), mats.bronzeMetal, false, false);
@@ -2443,18 +2478,17 @@ export function buildHouse(scene: THREE.Scene, mats: MaterialLibrary): HouseSyst
     }
   }
   for (const bz of [-4.0, -2.0]) {
-    addBox(root, 18.0, 0.2, 0.16, 9.1, mainCeilY - 0.1, bz, mats.glulam, false, true);
-    // Dark-bronze saddle hanger clips where longitudinal koa rafters cross the 4 primary Douglas-Fir glulam beams
-    for (const gx of [0.0, 6.096, 12.192, 18.29]) {
-      for (const side of [-1, 1]) {
-        if ((gx === 0.0 && side === -1) || (gx === 18.29 && side === 1)) continue;
-        addBox(root, 0.065, 0.175, 0.192, gx + side * 0.175, mainCeilY - 0.11, bz, mats.bronzeMetal, false, false);
-        addBox(root, 0.018, 0.155, 0.24, gx + side * 0.148, mainCeilY - 0.105, bz, mats.bronzeMetal, false, false);
-        addBox(root, 0.016, 0.018, 0.018, gx + side * 0.156, mainCeilY - 0.105, bz - 0.10, mats.brushedBrass, false, false);
-        addBox(root, 0.016, 0.018, 0.018, gx + side * 0.156, mainCeilY - 0.105, bz + 0.10, mats.brushedBrass, false, false);
-      }
+    addBox(root, 6.08, 0.2, 0.16, 3.048, mainCeilY - 0.1, bz, mats.glulam, false, true);
+    for (const gx of [0.0, 6.096]) {
+      const side = gx === 0.0 ? 1 : -1;
+      addBox(root, 0.065, 0.175, 0.192, gx + side * 0.175, mainCeilY - 0.11, bz, mats.bronzeMetal, false, false);
+      addBox(root, 0.018, 0.155, 0.24, gx + side * 0.148, mainCeilY - 0.105, bz, mats.bronzeMetal, false, false);
+      addBox(root, 0.016, 0.018, 0.018, gx + side * 0.156, mainCeilY - 0.105, bz - 0.10, mats.brushedBrass, false, false);
+      addBox(root, 0.016, 0.018, 0.018, gx + side * 0.156, mainCeilY - 0.105, bz + 0.10, mats.brushedBrass, false, false);
     }
   }
+  // Crisp dark-bronze architectural reveal trim framing the Living 22 (OPEN TO STRUCTURE) -> Dining 12 (9'-10" GYP) transition at x = 6.096
+  addBox(root, 0.036, 0.036, 6.2, 6.11, U - 0.268, -3.05, mats.bronzeMetal, false, false);
 
   // Tongue-and-groove cedar lanai soffit & twin rows of trimless dark-bronze recessed downlight baffles in beam bays
   addBox(root, 21.6, 0.14, 6.2, 9.0, mainCeilY + 0.44, -8.8, mats.cedarCeiling);
@@ -2463,10 +2497,15 @@ export function buildHouse(scene: THREE.Scene, mats: MaterialLibrary): HouseSyst
       addSoffitDownlight(root, lx, mainCeilY + 0.36, lz, mats);
     }
   }
-  // Interior architectural recessed ceiling can downlights across Living / Dining / Kitchen
-  for (const cx of [1.8, 4.4, 7.6, 10.6, 13.6, 16.4]) {
-    for (const cz of [-4.6, -1.8, 1.8]) {
+  // Interior architectural recessed ceiling can downlights across Living (OPEN TO STRUCTURE) & Dining / Family (9'-10" GYP)
+  for (const cx of [1.8, 4.4]) {
+    for (const cz of [-4.6, -1.8]) {
       addSoffitDownlight(root, cx, mainCeilY - 0.04, cz, mats);
+    }
+  }
+  for (const cx of [7.6, 10.6, 13.6, 16.4]) {
+    for (const cz of [-4.6, -1.8]) {
+      addSoffitDownlight(root, cx, U - 0.268, cz, mats);
     }
   }
   // Warm architectural column-top LED cove uplight collars on interior coral-stone piers (joe_kitchen_web.jpg!)
@@ -2596,24 +2635,48 @@ export function buildHouse(scene: THREE.Scene, mats: MaterialLibrary): HouseSyst
     addBox(root, 2.08, 0.14, 0.045, -1.1, mainCeilY + 0.38, lz, mats.cedarTG, false, false);
   }
 
-  // Warm Satin-Matte Western Red Cedar T&G Interior Ceiling over Living/Dining between Koa Rafters (zero glare!)
-  addBox(root, 12.5, 0.028, 12.3, 12.35, U - 0.252, 0.0, mats.cedarCeiling, false, true);
+  // Round 26: Permit A007 — Smooth satin-matte painted white gypsum ceiling (9'-10" = U - 0.252)
+  // across Dining 12, Family 13, Libraries 20/21 & Porch 24 (Living 22, Stair 23 & Study 26 remain OPEN TO STRUCTURE!)
+  addBox(root, 12.48, 0.032, 12.3, 12.36, U - 0.252, 0.0, mats.plasterWhite, false, true);
+  // Smooth white gypsum ceiling over Library 20 (x = 4.55..8.30, z = 6.096..9.3) at 9'-10"
+  addBox(root, 3.76, 0.04, 3.22, 6.43, F + 2.95, 7.7, mats.plasterWhite, false, true);
 
-  // Floating Backlit Cedar Ceiling Coffers above Kitchen 18 with warm perimeter architectural cove glow
-  addBox(root, 10.6, 0.18, 6.4, 13.0, F + 2.98, 2.8, mats.plasterWhite);
-  // Warm backlit perimeter cove glow framing the floating kitchen ceiling soffit
-  addBox(root, 10.4, 0.032, 0.055, 13.0, F + 2.885, -0.36, mats.coveGlow, false, false);
-  addBox(root, 10.4, 0.032, 0.055, 13.0, F + 2.885, 5.96, mats.coveGlow, false, false);
-  addBox(root, 0.055, 0.032, 6.32, 7.74, F + 2.885, 2.8, mats.coveGlow, false, false);
-  addBox(root, 0.055, 0.032, 6.32, 18.26, F + 2.885, 2.8, mats.coveGlow, false, false);
+  // Round 26: Kitchen 18 As-Built & Permit A007 Ceiling (IMG_5452.jpeg fidelity):
+  // 1) Solid horizontal wood-boarded cedar canopy over the dining-side bar (z = 0.05..2.05) w/ thick mitered cedar fascia & recessed downlights
+  addBox(root, 8.45, 0.20, 2.02, 11.65, F + 2.78, 1.06, mats.cedarCeiling, true, true);
+  addBox(root, 8.48, 0.22, 0.06, 11.65, F + 2.79, 0.04, mats.cedarTG, false, true); // crisp Dining-facing timber fascia board
+  addBox(root, 8.48, 0.024, 0.035, 11.65, F + 2.905, 0.05, mats.bronzeMetal, false, false); // shadow-gap reveal to white gypsum ceiling
+  // 2) Recessed warmly-lit smooth white gypsum coffer over inner Kitchen 18 workspace (z = 2.08..6.02)
+  // Framed cleanly by mitered Western Red Cedar perimeter valance trim hiding the 2700K cove LED source (IMG_5452.jpeg!)
+  addBox(root, 8.45, 0.04, 3.96, 11.65, F + 2.94, 4.05, mats.plasterWhite, false, true);
+  // Cedar perimeter coffer valance beams (west, east, south) concealing the cove LED strip cleanly
+  addBox(root, 0.08, 0.16, 3.94, 7.46, F + 2.86, 4.04, mats.cedarTG, false, true);
+  addBox(root, 0.08, 0.16, 3.94, 15.84, F + 2.86, 4.04, mats.cedarTG, false, true);
+  addBox(root, 8.46, 0.16, 0.08, 11.65, F + 2.86, 5.98, mats.cedarTG, false, true);
+  // Tucked 2700K warm cove LED strips inside the cedar valance rim
+  addBox(root, 8.12, 0.024, 0.04, 11.65, F + 2.91, 2.13, mats.coveGlow, false, false);
+  addBox(root, 8.12, 0.024, 0.04, 11.65, F + 2.91, 5.91, mats.coveGlow, false, false);
+  addBox(root, 0.04, 0.024, 3.74, 7.53, F + 2.91, 4.02, mats.coveGlow, false, false);
+  addBox(root, 0.04, 0.024, 3.74, 15.77, F + 2.91, 4.02, mats.coveGlow, false, false);
+  // 3) Floating thick timber acoustic/decorative ceiling panels suspended inside the lit white coffer (IMG_5452.jpeg!)
   for (let row = 0; row < 2; row++) {
     for (let col = 0; col < 3; col++) {
-      const cx = 9.0 + col * 2.15;
-      const cz = 1.65 + row * 1.95;
-      addBox(root, 1.72, 0.042, 1.44, cx, F + 2.875, cz, mats.coveGlow, false, false);
-      addBox(root, 1.58, 0.025, 1.31, cx, F + 2.85, cz, mats.bronzeMetal, false, false);
-      addBox(root, 1.55, 0.16, 1.28, cx, F + 2.77, cz, mats.cedarCeiling);
+      const cx = 9.45 + col * 2.15;
+      const cz = 2.95 + row * 1.72;
+      addBox(root, 1.56, 0.036, 1.24, cx, F + 2.86, cz, mats.coveGlow, false, false);
+      addBox(root, 1.46, 0.024, 1.16, cx, F + 2.835, cz, mats.bronzeMetal, false, false);
+      addBox(root, 1.42, 0.14, 1.12, cx, F + 2.755, cz, mats.cedarTG, true, true);
     }
+  }
+  // 4) Permit A007: 5 crisp trimless recessed downlights in Kitchen 18 (zero pendants!)
+  for (const [kx, kz, ky] of [
+    [8.85, 1.06, F + 2.675],
+    [11.65, 1.06, F + 2.675],
+    [14.45, 1.06, F + 2.675],
+    [10.52, 3.82, F + 2.915],
+    [12.72, 3.82, F + 2.915],
+  ]) {
+    addSoffitDownlight(root, kx, ky, kz, mats);
   }
 
   // Sculpted Y-Staircase (Stair 23)
@@ -2777,13 +2840,13 @@ export function buildHouse(scene: THREE.Scene, mats: MaterialLibrary): HouseSyst
   addBox(root, 0.05, 2.96, 0.05, -22.48, G + 1.475, 6.225, mats.bronzeMetal, false, true);
   buildWindowUnit(root, -22.35, G + 0.92, 3.6, 1.45, 1.45, 'z', 2, mats, false);
 
-  // EXACT Guest Wing Interior Partitions: Hall 17 (z = 2.719..3.934, 1.215 m wide), Rooms 14 & 15, Baths 4 & 5, Guest 16!
-  addBox(root, 10.6, 2.95, 0.16, -7.8, G + 1.475, 2.719, mats.plasterWhite);
-  addBox(root, 10.6, 2.95, 0.16, -7.8, G + 1.475, 3.934, mats.plasterWhite);
-  addBox(root, 0.16, 2.95, 6.45, -12.6, G + 1.475, -0.5, mats.plasterWhite);
-  addBox(root, 0.16, 2.95, 6.45, -8.9, G + 1.475, -0.5, mats.plasterWhite);
-  addBox(root, 0.16, 2.95, 6.45, -5.2, G + 1.475, -0.5, mats.plasterWhite);
-  addBox(root, 7.2, 2.95, 0.16, -8.9, G + 1.475, 0.85, mats.plasterWhite);
+  // EXACT Guest Wing Interior Partitions (capped cleanly at 8'-10" = 2.69 m gypsum ceiling per A007/A008)
+  addBox(root, 10.6, 2.69, 0.16, -7.8, G + 1.345, 2.719, mats.plasterWhite);
+  addBox(root, 10.6, 2.69, 0.16, -7.8, G + 1.345, 3.934, mats.plasterWhite);
+  addBox(root, 0.16, 2.69, 6.45, -12.6, G + 1.345, -0.5, mats.plasterWhite);
+  addBox(root, 0.16, 2.69, 6.45, -8.9, G + 1.345, -0.5, mats.plasterWhite);
+  addBox(root, 0.16, 2.69, 6.45, -5.2, G + 1.345, -0.5, mats.plasterWhite);
+  addBox(root, 7.2, 2.69, 0.16, -8.9, G + 1.345, 0.85, mats.plasterWhite);
   // Exact Guest swing doors: D18 & Bath D16
   buildSwingDoor(root, -11.922, G, 2.649, 0.914, 2.13, 'x', mats, 0.25);
   buildSwingDoor(root, -5.871, G, 2.649, 0.914, 2.13, 'x', mats, 0.25);
@@ -2798,8 +2861,8 @@ export function buildHouse(scene: THREE.Scene, mats: MaterialLibrary): HouseSyst
   buildSlidingDoor(root, sliders, -10.747, G, -3.755, 3.607, 2.184, 4, 'x', -1, mats, false, 0.48);
   buildSlidingDoor(root, sliders, -7.043, G, -3.755, 3.607, 2.184, 4, 'x', 1, mats, false, 0.48);
 
-  // Guest Wing interior ceiling
-  addBox(root, 20.6, 0.18, 10.4, -12.3, G + 2.96, 1.15, mats.cedarTG);
+  // Round 26: Permit A007/A008 — Guest Wing smooth white gypsum interior ceiling at 8'-10" (G + 2.69 m); exterior roof soffit remains cedar T&G
+  addBox(root, 19.8, 0.14, 9.4, -12.25, G + 2.76, 1.15, mats.plasterWhite, false, true);
 
   // =========================================================================
   // 4. SECOND LEVEL (U = 5.6388 m, +33.0 ft) — A004 Gallery, Study 32, Master 33, Bath 31 (Exact D27 & W18!)
@@ -2825,29 +2888,46 @@ export function buildHouse(scene: THREE.Scene, mats: MaterialLibrary): HouseSyst
     buildKnifePlateJoint(root, x, upperCeilY + 0.02, -6.096, mats);
     buildKnifePlateJoint(root, x, upperCeilY + 0.02, 6.096, mats);
   }
-  // Primary Suite & Study 32 Oceanfront Pocketing Sliding-Glass Walls (D29 / D30)
-  buildSlidingDoor(root, sliders, 9.15, U, -6.096, 5.2, 2.35, 3, 'x', -1, mats, true, 0.45);
-  buildSlidingDoor(root, sliders, 15.2, U, -6.096, 5.2, 2.35, 3, 'x', 1, mats, true, 0.45);
+  // Primary Suite & Study 32 Oceanfront Pocketing Sliding-Glass Walls (D29 / D30, clean 2.35 m head under 8'-0" GYP ceiling)
+  buildSlidingDoor(root, sliders, 9.15, U, -6.096, 5.2, 2.35, 3, 'x', -1, mats, false, 0.45);
+  buildSlidingDoor(root, sliders, 15.2, U, -6.096, 5.2, 2.35, 3, 'x', 1, mats, false, 0.45);
+  // Crisp exterior coral-stone header spandrel above D29/D30 between 2.35 m slider head & upper roof plate
+  addBox(root, 12.2, 0.60, 0.28, 12.192, U + 2.65, -6.096, mats.coralStone);
 
   // Upper South Inland Wall (z = 6.12) — WIC/Laundry 34 spandrels (x = 6.10..15.85) cleanly separated from Bath 31
   addBox(root, 9.75, 0.95, 0.28, 10.975, U + 0.475, 6.12, mats.coralStone);
   addBox(root, 9.75, 0.55, 0.28, 10.975, U + 2.675, 6.12, mats.coralStone);
   buildWindowUnit(root, 11.4, U + 0.95, 6.12, 4.4, 1.45, 'x', 4, mats, false);
-  // Primary Bath 31 South Vanity Feature Wall (x = 15.85..18.70): continuous honed coral-stone wall (zero UV seam/overlap),
-  // capped by a crisp flush dark-bronze architectural reveal, warm hand-troweled Hawaiian lime-plaster clerestory frieze & soffit shadow-gap
+  // Primary Bath 31 South Vanity Feature Wall (x = 15.85..18.70): continuous honed coral-stone wall up to U + 2.36,
+  // capped by a crisp flush dark-bronze architectural reveal & smooth 8'-0" white gypsum ceiling transition!
   addBox(root, 2.85, 2.36, 0.28, 17.275, U + 1.18, 6.12, mats.coralStone);
   addBox(root, 2.85, 0.024, 0.296, 17.275, U + 2.372, 6.118, mats.bronzeMetal, false, true);
-  addBox(root, 2.85, 0.542, 0.28, 17.275, U + 2.655, 6.12, mats.limePlaster);
-  addBox(root, 2.85, 0.024, 0.298, 17.275, U + 2.938, 6.118, mats.bronzeMetal, false, true);
+  addBox(root, 2.85, 0.112, 0.28, 17.275, U + 2.44, 6.12, mats.limePlaster);
+  addBox(root, 2.85, 0.022, 0.298, 17.275, U + 2.495, 6.118, mats.bronzeMetal, false, true);
+  addBox(root, 2.85, 0.45, 0.28, 17.275, U + 2.73, 6.12, mats.coralStone); // exterior upper spandrel above interior ceiling
+
+  // Round 26: Permit A007/A008 — Upper Level smooth white gypsum interior ceiling at 8'-2" (U + 2.50 m)
+  // Spanning Primary Suite 33, Bath 31, WIC/Laundry 34, Study 32 & Upper Gallery (exterior balcony soffits remain Western Red Cedar T&G!)
+  addBox(root, 11.74, 0.08, 12.06, 12.07, U + 2.54, 0.02, mats.plasterWhite, false, true);
+  // Crisp white gypsum vertical drop header above Bath 31 D27 slider (x = 17.92, y = U + 2.235..2.52) & Gallery void fascia (x = 6.18)
+  addBox(root, 0.14, 0.30, 6.08, 17.92, U + 2.385, 3.04, mats.plasterWhite, false, true);
+  addBox(root, 0.18, 0.48, 12.06, 6.18, U + 2.74, 0.02, mats.plasterWhite, false, true);
+  // Trimless recessed downlights in Primary Bath 31 & Primary Suite 33 flush in the 8'-0" white gypsum ceiling
+  for (const [ux, uz] of [
+    [16.55, 4.65], [17.45, 4.65], [16.95, 2.15],
+    [14.2, -2.5], [16.6, -2.5], [9.2, -2.5],
+  ]) {
+    addSoffitDownlight(root, ux, U + 2.495, uz, mats);
+  }
 
   // Interior partition & doors between Study 32, Gallery 28, WIC/Laundry 34, and Master 33 (D31/D33)
-  addBox(root, 0.2, 2.95, 5.8, 12.192, U + 1.475, 3.1, mats.plasterWhite);
+  addBox(root, 0.2, 2.50, 5.8, 12.192, U + 1.25, 3.1, mats.plasterWhite);
   buildSwingDoor(root, 12.192, U, 1.4, 0.914, 2.438, 'z', mats, 0.25); // D31 36"x96"
   buildSwingDoor(root, 12.192, U, 4.8, 0.914, 2.438, 'z', mats, -0.2); // D33 36"x96"
 
   // Dividing wall between Primary Suite 33 & Primary Bath 31 (wide unobstructed opening at z = 0..1.45!)
-  addBox(root, 0.22, 2.95, 4.45, 15.85, U + 1.475, 3.92, mats.plasterWhite);
-  addBox(root, 0.22, 2.95, 5.8, 15.85, U + 1.475, -3.2, mats.plasterWhite);
+  addBox(root, 0.22, 2.50, 4.45, 15.85, U + 1.25, 3.92, mats.plasterWhite);
+  addBox(root, 0.22, 2.50, 5.8, 15.85, U + 1.25, -3.2, mats.plasterWhite);
 
   // EXACT A004 PRIMARY BATH 31 EAST WALL (x = 17.961):
   // 3-Leaf Slider D27 (186" x 88" = 4.724 x 2.235 m) centered at (17.961, 3.6562) running along Z!
@@ -2946,16 +3026,16 @@ export function buildHouse(scene: THREE.Scene, mats: MaterialLibrary): HouseSyst
   showerPull.position.set(17.32, U + 1.08, -0.01);
   root.add(showerPull);
   const rainHead = new THREE.Mesh(new THREE.CylinderGeometry(0.20, 0.20, 0.025, 20), mats.brushedBrass);
-  rainHead.position.set(16.95, U + 2.58, -0.8);
+  rainHead.position.set(16.95, U + 2.34, -0.8);
   root.add(rainHead);
-  const rainStem = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.38, 10), mats.brushedBrass);
-  rainStem.position.set(16.95, U + 2.77, -0.8);
+  const rainStem = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.16, 10), mats.brushedBrass);
+  rainStem.position.set(16.95, U + 2.42, -0.8);
   root.add(rainStem);
 
-  // Full-Height Cedar Bookcase near x = 8.466 on Second Level (matches Levy_Stairs_View2!)
-  addBox(root, 0.42, 2.85, 3.6, 8.466, U + 1.425, 4.1, mats.cedarTG);
+  // Full-Height Cedar Bookcase near x = 8.466 on Second Level (matches Levy_Stairs_View2!, capped cleanly at 8'-2" GYP ceiling)
+  addBox(root, 0.42, 2.48, 3.6, 8.466, U + 1.24, 4.1, mats.cedarTG);
 
-  // 7 ft Exterior Spiral Stair (14 rises) — A010 East/West Elevations
+  // 7 ft Exterior Matte Dark-Steel Spiral Stair (Exact 18 rises @ 7.00") — 4/A010 & IMG_1354.jpeg
   buildExteriorSpiralStair(root, 19.65, -4.5, mats);
 
   // =========================================================================
