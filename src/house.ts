@@ -1,17 +1,16 @@
 import * as THREE from 'three';
-import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { LEVELS } from './constants';
-import { MaterialLibrary } from './textures';
+import type { MaterialLibrary } from './textures';
+
+export interface SliderPanel {
+  mesh: THREE.Object3D;
+  closedPos: THREE.Vector3;
+  openPos: THREE.Vector3;
+}
 
 export interface HouseSystem {
   setSlidersOpen: (open: boolean) => void;
   update: (dt: number) => void;
-}
-
-interface SliderPanel {
-  mesh: THREE.Object3D;
-  closedPos: THREE.Vector3;
-  openPos: THREE.Vector3;
 }
 
 function addBox(
@@ -25,7 +24,7 @@ function addBox(
   mat: THREE.Material,
   castShadow = true,
   receiveShadow = true
-): THREE.Mesh {
+) {
   const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
   m.position.set(x, y, z);
   m.castShadow = castShadow;
@@ -34,7 +33,57 @@ function addBox(
   return m;
 }
 
-// Architectural hipped roof builder (4-slope hip with deep overhang & warm cedar soffit)
+// =========================================================================
+// ARCHITECTURAL STRUCTURAL & CRAFT HELPERS (Permit Set A002–A028)
+// =========================================================================
+
+// Dark-steel knife-plate connector with bearing plate and hex-bolt bosses (A013/A014)
+function buildKnifePlateJoint(
+  parent: THREE.Object3D,
+  x: number,
+  y: number,
+  z: number,
+  mats: MaterialLibrary
+) {
+  const g = new THREE.Group();
+  g.position.set(x, y, z);
+  // Vertical knife plate & horizontal bearing seat
+  addBox(g, 0.34, 0.44, 0.34, 0, 0.04, 0, mats.darkSteel);
+  addBox(g, 0.44, 0.03, 0.44, 0, -0.17, 0, mats.darkSteel);
+  // Side flitch plates + 4x2 hex bolt bosses on east/west faces
+  for (const sx of [-0.18, 0.18]) {
+    addBox(g, 0.02, 0.36, 0.46, sx, 0.08, 0, mats.darkSteel, false, false);
+    for (const bz of [-0.14, 0, 0.14]) {
+      for (const by of [0.0, 0.16]) {
+        const bolt = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.024, 6), mats.stainlessSteel);
+        bolt.rotation.z = Math.PI / 2;
+        bolt.position.set(sx + Math.sign(sx) * 0.012, by, bz);
+        g.add(bolt);
+      }
+    }
+  }
+  parent.add(g);
+}
+
+// Recessed warm cedar soffit downlight housing (bronze bezel + warm glowing lens)
+function addSoffitDownlight(
+  parent: THREE.Object3D,
+  x: number,
+  y: number,
+  z: number,
+  mats: MaterialLibrary
+) {
+  const bezel = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.092, 0.024, 16), mats.bronzeMetal);
+  bezel.position.set(x, y, z);
+  parent.add(bezel);
+  const lens = new THREE.Mesh(new THREE.CylinderGeometry(0.062, 0.062, 0.012, 16), mats.coveGlow);
+  lens.position.set(x, y - 0.008, z);
+  parent.add(lens);
+}
+
+// Authentic 2:12 Hawaiian Hipped Roof with 16 oz Copper Ridge/Hip Caps,
+// 5" Half-Round Copper Gutters, Copper Downspouts w/ Bronze Stand-Off Brackets,
+// and Recessed Warm Cedar T&G Soffit Downlight Housings (A005 / A009 / A010)
 function buildHippedRoof(
   parent: THREE.Object3D,
   cx: number,
@@ -45,12 +94,14 @@ function buildHippedRoof(
   ridgeH: number,
   roofMat: THREE.Material,
   soffitMat: THREE.Material,
-  fasciaMat: THREE.Material
+  fasciaMat: THREE.Material,
+  mats: MaterialLibrary,
+  downspoutDrop = 0
 ) {
   const hw = w / 2;
   const hd = d / 2;
-  const ridgeLenX = Math.max(0.2, w - d * 0.85);
-  const ridgeLenZ = Math.max(0.2, d - w * 0.85);
+  const ridgeLenX = Math.max(0.24, w - d * 0.86);
+  const ridgeLenZ = Math.max(0.24, d - w * 0.86);
   const hrX = w >= d ? ridgeLenX / 2 : 0.08;
   const hrZ = d > w ? ridgeLenZ / 2 : 0.08;
 
@@ -95,22 +146,102 @@ function buildHippedRoof(
   roofMesh.receiveShadow = true;
   group.add(roofMesh);
 
-  const soffit = new THREE.Mesh(new THREE.BoxGeometry(w - 0.08, 0.14, d - 0.08), soffitMat);
-  soffit.position.y = -0.07;
+  // Cedar tongue-and-groove soffit underside
+  const soffit = new THREE.Mesh(new THREE.BoxGeometry(w - 0.08, 0.15, d - 0.08), soffitMat);
+  soffit.position.y = -0.075;
   soffit.receiveShadow = true;
   group.add(soffit);
 
-  const ft = 0.09;
-  const fh = 0.28;
-  addBox(group, w + 0.06, fh, ft, 0, -0.06, -hd, fasciaMat, true, false);
-  addBox(group, w + 0.06, fh, ft, 0, -0.06, hd, fasciaMat, true, false);
-  addBox(group, ft, fh, d + 0.06, -hw, -0.06, 0, fasciaMat, true, false);
-  addBox(group, ft, fh, d + 0.06, hw, -0.06, 0, fasciaMat, true, false);
+  // Crisp Western Red Cedar + 16 oz Copper drip-edge fascia trim
+  const fH = 0.24;
+  const fT = 0.07;
+  addBox(group, w + 0.08, fH, fT, 0, -0.05, -hd, fasciaMat);
+  addBox(group, w + 0.08, fH, fT, 0, -0.05, hd, fasciaMat);
+  addBox(group, fT, fH, d + 0.08, -hw, -0.05, 0, fasciaMat);
+  addBox(group, fT, fH, d + 0.08, hw, -0.05, 0, fasciaMat);
+
+  // 16 oz Copper standing-seam ridge & 4 hip caps (A005)
+  const addCap = (a: THREE.Vector3, b: THREE.Vector3, r = 0.055) => {
+    const dir = b.clone().sub(a);
+    const len = dir.length();
+    if (len < 0.05) return;
+    const cap = new THREE.Mesh(new THREE.BoxGeometry(r * 2.1, r * 1.15, len), mats.copperRoof);
+    cap.position.copy(a).add(b).multiplyScalar(0.5);
+    cap.position.y += 0.03;
+    cap.lookAt(b.clone().add(new THREE.Vector3(0, 0.03, 0)));
+    group.add(cap);
+  };
+  const c0 = new THREE.Vector3(-hw, 0, -hd);
+  const c1 = new THREE.Vector3(hw, 0, -hd);
+  const c2 = new THREE.Vector3(hw, 0, hd);
+  const c3 = new THREE.Vector3(-hw, 0, hd);
+  const r0 = new THREE.Vector3(-hrX, ridgeH, -hrZ);
+  const r1 = new THREE.Vector3(hrX, ridgeH, -hrZ);
+  const r2 = new THREE.Vector3(hrX, ridgeH, hrZ);
+  const r3 = new THREE.Vector3(-hrX, ridgeH, hrZ);
+  addCap(c0, r0);
+  addCap(c1, r1);
+  addCap(c2, r2);
+  addCap(c3, r3);
+  if (w >= d) {
+    addCap(new THREE.Vector3(-hrX, ridgeH, 0), new THREE.Vector3(hrX, ridgeH, 0), 0.065);
+  } else {
+    addCap(new THREE.Vector3(0, ridgeH, -hrZ), new THREE.Vector3(0, ridgeH, hrZ), 0.065);
+  }
+
+  // 5" Half-Round 16 oz Copper Gutters along all 4 eaves (A009 / A010)
+  const gR = 0.065;
+  const gGeoX = new THREE.CylinderGeometry(gR, gR, w + 0.16, 10, 1, false, 0, Math.PI);
+  gGeoX.rotateZ(Math.PI / 2);
+  for (const gz of [-hd - 0.075, hd + 0.075]) {
+    const gut = new THREE.Mesh(gGeoX, mats.copperRoof);
+    gut.position.set(0, -0.1, gz);
+    gut.rotation.x = Math.PI;
+    group.add(gut);
+  }
+  const gGeoZ = new THREE.CylinderGeometry(gR, gR, d + 0.16, 10, 1, false, 0, Math.PI);
+  gGeoZ.rotateX(Math.PI / 2);
+  for (const gx of [-hw - 0.075, hw + 0.075]) {
+    const gut = new THREE.Mesh(gGeoZ, mats.copperRoof);
+    gut.position.set(gx, -0.1, 0);
+    gut.rotation.z = Math.PI;
+    group.add(gut);
+  }
+
+  // Copper downspouts with bronze stand-off brackets at rear/side eave corners
+  if (downspoutDrop > 0.5) {
+    const dsCorners: [number, number][] = [
+      [-hw + 0.35, hd - 0.35],
+      [hw - 0.35, hd - 0.35],
+    ];
+    for (const [dx, dz] of dsCorners) {
+      const pipe = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.038, 0.038, downspoutDrop, 10),
+        mats.copperRoof
+      );
+      pipe.position.set(dx, -0.14 - downspoutDrop / 2, dz);
+      group.add(pipe);
+      // Bronze stand-off brackets every 1.2 m
+      for (let by = -0.6; by > -downspoutDrop + 0.3; by -= 1.2) {
+        addBox(group, 0.09, 0.03, 0.12, dx, by, dz - 0.05, mats.bronzeMetal, false, false);
+      }
+    }
+  }
+
+  // Recessed warm soffit downlight housings around overhanging eaves
+  const inset = 0.55;
+  const xStep = Math.max(2.6, w / Math.max(2, Math.round(w / 3.4)));
+  for (let lx = -hw + 1.2; lx <= hw - 1.2; lx += xStep) {
+    addSoffitDownlight(group, lx, -0.15, -hd + inset, mats);
+    addSoffitDownlight(group, lx, -0.15, hd - inset, mats);
+  }
 
   parent.add(group);
+  return group;
 }
 
-// Coral-stone column with warm architectural capital cove uplight
+// Sliced-and-Honed White Coral Stone Structural Column
+// Supports both standard piers (0.54m) and A013 Pocket Columns (1.83m x 0.82m)
 function buildCoralColumn(
   parent: THREE.Object3D,
   x: number,
@@ -118,146 +249,152 @@ function buildCoralColumn(
   yTop: number,
   z: number,
   size: number,
-  mats: MaterialLibrary
+  mats: MaterialLibrary,
+  depth = size
 ) {
   const h = yTop - yBottom;
-  addBox(parent, size, h, size, x, yBottom + h / 2, z, mats.coralStone);
-  addBox(parent, size + 0.02, 0.05, size + 0.02, x, yTop - 0.05, z, mats.coveGlow, false, false);
-  addBox(parent, size + 0.04, 0.1, size + 0.04, x, yBottom + 0.05, z, mats.coralStone);
+  addBox(parent, size, h, depth, x, yBottom + h / 2, z, mats.coralStone);
+  addBox(parent, size + 0.06, 0.08, depth + 0.06, x, yBottom + 0.04, z, mats.coralStone);
+  addBox(parent, size + 0.06, 0.08, depth + 0.06, x, yTop - 0.04, z, mats.coralStone);
 }
 
-// Authentic Levy House horizontal stainless cable railing with teak posts & top rail (A003/A009/A025)
+// Authentic Horizontal Stainless Cable Railing with Teak/Cedar Cap Rail & Dark Bronze Posts
 function buildCableRailing(
   parent: THREE.Object3D,
   x1: number,
   z1: number,
   x2: number,
   z2: number,
-  yFloor: number,
-  mats: MaterialLibrary
+  yBase: number,
+  mats: MaterialLibrary,
+  height = 1.04
 ) {
   const dx = x2 - x1;
   const dz = z2 - z1;
   const len = Math.hypot(dx, dz);
-  if (len < 0.25) return;
-  const ang = Math.atan2(dx, dz);
+  if (len < 0.1) return;
+  const angle = Math.atan2(dx, dz);
 
   const g = new THREE.Group();
-  g.position.set((x1 + x2) / 2, yFloor, (z1 + z2) / 2);
-  g.rotation.y = ang;
+  g.position.set(x1, yBase, z1);
+  g.rotation.y = angle;
 
-  const railH = 1.07; // 42" permit guardrail
-  // Sculpted teak top cap rail
-  const cap = new THREE.Mesh(new RoundedBoxGeometry(0.08, 0.05, len + 0.05, 2, 0.012), mats.teakDeck);
-  cap.position.y = railH;
-  cap.castShadow = true;
-  g.add(cap);
+  // Warm wood/teak top handrail cap
+  addBox(g, 0.085, 0.055, len, 0, height, len / 2, mats.teakDeck);
+  // Subtle bottom steel bar
+  addBox(g, 0.03, 0.025, len, 0, 0.08, len / 2, mats.bronzeMetal, false, false);
 
-  // Teak/bronze vertical posts every ~1.8m
-  const posts = Math.max(2, Math.round(len / 1.8) + 1);
-  for (let i = 0; i < posts; i++) {
-    const t = i / (posts - 1) - 0.5;
-    addBox(g, 0.065, railH, 0.065, 0, railH / 2, t * (len - 0.06), mats.cedarTG, true, false);
+  // 8 taut horizontal stainless steel cables (exact coastal Hawaiian spec)
+  const cableGeo = new THREE.CylinderGeometry(0.0045, 0.0045, len, 6);
+  cableGeo.rotateX(Math.PI / 2);
+  for (let i = 1; i <= 8; i++) {
+    const cy = 0.09 + (i / 9) * (height - 0.14);
+    const cable = new THREE.Mesh(cableGeo, mats.stainlessSteel);
+    cable.position.set(0, cy, len / 2);
+    g.add(cable);
   }
 
-  // 8 taut horizontal stainless steel cables
-  const cableGeo = new THREE.CylinderGeometry(0.004, 0.004, len - 0.04, 6);
-  cableGeo.rotateX(Math.PI / 2);
-  for (let c = 1; c <= 8; c++) {
-    const cy = (c / 9) * (railH - 0.08) + 0.04;
-    const cable = new THREE.Mesh(cableGeo, mats.stainlessSteel);
-    cable.position.set(0, cy, 0);
-    g.add(cable);
+  // Crisp vertical bronze posts every ~1.8 m
+  const postCount = Math.max(2, Math.round(len / 1.8) + 1);
+  for (let i = 0; i < postCount; i++) {
+    const pz = (i / (postCount - 1)) * len;
+    addBox(g, 0.055, height, 0.055, 0, height / 2, pz, mats.bronzeMetal);
   }
 
   parent.add(g);
 }
 
-// Frameless architectural glass railing with stainless standoffs and teak cap (for interior gallery / atrium void)
+// Interior Laminated Glass Balustrade with Stainless Standoffs & Wood Cap Rail
 function buildGlassRailing(
   parent: THREE.Object3D,
   x1: number,
   z1: number,
   x2: number,
   z2: number,
-  yFloor: number,
-  mats: MaterialLibrary
+  yBase: number,
+  mats: MaterialLibrary,
+  height = 1.07
 ) {
   const dx = x2 - x1;
   const dz = z2 - z1;
   const len = Math.hypot(dx, dz);
-  if (len < 0.2) return;
-  const ang = Math.atan2(dx, dz);
+  if (len < 0.1) return;
+  const angle = Math.atan2(dx, dz);
 
   const g = new THREE.Group();
-  g.position.set((x1 + x2) / 2, yFloor, (z1 + z2) / 2);
-  g.rotation.y = ang;
+  g.position.set(x1, yBase, z1);
+  g.rotation.y = angle;
 
-  const railH = 1.07;
-  const glass = new THREE.Mesh(new THREE.BoxGeometry(0.02, railH - 0.1, len - 0.04), mats.balustradeGlass);
-  glass.position.y = railH / 2 + 0.02;
+  const glass = new THREE.Mesh(new THREE.BoxGeometry(0.018, height - 0.08, len), mats.balustradeGlass);
+  glass.position.set(0, (height - 0.08) / 2 + 0.04, len / 2);
   g.add(glass);
 
-  const cap = new THREE.Mesh(new RoundedBoxGeometry(0.075, 0.045, len + 0.04, 3, 0.012), mats.teakDeck);
-  cap.position.y = railH;
-  cap.castShadow = true;
-  g.add(cap);
+  // Continuous wood cap rail + recessed warm LED underside glow
+  addBox(g, 0.068, 0.048, len, 0, height, len / 2, mats.interiorWood);
+  addBox(g, 0.022, 0.012, len - 0.08, 0, height - 0.026, len / 2, mats.coveGlow, false, false);
 
-  const posts = Math.max(2, Math.round(len / 1.25) + 1);
-  const puckGeo = new THREE.CylinderGeometry(0.026, 0.026, 0.075, 10);
-  puckGeo.rotateZ(Math.PI / 2);
-  for (let i = 0; i < posts; i++) {
-    const t = i / (posts - 1) - 0.5;
-    const puck = new THREE.Mesh(puckGeo, mats.stainlessSteel);
-    puck.position.set(0, 0.08, t * (len - 0.24));
+  // Cylindrical stainless standoff pucks along base edge
+  const postCount = Math.max(2, Math.round(len / 1.1) + 1);
+  for (let i = 0; i < postCount; i++) {
+    const pz = (i / (postCount - 1)) * len;
+    const puck = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.026, 0.055, 12), mats.stainlessSteel);
+    puck.rotation.z = Math.PI / 2;
+    puck.position.set(0, 0.14, pz);
     g.add(puck);
   }
+
   parent.add(g);
 }
 
-// Detailed framed architectural window with sill, jambs, header, glass & optional jalousie louvers
+// Framed Architectural Window Unit (Fixed, Multi-Panel Slider, or Hawaiian Jalousie Louver)
+// Includes outer dark-bronze trim reveals, interior cedar/koa casing, sill, and head
 function buildWindowUnit(
   parent: THREE.Object3D,
-  cx: number,
+  x: number,
   ySill: number,
-  cz: number,
-  width: number,
-  height: number,
+  z: number,
+  w: number,
+  h: number,
   axis: 'x' | 'z',
-  panes: number,
+  mullions: number,
   mats: MaterialLibrary,
-  jalousie = false
+  jalousie = false,
+  frameMat: THREE.Material = mats.bronzeMetal
 ) {
   const g = new THREE.Group();
-  g.position.set(cx, ySill + height / 2, cz);
+  g.position.set(x, ySill, z);
   if (axis === 'z') g.rotation.y = Math.PI / 2;
 
-  const f = 0.065;
-  const d = 0.16;
-  // Cedar outer sill, header, and side jambs
-  addBox(g, width + 0.08, f + 0.02, d + 0.05, 0, -height / 2, 0, mats.cedarTG);
-  addBox(g, width + 0.08, f + 0.02, d + 0.03, 0, height / 2, 0, mats.cedarTG);
-  addBox(g, f, height, d, -width / 2 + f / 2, 0, 0, mats.cedarTG);
-  addBox(g, f, height, d, width / 2 - f / 2, 0, 0, mats.cedarTG);
+  const t = 0.18;
+  // Exterior bronze trim reveal + sloped sill & drip head
+  addBox(g, w + 0.14, 0.065, t + 0.1, 0, -0.025, 0, mats.bronzeMetal);
+  addBox(g, w + 0.14, 0.075, t + 0.08, 0, h + 0.03, 0, mats.bronzeMetal);
+  addBox(g, 0.075, h + 0.04, t + 0.04, -w / 2 - 0.015, h / 2, 0, frameMat);
+  addBox(g, 0.075, h + 0.04, t + 0.04, w / 2 + 0.015, h / 2, 0, frameMat);
+
+  // Inner cedar/koa jamb & head liner
+  addBox(g, w, 0.045, t - 0.02, 0, 0.022, 0, mats.cedarTG, false, false);
+  addBox(g, w, 0.045, t - 0.02, 0, h - 0.022, 0, mats.cedarTG, false, false);
 
   // Vertical mullions
-  for (let i = 1; i < panes; i++) {
-    const mx = -width / 2 + (width / panes) * i;
-    addBox(g, 0.045, height - f, d * 0.78, mx, 0, 0, mats.bronzeMetal);
+  for (let i = 1; i < mullions; i++) {
+    const mx = -w / 2 + (i / mullions) * w;
+    addBox(g, 0.052, h - 0.06, t - 0.02, mx, h / 2, 0, frameMat);
   }
 
-  // Clear reflective glass
-  const gl = new THREE.Mesh(new THREE.BoxGeometry(width - f * 2, height - f * 2, 0.016), mats.architecturalGlass);
+  // Clear low-E glazing
+  const gl = new THREE.Mesh(new THREE.BoxGeometry(w - 0.08, h - 0.08, 0.02), mats.architecturalGlass);
+  gl.position.set(0, h / 2, 0);
   g.add(gl);
 
-  // Optional Hawaiian horizontal jalousie glass/wood louver blades (matches A003/A009!)
+  // Authentic Hawaiian tilted wood/bronze jalousie louvers when requested
   if (jalousie) {
-    const louverCount = Math.max(4, Math.floor(height / 0.16));
-    for (let l = 1; l < louverCount; l++) {
-      const ly = -height / 2 + (l / louverCount) * height;
-      const blade = new THREE.Mesh(new THREE.BoxGeometry(width - f * 2.2, 0.012, 0.11), mats.bronzeMetal);
-      blade.position.set(0, ly, 0);
-      blade.rotation.x = 0.35;
+    const louverCount = Math.max(4, Math.floor(h / 0.16));
+    for (let i = 1; i < louverCount; i++) {
+      const ly = (i / louverCount) * h;
+      const blade = new THREE.Mesh(new THREE.BoxGeometry(w - 0.1, 0.014, 0.12), mats.cedarTG);
+      blade.position.set(0, ly, 0.02);
+      blade.rotation.x = 0.36;
       g.add(blade);
     }
   }
@@ -265,282 +402,360 @@ function buildWindowUnit(
   parent.add(g);
 }
 
-// Interior / Pedestrian wood swing door with cedar jambs, header, koa leaf & brass lever handle
+// Interior / Exterior Swing Door with Bronze Exterior Reveal, Cedar Casing & Brushed Brass Lever
 function buildSwingDoor(
   parent: THREE.Object3D,
-  cx: number,
-  yFloor: number,
-  cz: number,
-  width: number,
-  height: number,
+  x: number,
+  yBase: number,
+  z: number,
+  w: number,
+  h: number,
   axis: 'x' | 'z',
   mats: MaterialLibrary,
-  openAngle = 0.18
+  openAngle = 0.35,
+  glazedPair = false
 ) {
   const g = new THREE.Group();
-  g.position.set(cx, yFloor, cz);
+  g.position.set(x, yBase, z);
   if (axis === 'z') g.rotation.y = Math.PI / 2;
 
-  const ft = 0.06;
-  const fd = 0.18;
-  addBox(g, width + 0.08, ft, fd, 0, height + ft / 2, 0, mats.cedarTG);
-  addBox(g, ft, height, fd, -width / 2 - ft / 2, height / 2, 0, mats.cedarTG);
-  addBox(g, ft, height, fd, width / 2 + ft / 2, height / 2, 0, mats.cedarTG);
+  // Crisp bronze outer trim reveal + cedar inner jambs & head
+  addBox(g, w + 0.14, 0.07, 0.22, 0, h + 0.035, 0, mats.bronzeMetal);
+  addBox(g, 0.065, h + 0.06, 0.22, -w / 2 - 0.02, h / 2, 0, mats.cedarTG);
+  addBox(g, 0.065, h + 0.06, 0.22, w / 2 + 0.02, h / 2, 0, mats.cedarTG);
 
-  // Pivoted door leaf
-  const pivot = new THREE.Group();
-  pivot.position.set(-width / 2, 0, 0);
-  pivot.rotation.y = openAngle;
-  addBox(pivot, width - 0.02, height - 0.02, 0.05, width / 2, height / 2, 0, mats.curlyKoa);
-  // Brass lever handle
-  addBox(pivot, 0.12, 0.028, 0.11, width - 0.12, 0.98, 0, mats.brushedBrass, false, false);
-  g.add(pivot);
+  if (glazedPair) {
+    // Double koa-framed French glass door (e.g. D10 Study 26!)
+    const halfW = w / 2 - 0.02;
+    for (const side of [-1, 1]) {
+      const lx = side * (halfW / 2 + 0.008);
+      // Stiles & rails
+      addBox(g, 0.11, h - 0.02, 0.055, lx - halfW / 2 + 0.055, h / 2, 0, mats.curlyKoa);
+      addBox(g, 0.11, h - 0.02, 0.055, lx + halfW / 2 - 0.055, h / 2, 0, mats.curlyKoa);
+      addBox(g, halfW, 0.16, 0.055, lx, 0.08, 0, mats.curlyKoa);
+      addBox(g, halfW, 0.12, 0.055, lx, h - 0.06, 0, mats.curlyKoa);
+      const pane = new THREE.Mesh(new THREE.BoxGeometry(halfW - 0.22, h - 0.28, 0.02), mats.architecturalGlass);
+      pane.position.set(lx, h / 2 + 0.02, 0);
+      g.add(pane);
+      addBox(g, 0.03, 0.18, 0.11, side * 0.06, 1.02, 0, mats.bronzeMetal, false, false);
+    }
+  } else {
+    const pivot = new THREE.Group();
+    pivot.position.set(-w / 2 + 0.02, 0, 0);
+    pivot.rotation.y = openAngle;
+    addBox(pivot, w - 0.04, h - 0.02, 0.048, (w - 0.04) / 2, h / 2, 0, mats.curlyKoa);
+    addBox(pivot, 0.12, 0.025, 0.11, w - 0.15, 0.98, 0, mats.brushedBrass, false, false);
+    g.add(pivot);
+  }
 
   parent.add(g);
 }
 
-// Detailed Sectional Western Red Cedar Garage Door D1 (114" x 83" = 2.896 x 2.108 m) with top clear glazing
+// Garage D1 Sectional Door (114" x 83" = 2.896 x 2.108 m) — Permit A002/A009 & entry5.jpg
+// Western Red Cedar horizontal planking + 6 distinct clear rectangular top glass lites!
 function buildGarageDoorD1(
   parent: THREE.Object3D,
-  cx: number,
-  yFloor: number,
-  cz: number,
-  facingSign: 1 | -1,
+  x: number,
+  yBase: number,
+  z: number,
+  facingZ: 1 | -1,
   mats: MaterialLibrary
 ) {
-  const w = 2.896; // 114"
-  const h = 2.108; // 83"
+  const w = 2.896;
+  const h = 2.108;
   const g = new THREE.Group();
-  g.position.set(cx, yFloor, cz);
+  g.position.set(x, yBase, z);
+  if (facingZ === -1) g.rotation.y = Math.PI;
 
-  // Recessed bronze trim surround & header
-  addBox(g, w + 0.18, 0.12, 0.24, 0, h + 0.06, 0, mats.bronzeMetal);
-  addBox(g, 0.1, h, 0.24, -w / 2 - 0.05, h / 2, 0, mats.bronzeMetal);
-  addBox(g, 0.1, h, 0.24, w / 2 + 0.05, h / 2, 0, mats.bronzeMetal);
+  // Recessed bronze perimeter jambs & header reveal
+  addBox(g, w + 0.22, 0.14, 0.3, 0, h + 0.07, -0.04, mats.bronzeMetal);
+  addBox(g, 0.12, h + 0.14, 0.3, -w / 2 - 0.05, h / 2, -0.04, mats.bronzeMetal);
+  addBox(g, 0.12, h + 0.14, 0.3, w / 2 + 0.05, h / 2, -0.04, mats.bronzeMetal);
 
-  // 4 horizontal sectional Western Red Cedar planks with crisp shadow reveals
-  const sections = 4;
-  const sh = h / sections;
-  for (let i = 0; i < sections; i++) {
-    const sy = i * sh + sh / 2;
-    addBox(g, w - 0.02, sh - 0.025, 0.09, 0, sy, -0.04 * facingSign, mats.cedarTG);
+  // 4 lower horizontal Western Red Cedar sectional panels with crisp shadow joints
+  const lowerH = h * 0.78;
+  const secH = lowerH / 4;
+  for (let i = 0; i < 4; i++) {
+    addBox(g, w - 0.04, secH - 0.018, 0.07, 0, i * secH + secH / 2, -0.06, mats.cedarTG);
+    // Horizontal plank seam reveal
+    addBox(g, w - 0.02, 0.016, 0.075, 0, (i + 1) * secH, -0.058, mats.bronzeMetal, false, false);
   }
 
-  // Top section clear glazing lites (4 crisp architectural glass slits matching entry5.jpg & A009!)
-  for (let s = 0; s < 4; s++) {
-    const sx = -w / 2 + 0.4 + s * 0.7;
-    addBox(g, 0.56, 0.26, 0.12, sx, h - 0.26, 0.01 * facingSign, mats.bronzeMetal, false, false);
-    const gl = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.19, 0.02), mats.architecturalGlass);
-    gl.position.set(sx, h - 0.26, 0.05 * facingSign);
-    g.add(gl);
+  // Top section: cedar header/rail framing 6 distinct horizontal clear glass lites (entry5.jpg!)
+  const topY = lowerH;
+  const topH = h - lowerH;
+  addBox(g, w - 0.04, 0.085, 0.07, 0, h - 0.042, -0.06, mats.cedarTG);
+  addBox(g, w - 0.04, 0.085, 0.07, 0, topY + 0.042, -0.06, mats.cedarTG);
+  const liteCount = 6;
+  const liteH = topH - 0.17;
+  const liteW = (w - 0.18) / liteCount;
+  for (let i = 0; i < liteCount; i++) {
+    const lx = -w / 2 + 0.09 + (i + 0.5) * liteW;
+    const lite = new THREE.Mesh(new THREE.BoxGeometry(liteW - 0.065, liteH, 0.024), mats.architecturalGlass);
+    lite.position.set(lx, topY + topH / 2, -0.055);
+    g.add(lite);
+    // Crisp dark bronze/cedar stile between lites
+    if (i < liteCount - 1) {
+      addBox(g, 0.065, liteH + 0.02, 0.07, lx + liteW / 2, topY + topH / 2, -0.06, mats.cedarTG);
+    }
   }
+  addBox(g, 0.09, liteH + 0.02, 0.07, -w / 2 + 0.045, topY + topH / 2, -0.06, mats.cedarTG);
+  addBox(g, 0.09, liteH + 0.02, 0.07, w / 2 - 0.045, topY + topH / 2, -0.06, mats.cedarTG);
 
   parent.add(g);
 }
 
-// Deep bronze-framed pocketing glass sliding door assembly with true pocket cavity & optional transom above
+// Multi-Panel Pocketing Sliding Glass Door with True Pocket Cavity, Multi-Rail Track & Clerestory Transom
 function buildSlidingDoor(
   parent: THREE.Object3D,
   sliders: SliderPanel[],
-  cx: number,
-  yFloor: number,
-  cz: number,
+  x: number,
+  yBase: number,
+  z: number,
   width: number,
   height: number,
   leaves: number,
   axis: 'x' | 'z',
-  slideDir: number,
+  openDir: 1 | -1,
   mats: MaterialLibrary,
   pocketed = true,
   transomH = 0
 ) {
-  const frameDepth = 0.18;
-  const leafW = width / leaves;
-  const g = new THREE.Group();
-  g.position.set(cx, yFloor, cz);
-  if (axis === 'z') g.rotation.y = Math.PI / 2;
+  const group = new THREE.Group();
+  group.position.set(x, yBase, z);
+  if (axis === 'z') group.rotation.y = Math.PI / 2;
 
-  // Recessed bronze floor track & overhead pocket header
-  addBox(g, width + 0.18, 0.032, frameDepth + 0.06, 0, 0.016, 0, mats.bronzeMetal, false, true);
-  addBox(g, width + 0.18, 0.1, frameDepth + 0.06, 0, height + 0.05, 0, mats.bronzeMetal, true, false);
-  addBox(g, 0.075, height, frameDepth, -width / 2, height / 2, 0, mats.bronzeMetal);
-  addBox(g, 0.075, height, frameDepth, width / 2, height / 2, 0, mats.bronzeMetal);
+  // Recessed bronze multi-rail header track & flush sill threshold
+  addBox(group, width + 0.24, 0.095, 0.24, 0, height + 0.048, 0, mats.bronzeMetal);
+  addBox(group, width + 0.24, 0.028, 0.22, 0, 0.014, 0, mats.bronzeMetal, false, true);
+  addBox(group, 0.08, height + 0.08, 0.24, -width / 2 - 0.04, height / 2, 0, mats.bronzeMetal);
+  addBox(group, 0.08, height + 0.08, 0.24, width / 2 + 0.04, height / 2, 0, mats.bronzeMetal);
 
-  // Structural pocket cavity enclosure on the slideDir end so open leaves retract cleanly inside!
-  if (pocketed) {
-    const pocketW = leafW * 0.42;
-    const px = slideDir > 0 ? width / 2 + pocketW * 0.45 : -width / 2 - pocketW * 0.45;
-    addBox(g, pocketW, height + transomH + 0.1, 0.07, px, (height + transomH) / 2, -frameDepth * 0.65, mats.coralStone);
-    addBox(g, pocketW, height + transomH + 0.1, 0.07, px, (height + transomH) / 2, frameDepth * 0.65, mats.coralStone);
-  }
-
-  // Optional high clerestory transom window above slider (matches A009 North Elevation!)
-  if (transomH > 0.15) {
-    buildWindowUnit(g, 0, height + 0.09, 0, width, transomH, 'x', leaves, mats, false);
-  }
-
-  for (let i = 0; i < leaves; i++) {
-    const panel = new THREE.Group();
-    const closedX = -width / 2 + leafW * (i + 0.5);
-    const trackZ = (i - (leaves - 1) / 2) * 0.042;
-    panel.position.set(closedX, 0, trackZ);
-
-    const st = 0.065;
-    addBox(panel, leafW, st, 0.046, 0, height - st / 2, 0, mats.bronzeMetal);
-    addBox(panel, leafW, st + 0.02, 0.046, 0, st / 2 + 0.01, 0, mats.bronzeMetal);
-    addBox(panel, st, height, 0.046, -leafW / 2 + st / 2, height / 2, 0, mats.bronzeMetal);
-    addBox(panel, st, height, 0.046, leafW / 2 - st / 2, height / 2, 0, mats.bronzeMetal);
-
-    const pane = new THREE.Mesh(
-      new THREE.BoxGeometry(leafW - st * 1.8, height - st * 2, 0.014),
-      mats.architecturalGlass
-    );
-    pane.position.y = height / 2;
-    panel.add(pane);
-
-    addBox(panel, 0.024, 0.34, 0.07, leafW / 2 - 0.08, 1.05, 0, mats.brushedBrass, false, false);
-    g.add(panel);
-
-    const pocketX = slideDir > 0 ? width / 2 - leafW * 0.25 : -width / 2 + leafW * 0.25;
-    sliders.push({
-      mesh: panel,
-      closedPos: new THREE.Vector3(closedX, 0, trackZ),
-      openPos: new THREE.Vector3(pocketX, 0, trackZ),
-    });
-  }
-
-  parent.add(g);
-}
-
-// Sculpted Y-Staircase (Stair 23) inside the 6.096 m square void at 5/B
-// Two 5-tread curved lower branches converging at T6, sharing T6..T18 (19 rises x 168.44 mm) to (7.25, 4.12)
-function buildYStaircase(parent: THREE.Object3D, mats: MaterialLibrary) {
-  const stairGroup = new THREE.Group();
-  const F = LEVELS.MAIN;
-  const rise = 0.16844;
-
-  const treadGeo = new RoundedBoxGeometry(1.38, 0.085, 0.34, 3, 0.014);
-  const treadMat = mats.interiorWood;
-  const darkSpineMat = new THREE.MeshStandardMaterial({
-    color: 0x3b2414,
-    roughness: 0.42,
-    metalness: 0.05,
-  });
-
-  const branchAPts: THREE.Vector3[] = [];
-  for (let i = 1; i <= 5; i++) {
-    const t = (i - 1) / 5;
-    const x = 1.45 + t * 1.9;
-    const z = 3.65 - Math.sin(t * Math.PI * 0.5) * 0.72;
-    const y = F + i * rise;
-    const tread = new THREE.Mesh(treadGeo, treadMat);
-    tread.position.set(x, y - 0.04, z);
-    tread.rotation.y = Math.PI / 2 - (1 - t) * 0.34;
-    tread.castShadow = true;
-    tread.receiveShadow = true;
-    stairGroup.add(tread);
-    branchAPts.push(new THREE.Vector3(x, y - 0.14, z));
-  }
-
-  const branchBPts: THREE.Vector3[] = [];
-  for (let i = 1; i <= 5; i++) {
-    const t = (i - 1) / 5;
-    const x = 2.65 + t * 0.85;
-    const z = 5.05 - t * 1.85;
-    const y = F + i * rise;
-    const tread = new THREE.Mesh(treadGeo, treadMat);
-    tread.position.set(x, y - 0.04, z);
-    tread.rotation.y = (1 - t) * 0.35;
-    tread.castShadow = true;
-    tread.receiveShadow = true;
-    stairGroup.add(tread);
-    branchBPts.push(new THREE.Vector3(x, y - 0.14, z));
-  }
-
-  const mainPts: THREE.Vector3[] = [];
-  const leftRailPts: THREE.Vector3[] = [];
-  const rightRailPts: THREE.Vector3[] = [];
-
-  for (let i = 6; i <= 18; i++) {
-    const t = (i - 6) / 12;
-    const x = 3.52 + t * 3.55;
-    const z = 2.95 + Math.pow(t, 1.35) * 1.15 - Math.sin(t * Math.PI) * 0.35;
-    const y = F + i * rise;
-    const yaw = Math.PI / 2 + Math.cos(t * Math.PI) * 0.16;
-
-    const w = i === 6 ? 1.85 : 1.46;
-    const mesh = new THREE.Mesh(new RoundedBoxGeometry(w, 0.088, 0.34, 3, 0.015), treadMat);
-    mesh.position.set(x, y - 0.04, z);
-    mesh.rotation.y = yaw;
-    mesh.castShadow = true;
-    mesh.receiveShadow = true;
-    stairGroup.add(mesh);
-
-    mainPts.push(new THREE.Vector3(x, y - 0.14, z));
-
-    const nx = Math.cos(yaw) * (w / 2 - 0.04);
-    const nz = -Math.sin(yaw) * (w / 2 - 0.04);
-    leftRailPts.push(new THREE.Vector3(x - nx, y + 0.94, z - nz));
-    rightRailPts.push(new THREE.Vector3(x + nx, y + 0.94, z + nz));
-
-    if (i < 18) {
-      const nextT = (i - 5) / 12;
-      const nx2 = 3.52 + nextT * 3.55;
-      const nz2 = 2.95 + Math.pow(nextT, 1.35) * 1.15 - Math.sin(nextT * Math.PI) * 0.35;
-      const ny2 = F + (i + 1) * rise;
-      for (const side of [-1, 1]) {
-        const px1 = x + side * nx;
-        const pz1 = z + side * nz;
-        const px2 = nx2 + side * nx;
-        const pz2 = nz2 + side * nz;
-        const segLen = Math.hypot(px2 - px1, pz2 - pz1);
-        const glassPane = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.92, segLen + 0.03), mats.balustradeGlass);
-        glassPane.position.set((px1 + px2) / 2, (y + ny2) / 2 + 0.44, (pz1 + pz2) / 2);
-        glassPane.rotation.y = Math.atan2(px2 - px1, pz2 - pz1);
-        stairGroup.add(glassPane);
-
-        const puck = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, 0.06, 10).rotateZ(Math.PI / 2), mats.stainlessSteel);
-        puck.position.set(px1, y + 0.04, pz1);
-        stairGroup.add(puck);
-      }
+  // Optional clerestory glass transom above slider header (A009 / Steve_1.jpeg)
+  if (transomH > 0.1) {
+    const ty = height + 0.095;
+    addBox(group, width + 0.24, 0.075, 0.24, 0, ty + transomH, 0, mats.bronzeMetal);
+    const tGlass = new THREE.Mesh(new THREE.BoxGeometry(width, transomH - 0.04, 0.02), mats.architecturalGlass);
+    tGlass.position.set(0, ty + transomH / 2, 0);
+    group.add(tGlass);
+    for (let i = 1; i < leaves; i++) {
+      const mx = -width / 2 + (i / leaves) * width;
+      addBox(group, 0.055, transomH, 0.16, mx, ty + transomH / 2, 0, mats.bronzeMetal);
     }
   }
 
-  const addSpine = (pts: THREE.Vector3[], radius: number) => {
-    const curve = new THREE.CatmullRomCurve3(pts);
-    const geo = new THREE.TubeGeometry(curve, 36, radius, 12, false);
-    const m = new THREE.Mesh(geo, darkSpineMat);
-    m.castShadow = true;
-    m.receiveShadow = true;
-    stairGroup.add(m);
-  };
-  addSpine([new THREE.Vector3(1.25, F + 0.02, 3.72), ...branchAPts, mainPts[0]], 0.11);
-  addSpine([new THREE.Vector3(2.6, F + 0.02, 5.2), ...branchBPts, mainPts[0]], 0.10);
-  addSpine(mainPts, 0.125);
+  const leafW = width / leaves;
 
-  const addHandrail = (pts: THREE.Vector3[]) => {
-    const curve = new THREE.CatmullRomCurve3(pts);
-    const rail = new THREE.Mesh(new THREE.TubeGeometry(curve, 48, 0.034, 12, false), mats.curlyKoa);
-    rail.castShadow = true;
-    stairGroup.add(rail);
-  };
-  addHandrail([
-    new THREE.Vector3(1.3, F + 1.05, 4.35),
-    new THREE.Vector3(2.4, F + 1.55, 3.85),
-    ...leftRailPts,
-  ]);
-  addHandrail([
-    new THREE.Vector3(1.5, F + 1.05, 3.0),
-    new THREE.Vector3(2.55, F + 1.55, 2.4),
-    ...rightRailPts,
-  ]);
-  addHandrail([
-    new THREE.Vector3(2.05, F + 1.05, 5.15),
-    new THREE.Vector3(2.45, F + 1.45, 4.2),
-    leftRailPts[0],
-  ]);
+  // True recessed coral-stone pocket cavity housing on the stacking side (A013)
+  if (pocketed) {
+    const pX = openDir > 0 ? width / 2 + leafW * 0.52 : -width / 2 - leafW * 0.52;
+    const pH = height + transomH + 0.2;
+    addBox(group, leafW + 0.16, pH, 0.1, pX, pH / 2, -0.17, mats.coralStone);
+    addBox(group, leafW + 0.16, pH, 0.1, pX, pH / 2, 0.17, mats.coralStone);
+    addBox(group, 0.12, pH, 0.44, pX + openDir * (leafW * 0.52), pH / 2, 0, mats.coralStone);
+  }
 
-  parent.add(stairGroup);
+  const stackX = pocketed
+    ? openDir * (width / 2 + leafW * 0.48)
+    : openDir * (width / 2 - leafW * 0.48);
+
+  for (let i = 0; i < leaves; i++) {
+    const leaf = new THREE.Group();
+    const closedX = -width / 2 + leafW * (i + 0.5);
+    const zTrack = (i - (leaves - 1) / 2) * 0.055;
+
+    const frameT = 0.068;
+    addBox(leaf, frameT, height, 0.052, -leafW / 2 + frameT / 2, height / 2, 0, mats.bronzeMetal);
+    addBox(leaf, frameT, height, 0.052, leafW / 2 - frameT / 2, height / 2, 0, mats.bronzeMetal);
+    addBox(leaf, leafW, 0.075, 0.052, 0, height - 0.038, 0, mats.bronzeMetal);
+    addBox(leaf, leafW, 0.095, 0.052, 0, 0.048, 0, mats.bronzeMetal);
+    addBox(leaf, 0.022, 0.34, 0.085, -openDir * (leafW / 2 - 0.11), 1.05, 0, mats.brushedBrass, false, false);
+
+    const glass = new THREE.Mesh(
+      new THREE.BoxGeometry(leafW - frameT * 2 + 0.01, height - 0.16, 0.018),
+      mats.architecturalGlass
+    );
+    glass.position.set(0, height / 2, 0);
+    leaf.add(glass);
+
+    leaf.position.set(closedX, 0, zTrack);
+    group.add(leaf);
+
+    const openX = pocketed ? stackX : stackX - openDir * i * 0.04;
+    sliders.push({
+      mesh: leaf,
+      closedPos: new THREE.Vector3(closedX, 0, zTrack),
+      openPos: new THREE.Vector3(openX, 0, zTrack),
+    });
+  }
+
+  parent.add(group);
+}
+
+// =========================================================================
+// SIGNATURE SCULPTED Y-STAIRCASE (STAIR 23) — Permit A028 & Levy_Stairs_View1–3
+// Exact: 2 curved 5-tread lower branches converging at T6, then shared T6..T18
+// (19 rises x 168.44 mm = 3.2004 m from F = 2.4384 m to U = 5.6388 m)
+// Features: TWIN curved 10x10 dark-stained glulam stringers, open-riser thick
+// sculpted wood treads, twin floor support blocks, curved laminated glass
+// balustrade panels with cylindrical stainless standoffs, continuous curved
+// round wood handrail with recessed warm LED strip, and 12" coral-stone planter!
+// =========================================================================
+function buildYStaircase(parent: THREE.Object3D, mats: MaterialLibrary) {
+  const g = new THREE.Group();
+  const baseY = LEVELS.MAIN;
+  const rise = (LEVELS.UPPER - LEVELS.MAIN) / 19; // 0.16844 m exact
+
+  const buildBranch = (pts: [number, number, number][], treadW: number, addBaseBlocks = false) => {
+    const spinePtsLeft: THREE.Vector3[] = [];
+    const spinePtsRight: THREE.Vector3[] = [];
+    const railPtsL: THREE.Vector3[] = [];
+    const railPtsR: THREE.Vector3[] = [];
+    const glassBotL: THREE.Vector3[] = [];
+    const glassBotR: THREE.Vector3[] = [];
+
+    for (let i = 0; i < pts.length; i++) {
+      const [px, pz, stepNum] = pts[i];
+      const next = pts[Math.min(i + 1, pts.length - 1)];
+      const prev = pts[Math.max(i - 1, 0)];
+      const angle = Math.atan2(next[0] - prev[0], next[1] - prev[1]);
+      const y = baseY + stepNum * rise;
+
+      // Sculpted open-riser thick solid wood tread (85 mm thick with beveled nosing)
+      const tread = new THREE.Mesh(new THREE.BoxGeometry(treadW, 0.085, 0.36), mats.interiorWood);
+      tread.position.set(px, y - 0.042, pz);
+      tread.rotation.y = angle;
+      tread.castShadow = true;
+      tread.receiveShadow = true;
+      g.add(tread);
+
+      const perpX = Math.cos(angle);
+      const perpZ = -Math.sin(angle);
+
+      // Twin floor anchor plinth blocks beneath T1A / T1B (matches Levy_Stairs_View1 & View2!)
+      if (addBaseBlocks && i === 0) {
+        for (const s of [-0.36, 0.36]) {
+          const blk = new THREE.Mesh(new THREE.BoxGeometry(0.18, y - baseY, 0.28), mats.glulam);
+          blk.position.set(px + perpX * s, baseY + (y - baseY) / 2 - 0.04, pz + perpZ * s);
+          blk.rotation.y = angle;
+          blk.castShadow = true;
+          g.add(blk);
+        }
+      }
+
+      // Twin curved 10x10 glulam stringers (left & right offset +-0.32 m beneath treads!)
+      const stOff = Math.min(0.34, treadW * 0.26);
+      spinePtsLeft.push(new THREE.Vector3(px - perpX * stOff, y - 0.16, pz - perpZ * stOff));
+      spinePtsRight.push(new THREE.Vector3(px + perpX * stOff, y - 0.16, pz + perpZ * stOff));
+
+      // Outer & inner handrail / glass balustrade paths
+      const halfW = treadW * 0.5 + 0.025;
+      railPtsL.push(new THREE.Vector3(px - perpX * halfW, y + 0.96, pz - perpZ * halfW));
+      railPtsR.push(new THREE.Vector3(px + perpX * halfW, y + 0.96, pz + perpZ * halfW));
+      glassBotL.push(new THREE.Vector3(px - perpX * halfW, y - 0.03, pz - perpZ * halfW));
+      glassBotR.push(new THREE.Vector3(px + perpX * halfW, y - 0.03, pz + perpZ * halfW));
+
+      // Cylindrical stainless standoff pucks (2 per tread edge!)
+      for (const side of [-1, 1]) {
+        const sx = px + side * perpX * halfW;
+        const sz = pz + side * perpZ * halfW;
+        const puck = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.055, 10), mats.stainlessSteel);
+        puck.position.set(sx, y - 0.035, sz);
+        puck.rotation.z = Math.PI / 2;
+        puck.rotation.y = angle;
+        g.add(puck);
+      }
+    }
+
+    // Build TWIN curved 10x10 glulam stringer beams
+    for (const sp of [spinePtsLeft, spinePtsRight]) {
+      if (sp.length >= 2) {
+        const curve = new THREE.CatmullRomCurve3(sp);
+        const tube = new THREE.Mesh(new THREE.TubeGeometry(curve, 36, 0.095, 8, false), mats.glulam);
+        tube.castShadow = true;
+        g.add(tube);
+      }
+    }
+
+    // Build continuous curved wood handrail + recessed warm LED underside glow + laminated glass panels
+    const addGuardSide = (topPts: THREE.Vector3[], botPts: THREE.Vector3[]) => {
+      if (topPts.length < 2) return;
+      const topCurve = new THREE.CatmullRomCurve3(topPts);
+      // Continuous round wood handrail
+      const rail = new THREE.Mesh(new THREE.TubeGeometry(topCurve, 44, 0.034, 12, false), mats.interiorWood);
+      rail.castShadow = true;
+      g.add(rail);
+
+      // Integrated recessed warm LED strip under handrail (Levy_Stairs_View3!)
+      const ledPts = topPts.map((p) => new THREE.Vector3(p.x, p.y - 0.032, p.z));
+      const ledCurve = new THREE.CatmullRomCurve3(ledPts);
+      const led = new THREE.Mesh(new THREE.TubeGeometry(ledCurve, 36, 0.009, 6, false), mats.coveGlow);
+      g.add(led);
+
+      // Smooth laminated glass balustrade segments following the stair curve
+      for (let i = 0; i < topPts.length - 1; i++) {
+        const a0 = botPts[i];
+        const a1 = botPts[i + 1];
+        const b0 = topPts[i];
+        const b1 = topPts[i + 1];
+        const segLen = Math.hypot(a1.x - a0.x, a1.z - a0.z);
+        if (segLen < 0.02) continue;
+        const midX = (a0.x + a1.x) / 2;
+        const midZ = (a0.z + a1.z) / 2;
+        const midY = (a0.y + a1.y + b0.y + b1.y) / 4;
+        const panelH = ((b0.y - a0.y) + (b1.y - a1.y)) / 2 - 0.04;
+        const ang = Math.atan2(a1.x - a0.x, a1.z - a0.z);
+        const panel = new THREE.Mesh(new THREE.BoxGeometry(0.016, panelH, segLen + 0.04), mats.balustradeGlass);
+        panel.position.set(midX, midY, midZ);
+        panel.rotation.y = ang;
+        g.add(panel);
+      }
+    };
+
+    addGuardSide(railPtsL, glassBotL);
+    addGuardSide(railPtsR, glassBotR);
+  };
+
+  // Branch A (T1A..T5A): curved entry from Hallway 17 / West Atrium
+  buildBranch([
+    [0.85, 3.65, 1],
+    [1.32, 3.45, 2],
+    [1.82, 3.22, 3],
+    [2.34, 3.04, 4],
+    [2.88, 2.94, 5],
+  ], 1.24, true);
+
+  // Branch B (T1B..T5B): curved entry from Living Room 22 / North Atrium
+  buildBranch([
+    [2.65, 0.85, 1],
+    [2.82, 1.32, 2],
+    [3.04, 1.82, 3],
+    [3.24, 2.34, 4],
+    [3.38, 2.86, 5],
+  ], 1.24, true);
+
+  // Shared Convergence Platform (T6) + Curved Upper Flight (T7..T18) to Upper Gallery (7.25, 4.12)
+  buildBranch([
+    [3.42, 3.05, 6],
+    [3.88, 3.38, 7],
+    [4.28, 3.74, 8],
+    [4.66, 4.06, 9],
+    [5.04, 4.30, 10],
+    [5.44, 4.44, 11],
+    [5.84, 4.48, 12],
+    [6.22, 4.44, 13],
+    [6.56, 4.34, 14],
+    [6.84, 4.22, 15],
+    [7.04, 4.15, 16],
+    [7.16, 4.12, 17],
+    [7.25, 4.12, 18],
+  ], 1.36, false);
+
+  // 12" High Coral-Stone Planter Wall under the stairs (A010 Detail 4: "12" HIGH CORAL STONE WALL PLANTER UNDER STAIRS")
+  addBox(g, 2.4, 0.305, 1.25, 4.65, baseY + 0.152, 3.95, mats.coralStone);
+  addBox(g, 2.1, 0.08, 0.95, 4.65, baseY + 0.31, 3.95, mats.basaltRock, false, true);
+
+  parent.add(g);
 }
 
 // Hollow Sculpted Oval Freestanding Soaking Tub in Primary Bath 31
@@ -590,51 +805,99 @@ function buildSculptedOvalTub(parent: THREE.Object3D, mats: MaterialLibrary) {
   parent.add(tubGroup);
 }
 
-// 7 ft (2.13 m) Exterior Stainless/Teak Spiral Stair (14 rises)
+// 7 ft (2.13 m) Exterior Dark-Steel & Teak Spiral Stair (14 rises) — Permit A010 East/West Elevations
+// Features: dark-steel central mast, continuous helical outer steel stringer,
+// 14 steel-framed teak treads, vertical stainless stanchions, 3 helical cable rails & smooth top rail!
 function buildExteriorSpiralStair(parent: THREE.Object3D, x: number, z: number, mats: MaterialLibrary) {
   const g = new THREE.Group();
-  g.position.set(x, LEVELS.MAIN, z);
+  const baseY = LEVELS.MAIN;
   const totalH = LEVELS.UPPER - LEVELS.MAIN;
-  const rises = 14;
-  const stepH = totalH / rises;
-  const radius = 1.06;
+  const radius = 1.067; // exact 7'-0" diameter (3'-6" radius)
+  g.position.set(x, baseY, z);
 
-  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.065, totalH + 1.05, 16), mats.stainlessSteel);
-  pole.position.y = (totalH + 1.05) / 2;
+  // Dark-steel central structural column with top cap & base flange
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.085, totalH + 1.15, 20), mats.darkSteel);
+  pole.position.y = (totalH + 1.15) / 2;
   pole.castShadow = true;
   g.add(pole);
+  const flange = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.19, 0.04, 20), mats.darkSteel);
+  flange.position.y = 0.02;
+  g.add(flange);
 
+  const rises = 14;
+  const outerStringerPts: THREE.Vector3[] = [];
   const railPts: THREE.Vector3[] = [];
-  for (let i = 0; i < rises; i++) {
-    const ang = (i / rises) * Math.PI * 1.85;
-    const y = (i + 1) * stepH;
-    const tread = new THREE.Mesh(new RoundedBoxGeometry(radius, 0.055, 0.34, 2, 0.008), mats.teakDeck);
-    tread.position.set(Math.cos(ang) * (radius * 0.5), y, Math.sin(ang) * (radius * 0.5));
-    tread.rotation.y = -ang;
-    tread.castShadow = true;
-    tread.receiveShadow = true;
-    g.add(tread);
+  const cablePts1: THREE.Vector3[] = [];
+  const cablePts2: THREE.Vector3[] = [];
+  const cablePts3: THREE.Vector3[] = [];
 
-    const bx = Math.cos(ang) * (radius - 0.05);
-    const bz = Math.sin(ang) * (radius - 0.05);
-    const bal = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 1.0, 8), mats.stainlessSteel);
-    bal.position.set(bx, y + 0.5, bz);
-    g.add(bal);
-    railPts.push(new THREE.Vector3(bx, y + 1.0, bz));
+  for (let i = 0; i <= rises; i++) {
+    const t = i / rises;
+    const ang = t * Math.PI * 1.65;
+    const y = t * totalH;
+
+    outerStringerPts.push(new THREE.Vector3(Math.cos(ang) * radius, y - 0.04, Math.sin(ang) * radius));
+    railPts.push(new THREE.Vector3(Math.cos(ang) * radius, y + 1.02, Math.sin(ang) * radius));
+    cablePts1.push(new THREE.Vector3(Math.cos(ang) * radius, y + 0.28, Math.sin(ang) * radius));
+    cablePts2.push(new THREE.Vector3(Math.cos(ang) * radius, y + 0.54, Math.sin(ang) * radius));
+    cablePts3.push(new THREE.Vector3(Math.cos(ang) * radius, y + 0.78, Math.sin(ang) * radius));
+
+    if (i > 0) {
+      // Dark-steel tread support tray + honey-teak tread slab
+      const tray = new THREE.Mesh(new THREE.BoxGeometry(radius - 0.06, 0.032, 0.34), mats.darkSteel);
+      tray.position.set(Math.cos(ang) * (radius * 0.52), y - 0.042, Math.sin(ang) * (radius * 0.52));
+      tray.rotation.y = -ang;
+      g.add(tray);
+
+      const tread = new THREE.Mesh(new THREE.BoxGeometry(radius - 0.08, 0.048, 0.32), mats.teakDeck);
+      tread.position.set(Math.cos(ang) * (radius * 0.52), y - 0.008, Math.sin(ang) * (radius * 0.52));
+      tread.rotation.y = -ang;
+      tread.castShadow = true;
+      g.add(tread);
+
+      // Vertical stainless steel guard stanchion on every tread
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 1.06, 8), mats.stainlessSteel);
+      post.position.set(Math.cos(ang) * radius, y + 0.5, Math.sin(ang) * radius);
+      g.add(post);
+    }
   }
-  const railCurve = new THREE.CatmullRomCurve3(railPts);
-  const rail = new THREE.Mesh(new THREE.TubeGeometry(railCurve, 36, 0.022, 8, false), mats.stainlessSteel);
-  g.add(rail);
+
+  // Continuous helical outer dark-steel stringer ribbon
+  const stringerMesh = new THREE.Mesh(
+    new THREE.TubeGeometry(new THREE.CatmullRomCurve3(outerStringerPts), 56, 0.055, 8, false),
+    mats.darkSteel
+  );
+  stringerMesh.castShadow = true;
+  g.add(stringerMesh);
+
+  // Continuous helical stainless top handrail
+  const railMesh = new THREE.Mesh(
+    new THREE.TubeGeometry(new THREE.CatmullRomCurve3(railPts), 56, 0.024, 10, false),
+    mats.stainlessSteel
+  );
+  g.add(railMesh);
+
+  // 3 parallel helical stainless safety cables
+  for (const cPts of [cablePts1, cablePts2, cablePts3]) {
+    const cable = new THREE.Mesh(
+      new THREE.TubeGeometry(new THREE.CatmullRomCurve3(cPts), 48, 0.005, 6, false),
+      mats.stainlessSteel
+    );
+    g.add(cable);
+  }
 
   parent.add(g);
 }
 
+// =========================================================================
+// MAIN HOUSE BUILDER — JOE LANCOR'S LEVY RESIDENCE ("THE LANAI AT VELZYLAND")
+// =========================================================================
 export function buildHouse(scene: THREE.Scene, mats: MaterialLibrary): HouseSystem {
   const root = new THREE.Group();
   const sliders: SliderPanel[] = [];
-  const F = LEVELS.MAIN;
-  const G = LEVELS.GUEST;
-  const U = LEVELS.UPPER;
+  const F = LEVELS.MAIN;  // 2.4384 m (+22.5')
+  const G = LEVELS.GUEST; // 2.7432 m (+23.5')
+  const U = LEVELS.UPPER; // 5.6388 m (+33.0')
 
   // =========================================================================
   // 1. GROUND LEVEL (y = 0.0, +14.5 ft) — A002 Garage (5x D1 + 4x D2), Plinths, Garden & Beach Stairs
@@ -700,20 +963,18 @@ export function buildHouse(scene: THREE.Scene, mats: MaterialLibrary): HouseSyst
 
   // Oceanfront Diagonal-Mitered Honey-Teak Lanai Deck (unified honey-teak planking & seamless transition!)
   addBox(root, 22.0, 0.22, 5.2, 8.9, F - 0.11, -8.7, mats.teakDeck);
-  // Diagonal-mitered corner teak deck right where Joe & Nancy stood
   addBox(root, 6.2, 0.224, 5.2, -0.5, F - 0.108, -8.7, mats.teakDeckDiag);
   addBox(root, 14.8, 0.22, 4.2, 11.2, F - 0.11, -13.2, mats.teakDeck);
-  // Clean cedar edge fascia
   addBox(root, 22.1, 0.28, 0.1, 8.9, F - 0.14, -11.32, mats.cedarTG);
 
   // Authentic horizontal stainless cable railings along ocean deck perimeter (A003/A009)
   buildCableRailing(root, 4.2, -15.25, 16.8, -15.25, F, mats);
   buildCableRailing(root, 18.6, -15.25, 18.6, -6.1, F, mats);
 
-  // Structural Honed Coral-Stone Columns (exact 6.096 m bay grid)
+  // Structural Honed Coral-Stone Columns (exact 6.096 m bay grid + A013 Pocket Columns on z = -6.096!)
   const mainCeilY = F + 3.05;
   for (const x of [0.0, 6.096, 12.192, 18.29]) {
-    buildCoralColumn(root, x, F, mainCeilY, -6.096, 0.54, mats);
+    buildCoralColumn(root, x, F, mainCeilY, -6.096, 0.64, mats, 0.78); // A013 coral pocket pier
     buildCoralColumn(root, x, F, mainCeilY, 0.0, 0.54, mats);
     buildCoralColumn(root, x, F, mainCeilY, 6.096, 0.54, mats);
   }
@@ -722,21 +983,29 @@ export function buildHouse(scene: THREE.Scene, mats: MaterialLibrary): HouseSyst
     addBox(root, 0.52, 3.08, 0.52, cx, F + 1.54, -10.35, mats.concrete);
   }
 
-  // Deep Cantilevered Douglas-Fir Glulam Beams + Dark Steel Knife-Plate Connectors
+  // Deep Cantilevered Douglas-Fir Glulam Beams + Bolted Dark-Steel Knife-Plate Connectors (A013/A014)
   for (const x of [0.0, 6.096, 12.192, 18.29]) {
     addBox(root, 0.28, 0.46, 18.6, x, mainCeilY + 0.22, -2.5, mats.glulam);
-    addBox(root, 0.34, 0.36, 0.34, x, mainCeilY + 0.05, -10.35, mats.darkSteel);
-    addBox(root, 0.34, 0.36, 0.34, x, mainCeilY + 0.05, -6.096, mats.darkSteel);
+    buildKnifePlateJoint(root, x, mainCeilY + 0.04, -10.35, mats);
+    buildKnifePlateJoint(root, x, mainCeilY + 0.04, -6.096, mats);
+    buildKnifePlateJoint(root, x, mainCeilY + 0.04, 0.0, mats);
+    buildKnifePlateJoint(root, x, mainCeilY + 0.04, 6.096, mats);
   }
   addBox(root, 20.4, 0.42, 0.28, 9.1, mainCeilY + 0.2, -10.35, mats.glulam);
   addBox(root, 19.6, 0.38, 0.26, 9.1, mainCeilY + 0.18, -6.096, mats.glulam);
 
-  // Tongue-and-groove cedar lanai soffit & recessed LED downlights
+  // Coffered Koa Hardwood Ceiling Beams inside Living 22, Dining 12 & Library 21 (A013 Detail 5)
+  for (const bx of [2.0, 4.0, 8.1, 10.1, 14.2, 16.2]) {
+    addBox(root, 0.16, 0.22, 5.6, bx, mainCeilY - 0.11, -3.0, mats.curlyKoa, false, false);
+  }
+  for (const bz of [-4.0, -2.0]) {
+    addBox(root, 18.0, 0.2, 0.16, 9.1, mainCeilY - 0.1, bz, mats.curlyKoa, false, false);
+  }
+
+  // Tongue-and-groove cedar lanai soffit & recessed bronze-bezel LED downlights
   addBox(root, 21.6, 0.14, 6.2, 9.0, mainCeilY + 0.44, -8.8, mats.cedarTG);
-  for (let x = 0.8; x <= 17.6; x += 3.0) {
-    const lamp = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.02, 12), mats.coveGlow);
-    lamp.position.set(x, mainCeilY + 0.36, -8.8);
-    root.add(lamp);
+  for (let x = 0.8; x <= 17.6; x += 2.8) {
+    addSoffitDownlight(root, x, mainCeilY + 0.36, -8.8, mats);
   }
 
   // Main Ocean Bay Pocketing Sliding-Glass Walls (z = -6.096) WITH recessed pockets & clerestory transoms!
@@ -757,49 +1026,89 @@ export function buildHouse(scene: THREE.Scene, mats: MaterialLibrary): HouseSyst
   buildWindowUnit(root, 15.9, F + 0.95, 6.18, 3.2, 1.45, 'x', 3, mats, true);
 
   // Study 26 (x = 0..4.55 beyond z = 6.096) & Library 20 (x = 4.55..8.30)
-  // Exact D10 (72" = 1.829 m pair) + W4 sidelights (40.5" x 90" = 1.029 x 2.286 m) on south wall!
+  // Exact D10 (72" = 1.829 m glazed pair) + W4 sidelights (40.5" x 90" = 1.029 x 2.286 m) on south wall!
   addBox(root, 0.28, 3.05, 3.2, -0.1, F + 1.525, 7.7, mats.coralStone);
-  addBox(root, 0.24, 3.05, 3.2, 4.55, F + 1.525, 7.7, mats.plasterWhite); // partition between Study 26 & Library 20
+  addBox(root, 0.24, 3.05, 3.2, 4.55, F + 1.525, 7.7, mats.plasterWhite);
   addBox(root, 0.28, 3.05, 3.2, 8.32, F + 1.525, 7.7, mats.coralStone);
-  // Study 26 south wall with D10 double door + twin W4 sidelights
+  // Study 26 south wall with D10 double glazed French door + twin W4 sidelights
   addBox(root, 4.65, 0.65, 0.28, 2.25, F + 2.72, 9.25, mats.coralStone);
-  buildWindowUnit(root, 0.65, F + 0.12, 9.25, 1.029, 2.286, 'x', 1, mats, false); // W4 left
-  buildSwingDoor(root, 2.25, F, 9.25, 1.829, 2.38, 'x', mats, 0.0);               // D10 72" pair
-  buildWindowUnit(root, 3.85, F + 0.12, 9.25, 1.029, 2.286, 'x', 1, mats, false); // W4 right
+  buildWindowUnit(root, 0.65, F + 0.12, 9.25, 1.029, 2.286, 'x', 1, mats, false, mats.curlyKoa);
+  buildSwingDoor(root, 2.25, F, 9.25, 1.829, 2.38, 'x', mats, 0.0, true); // D10 glazed koa pair!
+  buildWindowUnit(root, 3.85, F + 0.12, 9.25, 1.029, 2.286, 'x', 1, mats, false, mats.curlyKoa);
   // Library 20 south wall with framed window
-  addBox(root, 3.8, 0.9, 0.28, 6.45, F + 0.45, 9.25, mats.coralStone);
-  addBox(root, 3.8, 0.65, 0.28, 6.45, F + 2.72, 9.25, mats.coralStone);
-  buildWindowUnit(root, 6.45, F + 0.9, 9.25, 3.1, 1.5, 'x', 3, mats, false);
+  addBox(root, 3.8, 0.95, 0.28, 6.45, F + 0.475, 9.25, mats.coralStone);
+  addBox(root, 3.8, 0.65, 0.28, 6.45, F + 2.725, 9.25, mats.coralStone);
+  buildWindowUnit(root, 6.45, F + 0.95, 9.25, 2.8, 1.45, 'x', 3, mats, false);
+  // Interior door from Atrium to Study 26 (D10 koa glazed double door matching Levy_Stairs_View2!)
+  buildSwingDoor(root, 2.25, F, 6.096, 1.829, 2.42, 'x', mats, 0.0, true);
+  // Interior door from Library 20 to Library 21
+  buildSwingDoor(root, 8.32, F, 7.6, 0.914, 2.28, 'z', mats, 0.3);
 
-  // Atrium Coral-Stone Feature Wall on west side of Y-stair (with W25 west window)
-  addBox(root, 0.36, 3.05, 5.6, -0.15, F + 1.525, 2.8, mats.coralStone);
-
-  // Grand Center-Pivot Glass-and-Koa Entry Door + Three Stacked W7/W26 Window Bays at z = 6.096 (Atrium)
+  // =========================================================================
+  // ENTRY CENTER-PIVOT GLASS-AND-KOA DOOR (stair_entry_door_glass.jpg!)
+  // Koa frame + 6 horizontal cedar/bronze muntin bars + chunky cantilevered
+  // koa transom beam + matching horizontal-mullion clerestory above!
+  // =========================================================================
   const entryX = 0.85;
-  addBox(root, 0.09, 2.85, 0.18, entryX - 0.78, F + 1.425, 6.096, mats.cedarTG);
-  addBox(root, 0.09, 2.85, 0.18, entryX + 0.78, F + 1.425, 6.096, mats.cedarTG);
-  addBox(root, 1.65, 0.1, 0.18, entryX, F + 2.85, 6.096, mats.cedarTG);
-  // Center-pivot door leaf with vertical architectural glass lite (matches stair_entry_door_glass.jpg!)
-  addBox(root, 1.32, 2.74, 0.085, entryX, F + 1.37, 6.096, mats.curlyKoa);
-  const doorGlass = new THREE.Mesh(new THREE.BoxGeometry(0.42, 2.25, 0.095), mats.architecturalGlass);
-  doorGlass.position.set(entryX - 0.2, F + 1.38, 6.096);
-  root.add(doorGlass);
-  addBox(root, 0.035, 1.15, 0.16, entryX + 0.44, F + 1.18, 6.096, mats.brushedBrass);
+  // Side jambs & chunky cantilevered koa transom beam
+  addBox(root, 0.11, 2.85, 0.2, entryX - 0.82, F + 1.425, 6.096, mats.curlyKoa);
+  addBox(root, 0.11, 2.85, 0.2, entryX + 0.82, F + 1.425, 6.096, mats.curlyKoa);
+  addBox(root, 2.15, 0.18, 0.34, entryX, F + 2.92, 6.096, mats.curlyKoa); // chunky cantilevered transom beam
+  // Pivot door leaf stiles, rails, clear glass, and 6 horizontal muntin bars
+  const doorW = 1.52;
+  const doorH = 2.78;
+  addBox(root, 0.11, doorH, 0.075, entryX - doorW / 2 + 0.055, F + doorH / 2, 6.096, mats.curlyKoa);
+  addBox(root, 0.11, doorH, 0.075, entryX + doorW / 2 - 0.055, F + doorH / 2, 6.096, mats.curlyKoa);
+  addBox(root, doorW, 0.14, 0.075, entryX, F + 0.07, 6.096, mats.curlyKoa);
+  addBox(root, doorW, 0.12, 0.075, entryX, F + doorH - 0.06, 6.096, mats.curlyKoa);
+  addBox(root, 0.045, doorH - 0.24, 0.06, entryX, F + doorH / 2, 6.096, mats.curlyKoa); // center vertical stile
+  const entryGlass = new THREE.Mesh(new THREE.BoxGeometry(doorW - 0.22, doorH - 0.26, 0.02), mats.architecturalGlass);
+  entryGlass.position.set(entryX, F + doorH / 2, 6.096);
+  root.add(entryGlass);
+  for (let i = 1; i <= 6; i++) {
+    const my = F + 0.16 + (i / 7) * (doorH - 0.3);
+    addBox(root, doorW - 0.2, 0.032, 0.055, entryX, my, 6.096, mats.curlyKoa, false, false);
+  }
+  // Sculpted bronze/brass pull handle on latch side
+  addBox(root, 0.035, 0.42, 0.14, entryX - doorW / 2 + 0.15, F + 1.05, 6.096, mats.bronzeMetal, false, false);
+  // Matching upper horizontal-mullion clerestory transom above entry door!
+  buildWindowUnit(root, entryX, F + 3.05, 6.096, 1.56, 1.85, 'x', 2, mats, true, mats.curlyKoa);
 
-  // Three stacked W7/W26 window bays at z = 6.096 (x = 2.2..6.0) with true cedar mullions
+  // Three stacked W7/W26 window bays at z = 6.096 (x = 3.2..6.0) with warm koa/cedar mullions
   for (let tier = 0; tier < 3; tier++) {
     const wySill = F + 0.18 + tier * 1.92;
-    buildWindowUnit(root, 4.1, wySill, 6.096, 3.65, 1.72, 'x', 3, mats, false);
+    if (tier === 0) continue; // lower tier now holds glazed D10 into Study 26
+    buildWindowUnit(root, 4.1, wySill, 6.096, 3.65, 1.72, 'x', 3, mats, false, mats.curlyKoa);
   }
 
-  // Vaulted Cathedral Ceiling & Radiating Cedar Rafters over Y-Stair Atrium
+  // Coffered Vaulted Pyramid Ceiling & Radiating Glulam Rafters over Y-Stair Atrium (Levy_Stairs_View2!)
   const atriumCeilY = U + 2.85;
+  // Perimeter plaster soffit rim + warm recessed cove glow ring
+  addBox(root, 6.2, 0.12, 0.38, 3.05, atriumCeilY - 0.06, 0.12, mats.plasterWhite);
+  addBox(root, 6.2, 0.12, 0.38, 3.05, atriumCeilY - 0.06, 5.95, mats.plasterWhite);
+  addBox(root, 0.38, 0.12, 6.2, 0.12, atriumCeilY - 0.06, 3.05, mats.plasterWhite);
+  addBox(root, 0.38, 0.12, 6.2, 5.95, atriumCeilY - 0.06, 3.05, mats.plasterWhite);
+  addBox(root, 5.4, 0.04, 0.06, 3.05, atriumCeilY + 0.03, 0.34, mats.coveGlow, false, false);
+  addBox(root, 5.4, 0.04, 0.06, 3.05, atriumCeilY + 0.03, 5.74, mats.coveGlow, false, false);
+  addBox(root, 0.06, 0.04, 5.4, 0.34, atriumCeilY + 0.03, 3.05, mats.coveGlow, false, false);
+  addBox(root, 0.06, 0.04, 5.4, 5.74, atriumCeilY + 0.03, 3.05, mats.coveGlow, false, false);
   for (let i = 0; i < 6; i++) {
-    const rx = 0.5 + i * 1.12;
-    const rafter = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.34, 6.4), mats.glulam);
-    rafter.position.set(rx, atriumCeilY - 0.18, 2.9);
+    const rx = 0.5 + i * 1.02;
+    const rafter = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.34, 6.1), mats.glulam);
+    rafter.position.set(rx, atriumCeilY + 0.18, 3.05);
     rafter.castShadow = true;
     root.add(rafter);
+    addSoffitDownlight(root, rx, atriumCeilY - 0.12, 0.18, mats);
+    addSoffitDownlight(root, rx, atriumCeilY - 0.12, 5.88, mats);
+  }
+
+  // Flat Skylight with Horizontal Wood Louvers over Guest-to-Main Connector (A005 Roof Plan!)
+  addBox(root, 2.4, 0.12, 4.6, -1.1, mainCeilY + 0.45, -1.5, mats.bronzeMetal);
+  const skyPane = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.03, 4.3), mats.architecturalGlass);
+  skyPane.position.set(-1.1, mainCeilY + 0.5, -1.5);
+  root.add(skyPane);
+  for (let lz = -3.4; lz <= 0.4; lz += 0.32) {
+    addBox(root, 2.08, 0.14, 0.045, -1.1, mainCeilY + 0.38, lz, mats.cedarTG, false, false);
   }
 
   // Floating Backlit Cedar Ceiling Coffers above Kitchen 18
@@ -819,11 +1128,9 @@ export function buildHouse(scene: THREE.Scene, mats: MaterialLibrary): HouseSyst
   // =========================================================================
   // 3. GUEST WING (G = 2.7432 m, +23.5 ft) — Exact Rooms 14, 15, Guest 16, Hall 17, D24, D23, D18, D16, W12
   // =========================================================================
-  // Seamless two 152.4 mm transition steps + coral-stone riser wall between Main (F) and Guest Wing (G)
-  addBox(root, 0.28, G + 0.05, 8.2, -2.18, G / 2, -4.0, mats.coralStone); // clean transition skirt wall (no floating deck!)
+  addBox(root, 0.28, G + 0.05, 8.2, -2.18, G / 2, -4.0, mats.coralStone);
   addBox(root, 0.34, 0.1524, 2.6, -1.75, F + 0.076, 3.3, mats.interiorWood);
   addBox(root, 0.34, 0.1524, 2.6, -2.09, F + 0.228, 3.3, mats.interiorWood);
-  // Exterior deck step transition from Guest Deck (G) down to Main Lanai (F)
   addBox(root, 0.34, 0.1524, 4.2, -2.02, F + 0.076, -6.0, mats.teakDeck);
   addBox(root, 0.34, 0.1524, 4.2, -2.36, F + 0.228, -6.0, mats.teakDeck);
 
@@ -836,13 +1143,12 @@ export function buildHouse(scene: THREE.Scene, mats: MaterialLibrary): HouseSyst
     addBox(root, 0.44, G, 0.44, gx, G / 2, -7.8, mats.coralStone);
   }
   addBox(root, 20.4, 0.22, 2.6, -12.3, G - 0.11, 7.35, mats.teakDeck);
-  // Authentic cable railings along Guest Wing oceanfront and inland entry decks (A003/A009)
+  addBox(root, 20.45, 0.28, 0.1, -12.3, G - 0.14, 8.65, mats.cedarTG);
   buildCableRailing(root, -22.4, -8.1, -2.4, -8.1, G, mats);
   buildCableRailing(root, -22.4, 8.6, -3.8, 8.6, G, mats);
   buildCableRailing(root, -22.4, -8.1, -22.4, 8.6, G, mats);
 
   // Guest Wing Exterior Walls with EXACT W12 windows (6 south + 1 west) and W13 beside Room 14!
-  // South wall (z = 6.08) — lower sill + upper header + 6x W12 windows in Guest 16 / south side
   addBox(root, 20.3, 0.92, 0.28, -12.25, G + 0.46, 6.08, mats.cedarTG);
   addBox(root, 20.3, 0.58, 0.28, -12.25, G + 2.66, 6.08, mats.cedarTG);
   for (let i = 0; i < 6; i++) {
@@ -855,22 +1161,22 @@ export function buildHouse(scene: THREE.Scene, mats: MaterialLibrary): HouseSyst
   addBox(root, 0.28, 0.92, 9.8, -22.35, G + 0.46, 1.18, mats.cedarTG);
   addBox(root, 0.28, 0.58, 9.8, -22.35, G + 2.66, 1.18, mats.cedarTG);
   addBox(root, 0.28, 1.45, 5.4, -22.35, G + 1.65, -0.9, mats.cedarTG);
-  buildWindowUnit(root, -22.35, G + 0.92, 3.6, 1.45, 1.45, 'z', 2, mats, false); // W12 west
+  buildWindowUnit(root, -22.35, G + 0.92, 3.6, 1.45, 1.45, 'z', 2, mats, false);
 
-  // EXACT Guest Wing Interior Partitions: Hall 17 (z = 2.719..3.934, 1.215 m wide), Rooms 14 (3.574 m) & 15 (3.554 m), Baths 4 & 5, Guest 16!
-  addBox(root, 10.6, 2.95, 0.16, -7.8, G + 1.475, 2.719, mats.plasterWhite);   // Hall 17 north face
-  addBox(root, 10.6, 2.95, 0.16, -7.8, G + 1.475, 3.934, mats.plasterWhite);   // Hall 17 south face
-  addBox(root, 0.16, 2.95, 6.45, -12.6, G + 1.475, -0.5, mats.plasterWhite);   // Room 14 west wall (with W13)
-  addBox(root, 0.16, 2.95, 6.45, -8.9, G + 1.475, -0.5, mats.plasterWhite);    // Partition between Room 14 & Room 15
-  addBox(root, 0.16, 2.95, 6.45, -5.2, G + 1.475, -0.5, mats.plasterWhite);    // Room 15 east wall
-  addBox(root, 7.2, 2.95, 0.16, -8.9, G + 1.475, 0.85, mats.plasterWhite);     // Bath 4 & Bath 5 north wall
+  // EXACT Guest Wing Interior Partitions: Hall 17 (z = 2.719..3.934, 1.215 m wide), Rooms 14 & 15, Baths 4 & 5, Guest 16!
+  addBox(root, 10.6, 2.95, 0.16, -7.8, G + 1.475, 2.719, mats.plasterWhite);
+  addBox(root, 10.6, 2.95, 0.16, -7.8, G + 1.475, 3.934, mats.plasterWhite);
+  addBox(root, 0.16, 2.95, 6.45, -12.6, G + 1.475, -0.5, mats.plasterWhite);
+  addBox(root, 0.16, 2.95, 6.45, -8.9, G + 1.475, -0.5, mats.plasterWhite);
+  addBox(root, 0.16, 2.95, 6.45, -5.2, G + 1.475, -0.5, mats.plasterWhite);
+  addBox(root, 7.2, 2.95, 0.16, -8.9, G + 1.475, 0.85, mats.plasterWhite);
   // Exact Guest swing doors: D18 & Bath D16
-  buildSwingDoor(root, -11.922, G, 2.649, 0.914, 2.13, 'x', mats, 0.25); // D18 Room 14
-  buildSwingDoor(root, -5.871, G, 2.649, 0.914, 2.13, 'x', mats, 0.25);  // D18 Room 15
-  buildSwingDoor(root, -9.912, G, 4.004, 0.914, 2.13, 'x', mats, -0.2);  // D18 south
-  buildSwingDoor(root, -6.129, G, 4.004, 0.914, 2.13, 'x', mats, -0.2);  // D18 Laundry
-  buildSwingDoor(root, -11.244, G, 1.335, 0.813, 2.13, 'x', mats, 0.15); // D16 Bath 4
-  buildSwingDoor(root, -6.544, G, 1.335, 0.813, 2.13, 'x', mats, 0.15);  // D16 Bath 5
+  buildSwingDoor(root, -11.922, G, 2.649, 0.914, 2.13, 'x', mats, 0.25);
+  buildSwingDoor(root, -5.871, G, 2.649, 0.914, 2.13, 'x', mats, 0.25);
+  buildSwingDoor(root, -9.912, G, 4.004, 0.914, 2.13, 'x', mats, -0.2);
+  buildSwingDoor(root, -6.129, G, 4.004, 0.914, 2.13, 'x', mats, -0.2);
+  buildSwingDoor(root, -11.244, G, 1.335, 0.813, 2.13, 'x', mats, 0.15);
+  buildSwingDoor(root, -6.544, G, 1.335, 0.813, 2.13, 'x', mats, 0.15);
 
   // Exact Recessed D23 Slider at (-14.291, 2.692) into Guest 16
   buildSlidingDoor(root, sliders, -14.291, G, 2.692, 3.2, 2.184, 3, 'z', 1, mats, false);
@@ -882,7 +1188,7 @@ export function buildHouse(scene: THREE.Scene, mats: MaterialLibrary): HouseSyst
   addBox(root, 20.6, 0.18, 10.4, -12.3, G + 2.96, 1.15, mats.cedarTG);
 
   // =========================================================================
-  // 4. SECOND LEVEL (U = 5.6388 m, +33.0 ft) — A004 Gallery, Study 32, Master 33, Bath 31 (Exact D27!)
+  // 4. SECOND LEVEL (U = 5.6388 m, +33.0 ft) — A004 Gallery, Study 32, Master 33, Bath 31 (Exact D27 & W18!)
   // =========================================================================
   addBox(root, 12.6, 0.24, 12.4, 12.4, U - 0.12, 0.0, mats.interiorWood);
   // Oceanfront balcony for Study 32 & Master Bedroom 33
@@ -898,8 +1204,10 @@ export function buildHouse(scene: THREE.Scene, mats: MaterialLibrary): HouseSyst
   for (const x of [6.096, 12.192, 18.29]) {
     buildCoralColumn(root, x, U, upperCeilY, -6.096, 0.48, mats);
     buildCoralColumn(root, x, U, upperCeilY, 6.096, 0.48, mats);
+    buildKnifePlateJoint(root, x, upperCeilY + 0.02, -6.096, mats);
+    buildKnifePlateJoint(root, x, upperCeilY + 0.02, 6.096, mats);
   }
-  // Primary Suite & Study 32 Oceanfront Pocketing Sliding-Glass Walls
+  // Primary Suite & Study 32 Oceanfront Pocketing Sliding-Glass Walls (D29 / D30)
   buildSlidingDoor(root, sliders, 9.15, U, -6.096, 5.2, 2.35, 3, 'x', -1, mats, true, 0.45);
   buildSlidingDoor(root, sliders, 15.2, U, -6.096, 5.2, 2.35, 3, 'x', 1, mats, true, 0.45);
 
@@ -907,7 +1215,12 @@ export function buildHouse(scene: THREE.Scene, mats: MaterialLibrary): HouseSyst
   addBox(root, 12.6, 0.95, 0.28, 12.4, U + 0.475, 6.12, mats.coralStone);
   addBox(root, 12.6, 0.62, 0.28, 12.4, U + 2.64, 6.12, mats.coralStone);
   addBox(root, 3.2, 1.45, 0.28, 17.2, U + 1.675, 6.12, mats.coralStone); // solid behind Bath 31 backlit mirrors
-  buildWindowUnit(root, 11.4, U + 0.95, 6.12, 4.4, 1.45, 'x', 4, mats, false); // W23 4-light group in Room 34
+  buildWindowUnit(root, 11.4, U + 0.95, 6.12, 4.4, 1.45, 'x', 4, mats, false);
+
+  // Interior partition & doors between Study 32, Gallery 28, WIC/Laundry 34, and Master 33 (D31/D33)
+  addBox(root, 0.2, 2.95, 5.8, 12.192, U + 1.475, 3.1, mats.plasterWhite);
+  buildSwingDoor(root, 12.192, U, 1.4, 0.914, 2.438, 'z', mats, 0.25); // D31 36"x96"
+  buildSwingDoor(root, 12.192, U, 4.8, 0.914, 2.438, 'z', mats, -0.2); // D33 36"x96"
 
   // Dividing wall between Primary Suite 33 & Primary Bath 31 (wide unobstructed opening at z = 0..1.45!)
   addBox(root, 0.22, 2.95, 4.45, 15.85, U + 1.475, 3.92, mats.plasterWhite);
@@ -915,22 +1228,19 @@ export function buildHouse(scene: THREE.Scene, mats: MaterialLibrary): HouseSyst
 
   // EXACT A004 PRIMARY BATH 31 EAST WALL (x = 17.961):
   // 3-Leaf Slider D27 (186" x 88" = 4.724 x 2.235 m) centered at (17.961, 3.6562) running along Z!
-  // Opening onto a protected exterior tropical planter strip (x = 18.0..19.3)!
   buildSlidingDoor(root, sliders, 17.961, U, 3.6562, 4.724, 2.235, 3, 'z', -1, mats, false, 0.48);
-  // Exterior tropical planter ledge outside D27 (matches A004 "PLANTER" right outside Bath 31!)
   addBox(root, 1.35, 0.35, 6.2, 18.7, U - 0.05, 3.0, mats.coralStone);
   buildCableRailing(root, 19.32, 0.0, 19.32, 6.0, U, mats);
 
-  // W18 Window at x = 18.241 (east of Primary Bedroom 33 / north of Bath 31)
-  addBox(root, 0.28, 0.92, 5.8, 18.241, U + 0.46, -2.9, mats.coralStone);
-  addBox(root, 0.28, 0.58, 5.8, 18.241, U + 2.66, -2.9, mats.coralStone);
-  buildWindowUnit(root, 18.241, U + 0.92, -3.1, 2.6, 1.45, 'z', 2, mats, false); // W18
+  // EXACT A019 W18: 4-Panel Sliding Window on Primary Bedroom 33 East Wall (x = 18.241)
+  addBox(root, 0.28, 1.05, 5.9, 18.241, U + 0.525, -2.95, mats.coralStone);
+  addBox(root, 0.28, 0.65, 5.9, 18.241, U + 2.625, -2.95, mats.coralStone);
+  buildWindowUnit(root, 18.241, U + 1.05, -2.95, 4.8, 1.25, 'z', 4, mats, false); // W18 4-panel slider!
 
   // Primary Bath 31: Hollow Sculpted Oval Freestanding Soaking Tub at (17.008, 1.890) angled +30°
   buildSculptedOvalTub(root, mats);
 
   // Primary Bath 31: Recessed Dual Curly-Koa Vanities along inland coral-stone wall (z = 5.62)
-  // Unobstructed circulation corridor from (15.92, 0.31) right past the tub!
   addBox(root, 2.15, 0.84, 0.62, 16.95, U + 0.42, 5.62, mats.curlyKoa);
   addBox(root, 2.2, 0.05, 0.66, 16.95, U + 0.865, 5.62, mats.quartzite);
   for (const vx of [16.45, 17.45]) {
@@ -959,7 +1269,6 @@ export function buildHouse(scene: THREE.Scene, mats: MaterialLibrary): HouseSyst
   const showerGlass = new THREE.Mesh(new THREE.BoxGeometry(1.45, 2.38, 0.018), mats.balustradeGlass);
   showerGlass.position.set(16.72, U + 1.2, -0.04);
   root.add(showerGlass);
-  // Subtle stainless glass clamps (NO bulky black frame!)
   for (const cy of [0.35, 2.05]) {
     addBox(root, 0.05, 0.06, 0.05, 15.98, U + cy, -0.04, mats.stainlessSteel, false, false);
   }
@@ -967,24 +1276,33 @@ export function buildHouse(scene: THREE.Scene, mats: MaterialLibrary): HouseSyst
   rainHead.position.set(16.95, U + 2.58, -0.8);
   root.add(rainHead);
 
-  // Full-Height Cedar Bookcase near x = 8.466 on Second Level
+  // Full-Height Cedar Bookcase near x = 8.466 on Second Level (matches Levy_Stairs_View2!)
   addBox(root, 0.42, 2.85, 3.6, 8.466, U + 1.425, 4.1, mats.cedarTG);
 
-  // 7 ft Exterior Spiral Stair (14 rises)
+  // 7 ft Exterior Spiral Stair (14 rises) — A010 East/West Elevations
   buildExteriorSpiralStair(root, 19.65, -4.5, mats);
 
   // =========================================================================
-  // 5. MULTI-TIERED HAWAIIAN HIPPED ROOFS (A005 / A009 / Steve_1.jpeg)
+  // 5. MULTI-TIERED 2:12 HAWAIIAN HIPPED ROOFS (A005 / A009 / A010 — 25'-0" Envelope!)
   // =========================================================================
-  buildHippedRoof(root, -12.3, G + 3.05, 1.1, 22.8, 13.8, 2.45, mats.copperRoof, mats.cedarTG, mats.bronzeMetal);
-  buildHippedRoof(root, 3.0, mainCeilY + 0.55, -6.4, 14.5, 11.4, 2.05, mats.copperRoof, mats.cedarTG, mats.bronzeMetal);
-  buildHippedRoof(root, 13.0, mainCeilY + 0.55, -8.8, 14.2, 6.8, 1.65, mats.copperRoof, mats.cedarTG, mats.bronzeMetal);
-  buildHippedRoof(root, 4.2, mainCeilY + 0.55, 8.1, 10.6, 4.8, 1.35, mats.copperRoof, mats.cedarTG, mats.bronzeMetal);
+  // Guest Wing 2:12 Hip Roof (22.8 x 13.8 m, 2:12 rise ~1.18 m -> ridge inside 25 ft envelope)
+  buildHippedRoof(root, -12.3, G + 3.05, 1.1, 22.8, 13.8, 1.38, mats.copperRoof, mats.cedarTG, mats.bronzeMetal, mats, 2.9);
+  // Copper dryer vent cap on Guest Roof (A005 & A010: "COPPER DRYER VENT")
+  const dryerVent = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.16, 0.36, 12), mats.copperRoof);
+  dryerVent.position.set(-14.5, G + 4.05, 3.2);
+  root.add(dryerVent);
 
-  // Upper Pavilion Dark Architectural Slate Hipped Roofs
-  buildHippedRoof(root, 12.6, upperCeilY + 0.2, 0.0, 16.2, 15.6, 3.15, mats.slateRoof, mats.cedarTG, mats.bronzeMetal);
+  // Main Ocean Lanai 2:12 Hip Roofs (over Living/Dining & Kitchen lanai)
+  buildHippedRoof(root, 3.0, mainCeilY + 0.55, -6.4, 14.5, 11.4, 1.25, mats.copperRoof, mats.cedarTG, mats.bronzeMetal, mats, 2.8);
+  buildHippedRoof(root, 13.0, mainCeilY + 0.55, -8.8, 14.2, 6.8, 1.05, mats.copperRoof, mats.cedarTG, mats.bronzeMetal, mats, 2.8);
+  // Study 26 / Library 20 South Entry Porch 2:12 Hip Roof
+  buildHippedRoof(root, 4.2, mainCeilY + 0.55, 8.1, 10.6, 4.8, 0.92, mats.copperRoof, mats.cedarTG, mats.bronzeMetal, mats, 2.8);
 
-  // Glazed Clerestory Skylight Collar + Dark Slate Pavilion Roof over Y-Staircase Atrium
+  // Upper Pavilion 2:12 Dark Architectural Split-Shake Hip Roof over Primary Suite (A005 / A009)
+  // Plate at upperCeilY + 0.2 = 8.79 m, 2:12 rise = 1.48 m -> ridge = 10.27 m (true 25'-0" max height above grade!)
+  buildHippedRoof(root, 12.6, upperCeilY + 0.2, 0.0, 16.2, 15.6, 1.55, mats.slateRoof, mats.cedarTG, mats.bronzeMetal, mats, 2.9);
+
+  // Glazed Clerestory Skylight Collar + 2:12 Dark Split-Shake Pavilion Roof over Y-Staircase Atrium
   const skyCollarY = upperCeilY - 0.15;
   for (const [w, d, x, z] of [
     [6.6, 0.06, 3.05, -0.25],
@@ -996,7 +1314,7 @@ export function buildHouse(scene: THREE.Scene, mats: MaterialLibrary): HouseSyst
     gl.position.set(x, skyCollarY + 0.42, z);
     root.add(gl);
   }
-  buildHippedRoof(root, 3.05, skyCollarY + 0.88, 3.05, 8.8, 8.8, 2.35, mats.slateRoof, mats.cedarTG, mats.bronzeMetal);
+  buildHippedRoof(root, 3.05, skyCollarY + 0.88, 3.05, 9.2, 9.2, 1.32, mats.slateRoof, mats.cedarTG, mats.bronzeMetal, mats, 0);
 
   scene.add(root);
 

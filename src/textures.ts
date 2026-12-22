@@ -46,6 +46,10 @@ function fbm(noise: (x: number, y: number) => number, x: number, y: number, octa
   return sum;
 }
 
+function clamp255(v: number): number {
+  return v < 0 ? 0 : v > 255 ? 255 : v | 0;
+}
+
 interface PBRMaps {
   map: THREE.CanvasTexture;
   normalMap: THREE.CanvasTexture;
@@ -122,66 +126,114 @@ function makeCanvas(size = 1024): [HTMLCanvasElement, CanvasRenderingContext2D] 
   return [c, c.getContext('2d')!];
 }
 
-// 1. Honey-Teak Lanai Decking (1024x1024)
+// 1. Honey-Teak Lanai Decking (1024x1024) — crisp chamfered seams, heartwood cathedral grain, satin oil sheen
 function createTeakDeckPBR(aniso: number, repeatX: number, repeatY: number): PBRMaps {
   const S = 1024;
   const [albedo, aCtx] = makeCanvas(S);
   const [height, hCtx] = makeCanvas(S);
   const [rough, rCtx] = makeCanvas(S);
   const rand = mulberry32(101);
-  const n = makeNoise2D(102, 32);
+  const n1 = makeNoise2D(102, 32);
+  const n2 = makeNoise2D(103, 64);
+
+  const aImg = aCtx.createImageData(S, S);
+  const hImg = hCtx.createImageData(S, S);
+  const rImg = rCtx.createImageData(S, S);
 
   const planks = 12;
   const pw = S / planks;
 
-  aCtx.fillStyle = '#382515';
-  aCtx.fillRect(0, 0, S, S);
-  hCtx.fillStyle = '#181818';
-  hCtx.fillRect(0, 0, S, S);
-  rCtx.fillStyle = '#d8d8d8';
-  rCtx.fillRect(0, 0, S, S);
-
+  const plankTone = new Float32Array(planks);
+  const plankWarm = new Float32Array(planks);
+  const plankOffset = new Float32Array(planks);
+  const plankButt = new Int32Array(planks);
+  const plankRough = new Float32Array(planks);
   for (let i = 0; i < planks; i++) {
-    const y0 = i * pw;
-    const tone = (rand() - 0.5) * 24;
-    const rBase = Math.min(255, Math.max(0, 152 + tone));
-    const gBase = Math.min(255, Math.max(0, 98 + tone * 0.72));
-    const bBase = Math.min(255, Math.max(0, 52 + tone * 0.45));
-
-    aCtx.fillStyle = 'rgb(' + (rBase | 0) + ',' + (gBase | 0) + ',' + (bBase | 0) + ')';
-    aCtx.fillRect(0, y0 + 4, S, pw - 8);
-    hCtx.fillStyle = '#c8c8c8';
-    hCtx.fillRect(0, y0 + 4, S, pw - 8);
-    const rVal = Math.round(118 + (rand() - 0.5) * 28);
-    rCtx.fillStyle = 'rgb(' + rVal + ',' + rVal + ',' + rVal + ')';
-    rCtx.fillRect(0, y0 + 4, S, pw - 8);
-
-    for (let s = 0; s < 52; s++) {
-      const sy = y0 + 5 + rand() * (pw - 10);
-      const dark = rand() > 0.45;
-      aCtx.strokeStyle = dark
-        ? 'rgba(68, 38, 16, ' + (0.09 + rand() * 0.14) + ')'
-        : 'rgba(232, 184, 124, ' + (0.07 + rand() * 0.1) + ')';
-      aCtx.lineWidth = 1 + rand() * 2.2;
-      aCtx.beginPath();
-      aCtx.moveTo(0, sy);
-      for (let x = 0; x <= S; x += 64) {
-        const wave = (n(x * 0.015 + i * 3, sy * 0.04) - 0.5) * 5;
-        aCtx.lineTo(x, sy + wave);
-      }
-      aCtx.stroke();
-    }
-
-    const buttX = Math.floor(rand() * (S - 120) + 60);
-    aCtx.fillStyle = 'rgba(34,20,10,0.8)';
-    aCtx.fillRect(buttX, y0 + 3, 3, pw - 6);
-    hCtx.fillStyle = '#2a2a2a';
-    hCtx.fillRect(buttX, y0 + 3, 3, pw - 6);
+    plankTone[i] = (rand() - 0.5) * 28;
+    plankWarm[i] = (rand() - 0.5) * 14;
+    plankOffset[i] = rand() * 40;
+    plankButt[i] = Math.floor(rand() * (S - 160) + 80);
+    plankRough[i] = 102 + (rand() - 0.5) * 26;
   }
+
+  for (let y = 0; y < S; y++) {
+    const pIdx = Math.min(planks - 1, Math.floor(y / pw));
+    const localY = y - pIdx * pw;
+    const distEdgeY = Math.min(localY, pw - localY);
+    const tone = plankTone[pIdx];
+    const warm = plankWarm[pIdx];
+    const off = plankOffset[pIdx];
+    const buttX = plankButt[pIdx];
+    const baseR = plankRough[pIdx];
+
+    for (let x = 0; x < S; x++) {
+      const distButt = Math.abs(x - buttX);
+      const isSeam = distEdgeY < 2.6 || distButt < 1.8;
+      const bevelY = distEdgeY < 6.0 ? (distEdgeY - 2.6) / 3.4 : 1.0;
+      const bevelX = distButt < 4.5 ? (distButt - 1.8) / 2.7 : 1.0;
+      const bevel = Math.max(0, Math.min(1, Math.min(bevelY, bevelX)));
+
+      const idx = (y * S + x) * 4;
+      if (isSeam) {
+        aImg.data[idx] = 36;
+        aImg.data[idx + 1] = 22;
+        aImg.data[idx + 2] = 12;
+        aImg.data[idx + 3] = 255;
+        hImg.data[idx] = 18;
+        hImg.data[idx + 1] = 18;
+        hImg.data[idx + 2] = 18;
+        hImg.data[idx + 3] = 255;
+        rImg.data[idx] = 228;
+        rImg.data[idx + 1] = 228;
+        rImg.data[idx + 2] = 228;
+        rImg.data[idx + 3] = 255;
+        continue;
+      }
+
+      const u = x / S;
+      const v = localY / pw;
+      const warp = fbm(n1, u * 4.5 + off, v * 2.2 + pIdx * 1.7, 3);
+      const ring = Math.sin((v * 8.5 + warp * 4.6) * Math.PI * 2) * 0.5 + 0.5;
+      const fine = n2(u * 60 + off, v * 22 + pIdx * 3.1);
+      const pore = n2(u * 110 + off, v * 6.0);
+      const mineral = Math.pow(Math.max(0, 1 - Math.abs(ring - 0.18) * 9.0), 2.5);
+
+      const grainShade = (ring - 0.5) * 28 + (fine - 0.5) * 14 - mineral * 26;
+      const edgeAO = 0.78 + 0.22 * bevel;
+
+      const r = (164 + tone + warm * 0.5 + grainShade) * edgeAO;
+      const g = (106 + tone * 0.72 + warm * 0.2 + grainShade * 0.72) * edgeAO;
+      const b = (54 + tone * 0.42 - warm * 0.2 + grainShade * 0.44) * edgeAO;
+
+      aImg.data[idx] = clamp255(r);
+      aImg.data[idx + 1] = clamp255(g);
+      aImg.data[idx + 2] = clamp255(b);
+      aImg.data[idx + 3] = 255;
+
+      const hv = 148 + bevel * 66 + (ring - 0.5) * 18 + (pore - 0.5) * 14;
+      const hc = clamp255(hv);
+      hImg.data[idx] = hc;
+      hImg.data[idx + 1] = hc;
+      hImg.data[idx + 2] = hc;
+      hImg.data[idx + 3] = 255;
+
+      // Subtle satin teak-oil sheen on raised heartwood, rougher in pores & chamfered edges
+      const rv = baseR + (1 - ring) * 26 + (1 - bevel) * 44 + (pore < 0.25 ? 24 : 0);
+      const rc = clamp255(rv);
+      rImg.data[idx] = rc;
+      rImg.data[idx + 1] = rc;
+      rImg.data[idx + 2] = rc;
+      rImg.data[idx + 3] = 255;
+    }
+  }
+
+  aCtx.putImageData(aImg, 0, 0);
+  hCtx.putImageData(hImg, 0, 0);
+  rCtx.putImageData(rImg, 0, 0);
 
   return {
     map: finalizeTexture(albedo, aniso, true, repeatX, repeatY),
-    normalMap: finalizeTexture(heightToNormalCanvas(height, 2.8), aniso, false, repeatX, repeatY),
+    normalMap: finalizeTexture(heightToNormalCanvas(height, 3.1), aniso, false, repeatX, repeatY),
     roughnessMap: finalizeTexture(rough, aniso, false, repeatX, repeatY),
   };
 }
@@ -251,7 +303,7 @@ function createInteriorWoodPBR(aniso: number, repeatX: number, repeatY: number):
   };
 }
 
-// 3. Curly Hawaiian Koa (Tiger-Stripe Chatoyancy, 1024x1024)
+// 3. Curly Hawaiian Koa (Rich Chatoyant Tiger-Stripe Curl & Warm Amber-Mahogany Depth, 1024x1024)
 function createCurlyKoaPBR(aniso: number, repeatX = 2, repeatY = 1.5): PBRMaps {
   const S = 1024;
   const [albedo, aCtx] = makeCanvas(S);
@@ -265,32 +317,45 @@ function createCurlyKoaPBR(aniso: number, repeatX = 2, repeatY = 1.5): PBRMaps {
   const n2 = makeNoise2D(302, 64);
 
   for (let y = 0; y < S; y++) {
+    const v = y / S;
     for (let x = 0; x < S; x++) {
-      const u = x / S;
-      const v = y / S;
-      const grain = fbm(n1, u * 26, v * 4.5, 4);
-      const warp = fbm(n2, u * 6, v * 6, 3) * 0.45;
-      const curl = Math.sin((v * 52 + warp * 8) * Math.PI * 2) * 0.5 + 0.5;
-      const curlSharp = Math.pow(curl, 1.35);
-      const seam = x % 256 < 3 ? 0.38 : 1.0;
+      const panel = Math.floor(x / 256);
+      // Bookmatched veneer symmetry across alternating 256px panels
+      const localU = (x % 256) / 256;
+      const bmU = panel % 2 === 0 ? localU : 1 - localU;
+      const u = bmU * 0.25 + (panel >> 1) * 0.5;
 
-      const r = Math.min(255, Math.max(0, (74 + grain * 44 + curlSharp * 64) * seam));
-      const g = Math.min(255, Math.max(0, (30 + grain * 22 + curlSharp * 38) * seam));
-      const b = Math.min(255, Math.max(0, (12 + grain * 10 + curlSharp * 16) * seam));
+      const grain = fbm(n1, u * 34, v * 5.0, 4);
+      const streak = n2(u * 90, v * 9.0);
+      const warp = fbm(n2, u * 7.5, v * 6.5, 3) * 0.52;
+
+      // Dual-frequency Hawaiian koa tiger-stripe chatoyancy
+      const curlA = Math.sin((v * 46 + warp * 9.5 + u * 2.2) * Math.PI * 2) * 0.5 + 0.5;
+      const curlB = Math.sin((v * 92 + warp * 15.0 - u * 1.4) * Math.PI * 2) * 0.5 + 0.5;
+      const chatoyancy = Math.pow(curlA, 1.5) * 0.72 + Math.pow(curlB, 2.2) * 0.28;
+
+      const distSeam = Math.min(x % 256, 256 - (x % 256));
+      const seam = distSeam < 2 ? 0.34 : distSeam < 4 ? 0.76 : 1.0;
+
+      // Deep reddish-mahogany heartwood valleys -> glowing amber-gold chatoyant ribbons
+      const r = (66 + grain * 48 + chatoyancy * 96 + (streak - 0.5) * 18) * seam;
+      const g = (24 + grain * 24 + chatoyancy * 58 + (streak - 0.5) * 10) * seam;
+      const b = (9 + grain * 10 + chatoyancy * 21 + (streak - 0.5) * 5) * seam;
 
       const idx = (y * S + x) * 4;
-      aImg.data[idx] = r;
-      aImg.data[idx + 1] = g;
-      aImg.data[idx + 2] = b;
+      aImg.data[idx] = clamp255(r);
+      aImg.data[idx + 1] = clamp255(g);
+      aImg.data[idx + 2] = clamp255(b);
       aImg.data[idx + 3] = 255;
 
-      const hv = Math.round((120 + grain * 45 + curlSharp * 50) * seam);
+      const hv = clamp255((118 + grain * 42 + chatoyancy * 58 + (streak - 0.5) * 16) * seam);
       hImg.data[idx] = hv;
       hImg.data[idx + 1] = hv;
       hImg.data[idx + 2] = hv;
       hImg.data[idx + 3] = 255;
 
-      const rv = Math.round(70 + (1 - curlSharp) * 58);
+      // Silky low-roughness curl highlights vs slightly more matte dark grain valleys
+      const rv = clamp255(48 + (1 - chatoyancy) * 76 + (1 - seam) * 85);
       rImg.data[idx] = rv;
       rImg.data[idx + 1] = rv;
       rImg.data[idx + 2] = rv;
@@ -303,12 +368,12 @@ function createCurlyKoaPBR(aniso: number, repeatX = 2, repeatY = 1.5): PBRMaps {
 
   return {
     map: finalizeTexture(albedo, aniso, true, repeatX, repeatY),
-    normalMap: finalizeTexture(heightToNormalCanvas(height, 1.5), aniso, false, repeatX, repeatY),
+    normalMap: finalizeTexture(heightToNormalCanvas(height, 1.75), aniso, false, repeatX, repeatY),
     roughnessMap: finalizeTexture(rough, aniso, false, repeatX, repeatY),
   };
 }
 
-// 4. Honed Coral / Travertine Architectural Stone (1024x1024)
+// 4. Hawaiian Coral Limestone (Authentic Porous Organic Fossil-Coral Pitting & Warm Cream/Sand Ashlar, 1024x1024)
 function createCoralStonePBR(aniso: number, repeatX = 2, repeatY = 2): PBRMaps {
   const S = 1024;
   const [albedo, aCtx] = makeCanvas(S);
@@ -317,6 +382,7 @@ function createCoralStonePBR(aniso: number, repeatX = 2, repeatY = 2): PBRMaps {
   const rand = mulberry32(404);
   const n1 = makeNoise2D(405, 32);
   const n2 = makeNoise2D(406, 64);
+  const n3 = makeNoise2D(407, 64);
 
   const aImg = aCtx.createImageData(S, S);
   const hImg = hCtx.createImageData(S, S);
@@ -328,49 +394,69 @@ function createCoralStonePBR(aniso: number, repeatX = 2, repeatY = 2): PBRMaps {
   const cw = S / cols;
 
   const blockTint: number[] = [];
-  for (let i = 0; i < rows * cols; i++) blockTint.push((rand() - 0.5) * 18);
+  const blockWarm: number[] = [];
+  for (let i = 0; i < rows * cols; i++) {
+    blockTint.push((rand() - 0.5) * 22);
+    blockWarm.push((rand() - 0.5) * 10);
+  }
 
   for (let y = 0; y < S; y++) {
     const row = Math.floor(y / rh);
     const localY = y - row * rh;
+    const edgeY = Math.min(localY, rh - localY);
     for (let x = 0; x < S; x++) {
       const shiftX = (x + (row % 2) * (cw * 0.5)) % S;
       const col = Math.floor(shiftX / cw);
       const localX = shiftX - col * cw;
+      const edgeX = Math.min(localX, cw - localX);
 
-      const isJoint = localY < 4 || localX < 4;
-      const tint = blockTint[row * cols + col];
-      const v1 = fbm(n1, (x / S) * 10, (y / S) * 10, 4);
-      const pore = fbm(n2, (x / S) * 42, (y / S) * 28, 3);
-      const pit = pore < 0.27 ? (0.27 - pore) * 2.2 : 0;
+      const minEdge = Math.min(edgeX, edgeY);
+      const isJoint = minEdge < 3.0;
+      const chamfer = minEdge < 7.0 ? Math.max(0, (minEdge - 3.0) / 4.0) : 1.0;
 
-      let r = 198 + tint + (v1 - 0.5) * 32 - pit * 62;
-      let g = 180 + tint * 0.9 + (v1 - 0.5) * 28 - pit * 56;
-      let b = 152 + tint * 0.8 + (v1 - 0.5) * 24 - pit * 48;
-      let hv = 195 + (v1 - 0.5) * 26 - pit * 95;
-      let rv = 158 + pit * 65 + (1 - v1) * 26;
+      const bIdx = row * cols + col;
+      const tint = blockTint[bIdx];
+      const warm = blockWarm[bIdx];
+      const u = x / S;
+      const v = y / S;
+
+      // Sedimentary cream/sand banding + multi-scale fossil coral pore clusters
+      const bed = fbm(n1, u * 8.5, v * 14.0, 4);
+      const poreMacro = fbm(n2, u * 30.0, v * 24.0, 3);
+      const poreMicro = n3(u * 88.0 + bed * 1.4, v * 76.0);
+      const fossilMask = n1(u * 18.0 + 4.3, v * 16.0 + 2.1);
+
+      const deepPit = poreMacro < 0.30 ? (0.30 - poreMacro) * 2.8 : 0;
+      const microPit = poreMicro < 0.24 && fossilMask > 0.35 ? (0.24 - poreMicro) * 2.2 : 0;
+      const pit = Math.min(1.0, deepPit + microPit);
+
+      let r = 212 + tint + warm * 0.5 + (bed - 0.5) * 34 - pit * 74;
+      let g = 194 + tint * 0.92 + warm * 0.25 + (bed - 0.5) * 30 - pit * 68;
+      let b = 164 + tint * 0.82 - warm * 0.2 + (bed - 0.5) * 26 - pit * 58;
+      let hv = 190 + chamfer * 28 + (bed - 0.5) * 24 - pit * 135;
+      let rv = 148 + pit * 92 + (1 - bed) * 28 + (1 - chamfer) * 36;
 
       if (isJoint) {
-        r *= 0.76;
-        g *= 0.75;
-        b *= 0.73;
-        hv = 65;
-        rv = 228;
+        r *= 0.72;
+        g *= 0.71;
+        b *= 0.69;
+        hv = 42;
+        rv = 236;
       }
 
       const idx = (y * S + x) * 4;
-      aImg.data[idx] = Math.min(255, Math.max(0, r));
-      aImg.data[idx + 1] = Math.min(255, Math.max(0, g));
-      aImg.data[idx + 2] = Math.min(255, Math.max(0, b));
+      aImg.data[idx] = clamp255(r);
+      aImg.data[idx + 1] = clamp255(g);
+      aImg.data[idx + 2] = clamp255(b);
       aImg.data[idx + 3] = 255;
 
-      const hClamped = Math.min(255, Math.max(0, hv));
+      const hClamped = clamp255(hv);
       hImg.data[idx] = hClamped;
       hImg.data[idx + 1] = hClamped;
       hImg.data[idx + 2] = hClamped;
       hImg.data[idx + 3] = 255;
 
-      const rClamped = Math.min(255, Math.max(0, rv));
+      const rClamped = clamp255(rv);
       rImg.data[idx] = rClamped;
       rImg.data[idx + 1] = rClamped;
       rImg.data[idx + 2] = rClamped;
@@ -383,52 +469,80 @@ function createCoralStonePBR(aniso: number, repeatX = 2, repeatY = 2): PBRMaps {
 
   return {
     map: finalizeTexture(albedo, aniso, true, repeatX, repeatY),
-    normalMap: finalizeTexture(heightToNormalCanvas(height, 2.4), aniso, false, repeatX, repeatY),
+    normalMap: finalizeTexture(heightToNormalCanvas(height, 2.9), aniso, false, repeatX, repeatY),
     roughnessMap: finalizeTexture(rough, aniso, false, repeatX, repeatY),
   };
 }
 
-// 5. Board-Formed Architectural Concrete (1024x1024)
+// 5. Board-Formed Architectural Concrete (Wood-Grain Formwork Bands & Clean Tie-Rod Cone Dimples, 1024x1024)
 function createConcretePBR(aniso: number, repeatX = 2, repeatY = 2): PBRMaps {
   const S = 1024;
   const [albedo, aCtx] = makeCanvas(S);
   const [height, hCtx] = makeCanvas(S);
   const [rough, rCtx] = makeCanvas(S);
-  const n = makeNoise2D(505, 32);
+  const rand = mulberry32(504);
+  const n1 = makeNoise2D(505, 32);
+  const n2 = makeNoise2D(506, 64);
 
   const aImg = aCtx.createImageData(S, S);
   const hImg = hCtx.createImageData(S, S);
   const rImg = rCtx.createImageData(S, S);
 
-  for (let y = 0; y < S; y++) {
-    const seamY = y % 128 < 3;
-    for (let x = 0; x < S; x++) {
-      const m = fbm(n, (x / S) * 14, (y / S) * 14, 4);
-      const grain = fbm(n, (x / S) * 48, (y / S) * 6, 2);
-      let base = 178 + (m - 0.5) * 30 + (grain - 0.5) * 14;
-      let hv = 175 + (grain - 0.5) * 28;
-      let rv = 195 + (1 - m) * 40;
+  const bands = 8;
+  const bh = S / bands;
+  const bandShift = new Float32Array(bands);
+  const bandPhase = new Float32Array(bands);
+  for (let i = 0; i < bands; i++) {
+    bandShift[i] = (rand() - 0.5) * 14;
+    bandPhase[i] = rand() * 20;
+  }
 
-      if (seamY) {
-        base -= 26;
-        hv = 80;
-        rv = 235;
+  for (let y = 0; y < S; y++) {
+    const bIdx = Math.min(bands - 1, Math.floor(y / bh));
+    const localY = y - bIdx * bh;
+    const isSeam = localY < 2.5;
+    const isFin = localY >= 2.5 && localY < 5.0;
+    const bShift = bandShift[bIdx];
+    const bPhase = bandPhase[bIdx];
+
+    for (let x = 0; x < S; x++) {
+      const u = x / S;
+      const v = y / S;
+      const mottle = fbm(n1, u * 11, v * 11, 4);
+      // Horizontal Douglas-fir formwork grain imprint transferred onto concrete
+      const woodGrain = fbm(n2, u * 6.5 + bPhase, (localY / bh) * 18.0, 3);
+      const aggregate = n2(u * 96, v * 96);
+      const airPocket = aggregate < 0.08 ? (0.08 - aggregate) * 4.5 : 0;
+
+      let base = 184 + bShift + (mottle - 0.5) * 26 + (woodGrain - 0.5) * 16 - airPocket * 34;
+      let hv = 176 + (woodGrain - 0.5) * 34 + (aggregate - 0.5) * 10 - airPocket * 70;
+      let rv = 192 + (1 - mottle) * 38 + airPocket * 36;
+
+      if (isSeam) {
+        base -= 28;
+        hv = 76;
+        rv = 238;
+      } else if (isFin) {
+        base += 7;
+        hv = 212;
       }
 
       const idx = (y * S + x) * 4;
-      aImg.data[idx] = Math.min(255, Math.max(0, base + 3));
-      aImg.data[idx + 1] = Math.min(255, Math.max(0, base));
-      aImg.data[idx + 2] = Math.min(255, Math.max(0, base - 5));
+      aImg.data[idx] = clamp255(base + 4);
+      aImg.data[idx + 1] = clamp255(base + 1);
+      aImg.data[idx + 2] = clamp255(base - 4);
       aImg.data[idx + 3] = 255;
 
-      hImg.data[idx] = hv;
-      hImg.data[idx + 1] = hv;
-      hImg.data[idx + 2] = hv;
+      const hc = clamp255(hv);
+      hImg.data[idx] = hc;
+      hImg.data[idx + 1] = hc;
+      hImg.data[idx + 2] = hc;
       hImg.data[idx + 3] = 255;
 
-      rImg.data[idx] = rv;
-      rImg.data[idx + 1] = rv;
-      rImg.data[idx + 2] = rv;
+      const rc = clamp255(rv);
+      rImg.data[idx] = rc;
+      rImg.data[idx + 1] = rc;
+      rImg.data[idx + 2] = rc;
       rImg.data[idx + 3] = 255;
     }
   }
@@ -436,24 +550,34 @@ function createConcretePBR(aniso: number, repeatX = 2, repeatY = 2): PBRMaps {
   hCtx.putImageData(hImg, 0, 0);
   rCtx.putImageData(rImg, 0, 0);
 
+  // Clean architectural snap-tie cone dimples with smooth beveled recess
   for (let row = 0; row < 4; row++) {
     for (let col = 0; col < 4; col++) {
       const cx = col * 256 + 128;
       const cy = row * 256 + 64;
-      aCtx.fillStyle = 'rgba(72, 70, 66, 0.72)';
+      const aGrad = aCtx.createRadialGradient(cx - 1.5, cy - 1.5, 1, cx, cy, 9);
+      aGrad.addColorStop(0, 'rgba(62, 60, 56, 0.85)');
+      aGrad.addColorStop(0.65, 'rgba(98, 95, 89, 0.65)');
+      aGrad.addColorStop(1, 'rgba(180, 176, 168, 0)');
+      aCtx.fillStyle = aGrad;
       aCtx.beginPath();
-      aCtx.arc(cx, cy, 7, 0, Math.PI * 2);
+      aCtx.arc(cx, cy, 9, 0, Math.PI * 2);
       aCtx.fill();
-      hCtx.fillStyle = '#252525';
+
+      const hGrad = hCtx.createRadialGradient(cx, cy, 1, cx, cy, 9);
+      hGrad.addColorStop(0, '#181818');
+      hGrad.addColorStop(0.7, '#646464');
+      hGrad.addColorStop(1, 'rgba(176,176,176,0)');
+      hCtx.fillStyle = hGrad;
       hCtx.beginPath();
-      hCtx.arc(cx, cy, 7, 0, Math.PI * 2);
+      hCtx.arc(cx, cy, 9, 0, Math.PI * 2);
       hCtx.fill();
     }
   }
 
   return {
     map: finalizeTexture(albedo, aniso, true, repeatX, repeatY),
-    normalMap: finalizeTexture(heightToNormalCanvas(height, 2.2), aniso, false, repeatX, repeatY),
+    normalMap: finalizeTexture(heightToNormalCanvas(height, 2.5), aniso, false, repeatX, repeatY),
     roughnessMap: finalizeTexture(rough, aniso, false, repeatX, repeatY),
   };
 }
@@ -504,44 +628,93 @@ function createCedarTGPBR(aniso: number, repeatX = 3, repeatY = 3): PBRMaps {
   };
 }
 
-// 7. Standing-Seam Copper-Bronze Metal Roof (1024x1024)
+// 7. Standing-Seam Bronze-Copper Metal Roof with Coastal Patina (1024x1024)
 function createCopperRoofPBR(aniso: number, repeatX = 5, repeatY = 5): PBRMaps {
   const S = 1024;
   const [albedo, aCtx] = makeCanvas(S);
   const [height, hCtx] = makeCanvas(S);
   const [rough, rCtx] = makeCanvas(S);
   const rand = mulberry32(707);
+  const n1 = makeNoise2D(708, 32);
+
+  const aImg = aCtx.createImageData(S, S);
+  const hImg = hCtx.createImageData(S, S);
+  const rImg = rCtx.createImageData(S, S);
 
   const panels = 16;
   const pw = S / panels;
+  const panelVar = new Float32Array(panels);
+  const panelRough = new Float32Array(panels);
   for (let i = 0; i < panels; i++) {
-    const x = i * pw;
-    const v = (rand() - 0.5) * 14;
-    const grad = aCtx.createLinearGradient(x, 0, x + pw, 0);
-    grad.addColorStop(0, 'rgb(' + ((82 + v) | 0) + ',' + ((56 + v * 0.7) | 0) + ',' + ((48 + v * 0.6) | 0) + ')');
-    grad.addColorStop(0.5, 'rgb(' + ((116 + v) | 0) + ',' + ((78 + v * 0.7) | 0) + ',' + ((66 + v * 0.6) | 0) + ')');
-    grad.addColorStop(1, 'rgb(' + ((88 + v) | 0) + ',' + ((60 + v * 0.7) | 0) + ',' + ((52 + v * 0.6) | 0) + ')');
-    aCtx.fillStyle = grad;
-    aCtx.fillRect(x, 0, pw, S);
-
-    aCtx.fillStyle = '#3b2822';
-    aCtx.fillRect(x, 0, 5, S);
-    aCtx.fillStyle = '#be8d78';
-    aCtx.fillRect(x + 5, 0, 3, S);
-
-    hCtx.fillStyle = '#888888';
-    hCtx.fillRect(x, 0, pw, S);
-    hCtx.fillStyle = '#f8f8f8';
-    hCtx.fillRect(x, 0, 7, S);
-
-    const rv = Math.round(92 + (rand() - 0.5) * 24);
-    rCtx.fillStyle = 'rgb(' + rv + ',' + rv + ',' + rv + ')';
-    rCtx.fillRect(x, 0, pw, S);
+    panelVar[i] = (rand() - 0.5) * 16;
+    panelRough[i] = 86 + (rand() - 0.5) * 22;
   }
+
+  for (let y = 0; y < S; y++) {
+    const v = y / S;
+    for (let x = 0; x < S; x++) {
+      const pIdx = Math.min(panels - 1, Math.floor(x / pw));
+      const localX = x - pIdx * pw;
+      const u = x / S;
+      const pv = panelVar[pIdx];
+
+      const isRibLeft = localX < 3;
+      const isRibTop = localX >= 3 && localX < 7;
+      const isRibRight = localX >= 7 && localX < 10;
+
+      // Subtle architectural oil-canning wave + coastal oxidation patina
+      const oilCan = Math.sin((localX / pw) * Math.PI) * 10 + Math.sin(v * Math.PI * 6 + pIdx * 1.9) * 4;
+      const patinaNoise = fbm(n1, u * 16 + pIdx * 0.7, v * 8, 3);
+      const seamProx = localX < 16 || localX > pw - 8 ? 1.0 : 0.35;
+      const verdigris = Math.max(0, (patinaNoise - 0.56) * 2.4) * seamProx;
+
+      let r = 98 + pv + oilCan * 1.1 - verdigris * 34;
+      let g = 67 + pv * 0.72 + oilCan * 0.8 + verdigris * 36;
+      let b = 55 + pv * 0.58 + oilCan * 0.6 + verdigris * 24;
+      let hv = 128 + oilCan * 1.4;
+      let rv = panelRough[pIdx] + verdigris * 78 + (patinaNoise - 0.5) * 22;
+
+      if (isRibLeft) {
+        r *= 0.55; g *= 0.55; b *= 0.55;
+        hv = 195;
+        rv = 115;
+      } else if (isRibTop) {
+        r += 28; g += 20; b += 15;
+        hv = 248;
+        rv = 68;
+      } else if (isRibRight) {
+        r *= 0.68; g *= 0.68; b *= 0.68;
+        hv = 178;
+        rv = 110;
+      }
+
+      const idx = (y * S + x) * 4;
+      aImg.data[idx] = clamp255(r);
+      aImg.data[idx + 1] = clamp255(g);
+      aImg.data[idx + 2] = clamp255(b);
+      aImg.data[idx + 3] = 255;
+
+      const hc = clamp255(hv);
+      hImg.data[idx] = hc;
+      hImg.data[idx + 1] = hc;
+      hImg.data[idx + 2] = hc;
+      hImg.data[idx + 3] = 255;
+
+      const rc = clamp255(rv);
+      rImg.data[idx] = rc;
+      rImg.data[idx + 1] = rc;
+      rImg.data[idx + 2] = rc;
+      rImg.data[idx + 3] = 255;
+    }
+  }
+
+  aCtx.putImageData(aImg, 0, 0);
+  hCtx.putImageData(hImg, 0, 0);
+  rCtx.putImageData(rImg, 0, 0);
 
   return {
     map: finalizeTexture(albedo, aniso, true, repeatX, repeatY),
-    normalMap: finalizeTexture(heightToNormalCanvas(height, 3.2), aniso, false, repeatX, repeatY),
+    normalMap: finalizeTexture(heightToNormalCanvas(height, 3.4), aniso, false, repeatX, repeatY),
     roughnessMap: finalizeTexture(rough, aniso, false, repeatX, repeatY),
   };
 }
@@ -588,7 +761,7 @@ function createSlateRoofPBR(aniso: number, repeatX = 4, repeatY = 4): PBRMaps {
   };
 }
 
-// 9. White-Veined Quartzite Slab (1024x1024)
+// 9. Honed White-Veined Quartzite / Travertine Slab (1024x1024)
 function createQuartzitePBR(aniso: number): PBRMaps {
   const S = 1024;
   const [albedo, aCtx] = makeCanvas(S);
@@ -602,28 +775,33 @@ function createQuartzitePBR(aniso: number): PBRMaps {
   const rImg = rCtx.createImageData(S, S);
 
   for (let y = 0; y < S; y++) {
+    const v = y / S;
     for (let x = 0; x < S; x++) {
       const u = x / S;
-      const v = y / S;
-      const warp = fbm(n1, u * 5, v * 5, 4);
-      const vein = Math.abs(Math.sin((u * 3.5 + v * 2.5 + warp * 2.2) * Math.PI));
-      const vStr = Math.pow(1 - vein, 9);
-      const fine = fbm(n2, u * 18, v * 18, 3);
+      const warp1 = fbm(n1, u * 4.5, v * 4.5, 4);
+      const warp2 = fbm(n2, u * 9.5 + warp1 * 1.4, v * 9.5 - warp1 * 1.1, 3);
 
-      const base = 244 - fine * 10;
+      // Primary soft taupe-grey mineral veins + delicate warm-gold secondary fissures
+      const veinMain = Math.abs(Math.sin((u * 3.2 + v * 2.2 + warp1 * 2.6 + warp2 * 0.65) * Math.PI));
+      const vMainStr = Math.pow(1 - veinMain, 10);
+      const veinSub = Math.abs(Math.sin((u * 5.8 - v * 3.1 + warp2 * 2.1) * Math.PI));
+      const vSubStr = Math.pow(1 - veinSub, 16) * 0.55;
+      const crystal = fbm(n2, u * 24, v * 24, 3);
+
+      const base = 245 - crystal * 12;
       const idx = (y * S + x) * 4;
-      aImg.data[idx] = base - vStr * 36;
-      aImg.data[idx + 1] = base - 2 - vStr * 38;
-      aImg.data[idx + 2] = base - 6 - vStr * 44;
+      aImg.data[idx] = clamp255(base - vMainStr * 40 - vSubStr * 16);
+      aImg.data[idx + 1] = clamp255(base - 2 - vMainStr * 44 - vSubStr * 22);
+      aImg.data[idx + 2] = clamp255(base - 7 - vMainStr * 52 - vSubStr * 34);
       aImg.data[idx + 3] = 255;
 
-      const hv = Math.round(200 - vStr * 18);
+      const hv = clamp255(202 - vMainStr * 24 - vSubStr * 14 + (crystal - 0.5) * 10);
       hImg.data[idx] = hv;
       hImg.data[idx + 1] = hv;
       hImg.data[idx + 2] = hv;
       hImg.data[idx + 3] = 255;
 
-      const rv = Math.round(42 + vStr * 28);
+      const rv = clamp255(36 + vMainStr * 34 + vSubStr * 22 + crystal * 16);
       rImg.data[idx] = rv;
       rImg.data[idx + 1] = rv;
       rImg.data[idx + 2] = rv;
@@ -636,7 +814,7 @@ function createQuartzitePBR(aniso: number): PBRMaps {
 
   return {
     map: finalizeTexture(albedo, aniso, true, 1, 1),
-    normalMap: finalizeTexture(heightToNormalCanvas(height, 1.0), aniso, false, 1, 1),
+    normalMap: finalizeTexture(heightToNormalCanvas(height, 1.15), aniso, false, 1, 1),
     roughnessMap: finalizeTexture(rough, aniso, false, 1, 1),
   };
 }
@@ -733,22 +911,22 @@ function createSandPBR(aniso: number): PBRMaps {
   for (let y = 0; y < S; y++) {
     for (let x = 0; x < S; x++) {
       const ripple = Math.sin((y / S) * Math.PI * 22 + fbm(n, (x / S) * 6, (y / S) * 6, 3) * 4) * 0.5 + 0.5;
-      const speck = (rand() - 0.5) * 14;
+      const speck = (rand() - 0.5) * 16;
       const idx = (y * S + x) * 4;
-      aImg.data[idx] = Math.min(255, Math.max(0, 206 + ripple * 10 + speck));
-      aImg.data[idx + 1] = Math.min(255, Math.max(0, 180 + ripple * 10 + speck));
-      aImg.data[idx + 2] = Math.min(255, Math.max(0, 136 + ripple * 8 + speck));
+      aImg.data[idx] = clamp255(212 + ripple * 11 + speck);
+      aImg.data[idx + 1] = clamp255(186 + ripple * 10 + speck);
+      aImg.data[idx + 2] = clamp255(142 + ripple * 8 + speck);
       aImg.data[idx + 3] = 255;
 
-      const hv = Math.round(110 + ripple * 70 + speck);
+      const hv = clamp255(110 + ripple * 72 + speck);
       hImg.data[idx] = hv;
       hImg.data[idx + 1] = hv;
       hImg.data[idx + 2] = hv;
       hImg.data[idx + 3] = 255;
 
-      rImg.data[idx] = 225;
-      rImg.data[idx + 1] = 225;
-      rImg.data[idx + 2] = 225;
+      rImg.data[idx] = 224;
+      rImg.data[idx + 1] = 224;
+      rImg.data[idx + 2] = 224;
       rImg.data[idx + 3] = 255;
     }
   }
@@ -758,7 +936,7 @@ function createSandPBR(aniso: number): PBRMaps {
 
   return {
     map: finalizeTexture(albedo, aniso, true, 16, 16),
-    normalMap: finalizeTexture(heightToNormalCanvas(height, 1.4), aniso, false, 16, 16),
+    normalMap: finalizeTexture(heightToNormalCanvas(height, 1.5), aniso, false, 16, 16),
     roughnessMap: finalizeTexture(rough, aniso, false, 16, 16),
   };
 }
@@ -776,7 +954,6 @@ function createSteppingStoneTexture(aniso: number): THREE.CanvasTexture {
     ctx.fillRect(rand() * S, rand() * S, 4, 4);
   }
 
-  // Organic irregular cut-basalt / coral flagstones with stone texture variation (entry5.jpg)
   const stones = [
     [150, 145, 138, 92, 0.12],
     [475, 155, 160, 102, -0.09],
@@ -857,33 +1034,64 @@ export function createCoastalArtTexture(variant: number): THREE.CanvasTexture {
   return tex;
 }
 
+// 15. Multi-layered Volumetric Hawaiian Trade-Wind Cumulus Texture (512x512)
 export function createCloudTexture(): THREE.CanvasTexture {
-  const S = 256;
+  const S = 512;
   const [c, ctx] = makeCanvas(S);
-  const blobs = [
-    [128, 140, 74, 0.42],
-    [82, 148, 56, 0.34],
-    [176, 148, 58, 0.34],
-    [106, 114, 52, 0.38],
-    [152, 118, 48, 0.36],
+  const n = makeNoise2D(1516, 32);
+  const img = ctx.createImageData(S, S);
+
+  // Soft volumetric cumulus silhouette: billowy sunlit crown + softly flattened shaded base
+  const puffs: [number, number, number, number][] = [
+    [0.50, 0.56, 0.28, 0.16],
+    [0.34, 0.58, 0.22, 0.14],
+    [0.67, 0.59, 0.22, 0.14],
+    [0.21, 0.62, 0.15, 0.10],
+    [0.79, 0.62, 0.15, 0.10],
+    [0.42, 0.44, 0.18, 0.16],
+    [0.57, 0.46, 0.17, 0.15],
+    [0.50, 0.36, 0.14, 0.13],
   ];
-  for (const [x, y, r, a] of blobs) {
-    const g = ctx.createRadialGradient(x, y, r * 0.1, x, y, r);
-    g.addColorStop(0, 'rgba(255,253,249,' + a + ')');
-    g.addColorStop(0.6, 'rgba(248,246,242,' + a * 0.55 + ')');
-    g.addColorStop(1, 'rgba(255,255,255,0)');
-    ctx.fillStyle = g;
-    ctx.beginPath();
-    ctx.arc(x, y, r, 0, Math.PI * 2);
-    ctx.fill();
+
+  for (let y = 0; y < S; y++) {
+    const v = y / S;
+    for (let x = 0; x < S; x++) {
+      const u = x / S;
+      let d = 0;
+      for (const [px, py, rx, ry] of puffs) {
+        const dx = (u - px) / rx;
+        const dy = (v - py) / ry;
+        const r2 = dx * dx + dy * dy;
+        if (r2 < 1.0) {
+          const w = 1.0 - r2;
+          d += w * w * 0.68;
+        }
+      }
+      const wisp = fbm(n, u * 7.5, v * 7.5, 4);
+      const density = Math.max(0, Math.min(1, (d + (wisp - 0.44) * 0.55) * 1.15 - 0.18));
+      // Flatten underside slightly like real trade-wind cumulus condensation level
+      const baseCut = v > 0.68 ? Math.max(0, 1 - (v - 0.68) * 6.5) : 1.0;
+      const alpha = Math.pow(density * baseCut, 1.15);
+
+      // Sunlit bright crown -> soft cool-silver belly shading
+      const topLight = Math.max(0, Math.min(1, (0.72 - v) * 2.2 + (wisp - 0.45) * 0.4));
+      const shade = 0.78 + topLight * 0.22;
+
+      const idx = (y * S + x) * 4;
+      img.data[idx] = clamp255(255 * shade);
+      img.data[idx + 1] = clamp255(252 * shade);
+      img.data[idx + 2] = clamp255((244 + (1 - topLight) * 11) * shade);
+      img.data[idx + 3] = clamp255(alpha * 235);
+    }
   }
+  ctx.putImageData(img, 0, 0);
+
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
 }
 
-
-// 16. Volcanic Tropical Mountain Canopy & Ridge Crease Texture (Pupukea / Ko'olau hills)
+// 16. Volcanic Tropical Mountain Canopy & Eroded Ko'olau Ridge Crease Texture (Pupukea / Ko'olau hills)
 function createMountainCanopyTexture(aniso: number): THREE.CanvasTexture {
   const S = 1024;
   const [c, ctx] = makeCanvas(S);
@@ -891,20 +1099,29 @@ function createMountainCanopyTexture(aniso: number): THREE.CanvasTexture {
   const n2 = makeNoise2D(1617, 64);
   const img = ctx.createImageData(S, S);
   for (let y = 0; y < S; y++) {
+    const v = y / S;
     for (let x = 0; x < S; x++) {
       const u = x / S;
-      const v = y / S;
       const macro = fbm(n1, u * 10, v * 10, 4);
-      const canopy = fbm(n2, u * 44, v * 44, 3);
-      const ravine = Math.pow(Math.abs(fbm(n1, u * 14 + 3.1, v * 6.5, 4) - 0.5) * 2, 0.7);
-      // Rich varied Hawaiian emerald, olive, and shadowed volcanic ravine greens
-      const r = 34 + macro * 42 + canopy * 24 - (1 - ravine) * 16;
-      const g = 66 + macro * 54 + canopy * 34 - (1 - ravine) * 22;
-      const b = 28 + macro * 22 + canopy * 14 - (1 - ravine) * 10;
+      const canopy = fbm(n2, u * 48, v * 48, 3);
+      const flute = Math.pow(Math.abs(fbm(n1, u * 16 + 3.1, v * 5.5, 4) - 0.5) * 2, 0.75);
+      // Silvery-green Hawaiian kukui nut clusters nestled in valleys
+      const kukui = Math.max(0, (fbm(n2, u * 22 + 1.7, v * 22, 3) - 0.58) * 3.0);
+      // Exposed dark volcanic basalt cliff streaks on sharpest ridge flutes
+      const basalt = flute < 0.16 ? (0.16 - flute) * 4.2 : 0;
+
+      let r = 30 + macro * 38 + canopy * 26 + kukui * 52 - (1 - flute) * 18;
+      let g = 64 + macro * 52 + canopy * 38 + kukui * 56 - (1 - flute) * 24;
+      let b = 26 + macro * 20 + canopy * 14 + kukui * 36 - (1 - flute) * 10;
+
+      r = r * (1 - basalt) + 54 * basalt;
+      g = g * (1 - basalt) + 52 * basalt;
+      b = b * (1 - basalt) + 48 * basalt;
+
       const idx = (y * S + x) * 4;
-      img.data[idx] = Math.min(255, Math.max(0, r));
-      img.data[idx + 1] = Math.min(255, Math.max(0, g));
-      img.data[idx + 2] = Math.min(255, Math.max(0, b));
+      img.data[idx] = clamp255(r);
+      img.data[idx + 1] = clamp255(g);
+      img.data[idx + 2] = clamp255(b);
       img.data[idx + 3] = 255;
     }
   }
@@ -974,6 +1191,10 @@ export function createMaterialLibrary(renderer: THREE.WebGLRenderer): MaterialLi
   teakDiagNorm.needsUpdate = true;
   teakDiagNorm.rotation = Math.PI / 4;
   teakDiagNorm.repeat.set(3.5, 3.5);
+  const teakDiagRough = teak.roughnessMap.clone();
+  teakDiagRough.needsUpdate = true;
+  teakDiagRough.rotation = Math.PI / 4;
+  teakDiagRough.repeat.set(3.5, 3.5);
 
   const intWood = createInteriorWoodPBR(aniso, 4, 4);
   const koa = createCurlyKoaPBR(aniso, 2, 1.5);
@@ -1005,19 +1226,20 @@ export function createMaterialLibrary(renderer: THREE.WebGLRenderer): MaterialLi
     teakDeck: new THREE.MeshStandardMaterial({
       map: teak.map,
       normalMap: teak.normalMap,
-      normalScale: new THREE.Vector2(0.85, 0.85),
+      normalScale: new THREE.Vector2(0.95, 0.95),
       roughnessMap: teak.roughnessMap,
-      roughness: 0.76,
-      metalness: 0.03,
-      envMapIntensity: 0.4,
+      roughness: 0.72,
+      metalness: 0.04,
+      envMapIntensity: 0.48,
     }),
     teakDeckDiag: new THREE.MeshStandardMaterial({
       map: teakDiagMap,
       normalMap: teakDiagNorm,
-      normalScale: new THREE.Vector2(0.85, 0.85),
-      roughness: 0.72,
-      metalness: 0.03,
-      envMapIntensity: 0.4,
+      normalScale: new THREE.Vector2(0.95, 0.95),
+      roughnessMap: teakDiagRough,
+      roughness: 0.68,
+      metalness: 0.04,
+      envMapIntensity: 0.5,
     }),
     interiorWood: new THREE.MeshStandardMaterial({
       map: intWood.map,
@@ -1031,31 +1253,31 @@ export function createMaterialLibrary(renderer: THREE.WebGLRenderer): MaterialLi
     curlyKoa: new THREE.MeshPhysicalMaterial({
       map: koa.map,
       normalMap: koa.normalMap,
-      normalScale: new THREE.Vector2(0.55, 0.55),
+      normalScale: new THREE.Vector2(0.62, 0.62),
       roughnessMap: koa.roughnessMap,
-      roughness: 0.34,
-      metalness: 0.04,
-      clearcoat: 0.38,
-      clearcoatRoughness: 0.28,
-      envMapIntensity: 0.5,
+      roughness: 0.32,
+      metalness: 0.05,
+      clearcoat: 0.46,
+      clearcoatRoughness: 0.22,
+      envMapIntensity: 0.62,
     }),
     coralStone: new THREE.MeshStandardMaterial({
       map: coral.map,
       normalMap: coral.normalMap,
-      normalScale: new THREE.Vector2(0.95, 0.95),
+      normalScale: new THREE.Vector2(1.05, 1.05),
       roughnessMap: coral.roughnessMap,
       roughness: 0.86,
       metalness: 0.02,
-      envMapIntensity: 0.3,
+      envMapIntensity: 0.32,
     }),
     concrete: new THREE.MeshStandardMaterial({
       map: conc.map,
       normalMap: conc.normalMap,
-      normalScale: new THREE.Vector2(0.9, 0.9),
+      normalScale: new THREE.Vector2(1.0, 1.0),
       roughnessMap: conc.roughnessMap,
-      roughness: 0.88,
+      roughness: 0.86,
       metalness: 0.02,
-      envMapIntensity: 0.65,
+      envMapIntensity: 0.68,
     }),
     cedarTG: new THREE.MeshStandardMaterial({
       map: cedar.map,
@@ -1077,11 +1299,11 @@ export function createMaterialLibrary(renderer: THREE.WebGLRenderer): MaterialLi
     copperRoof: new THREE.MeshStandardMaterial({
       map: copper.map,
       normalMap: copper.normalMap,
-      normalScale: new THREE.Vector2(1.15, 1.15),
+      normalScale: new THREE.Vector2(1.2, 1.2),
       roughnessMap: copper.roughnessMap,
-      roughness: 0.42,
-      metalness: 0.58,
-      envMapIntensity: 1.25,
+      roughness: 0.4,
+      metalness: 0.64,
+      envMapIntensity: 1.35,
     }),
     slateRoof: new THREE.MeshStandardMaterial({
       map: slate.map,
@@ -1095,13 +1317,13 @@ export function createMaterialLibrary(renderer: THREE.WebGLRenderer): MaterialLi
     quartzite: new THREE.MeshPhysicalMaterial({
       map: quartz.map,
       normalMap: quartz.normalMap,
-      normalScale: new THREE.Vector2(0.3, 0.3),
+      normalScale: new THREE.Vector2(0.35, 0.35),
       roughnessMap: quartz.roughnessMap,
-      roughness: 0.2,
+      roughness: 0.18,
       metalness: 0.02,
-      clearcoat: 0.38,
-      clearcoatRoughness: 0.16,
-      envMapIntensity: 1.15,
+      clearcoat: 0.44,
+      clearcoatRoughness: 0.14,
+      envMapIntensity: 1.22,
     }),
     aquaBacksplash: new THREE.MeshPhysicalMaterial({
       color: new THREE.Color('#6fd2cf'),
@@ -1132,7 +1354,7 @@ export function createMaterialLibrary(renderer: THREE.WebGLRenderer): MaterialLi
     sand: new THREE.MeshStandardMaterial({
       map: sand.map,
       normalMap: sand.normalMap,
-      normalScale: new THREE.Vector2(0.7, 0.7),
+      normalScale: new THREE.Vector2(0.75, 0.75),
       roughnessMap: sand.roughnessMap,
       roughness: 0.92,
       metalness: 0.0,
@@ -1229,13 +1451,13 @@ export function createMaterialLibrary(renderer: THREE.WebGLRenderer): MaterialLi
       metalness: 0.04,
     }),
     mountainCanopy: new THREE.MeshStandardMaterial({
-      map: createMountainCanopyTexture(aniso),
-      roughness: 0.96,
+      map: mtnTex,
+      roughness: 0.95,
       metalness: 0.0,
-      envMapIntensity: 0.25,
+      envMapIntensity: 0.28,
     }),
     motorCourt: new THREE.MeshStandardMaterial({
-      map: createMotorCourtTexture(aniso),
+      map: courtTex,
       roughness: 0.9,
       metalness: 0.02,
       envMapIntensity: 0.35,
