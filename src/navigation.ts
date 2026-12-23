@@ -9,6 +9,7 @@ export interface NavigationSystem {
   getDirectLook: () => boolean;
   getMode: () => ViewMode;
   getCameraState: () => { x: number; y: number; z: number; yaw: number };
+  getLookTarget: () => [number, number, number];
   setHotspotsVisible: (visible: boolean) => void;
   setInputPaused: (paused: boolean) => void;
   update: (dt: number, elapsed: number) => void;
@@ -555,6 +556,14 @@ export function createNavigation(
     getDirectLook: () => directLook,
     getMode: () => mode,
     getCameraState: () => ({ x: camera.position.x, y: camera.position.y, z: camera.position.z, yaw }),
+    getLookTarget: () => {
+      const dir = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion);
+      return [
+        camera.position.x + dir.x * 6.5,
+        camera.position.y + dir.y * 6.5,
+        camera.position.z + dir.z * 6.5,
+      ];
+    },
     setHotspotsVisible,
     setInputPaused: (paused: boolean) => { inputPaused = paused; if (paused) keys.clear(); },
     update,

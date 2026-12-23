@@ -1,18 +1,104 @@
-import { FloorLevel, TimePreset, VIEWPOINTS, ViewMode, Viewpoint } from './constants';
+import { FloorLevel, LEVELS, SHOWCASE_CAMERAS, TimePreset, VIEWPOINTS, ViewMode, Viewpoint } from './constants';
 import { NavigationSystem } from './navigation';
 import { EnvironmentSystem } from './environment';
 import { HouseSystem } from './house';
+import { SoundscapeSystem } from './audio';
 
 export interface UISystem {
   highlightViewpoint: (vp: Viewpoint) => void;
   updateFloorPlanCursor: () => void;
   setHudVisible: (visible: boolean) => void;
+  stopTour: () => void;
+  update: (dt: number) => void;
+}
+
+interface TourStop {
+  title: string;
+  elevation: string;
+  level: FloorLevel;
+  pos: [number, number, number];
+  target: [number, number, number];
+  drift?: [number, number, number];
+  blendToGolden?: boolean;
+}
+
+const GUIDED_TOUR_STOPS: TourStop[] = [
+  {
+    title: "Arrival Court, 4 Cut Basalt Stones & +17.5' Wood Bridge",
+    elevation: "Elev. +14.5' → +17.5'",
+    level: 'ground',
+    pos: [-7.4, LEVELS.GROUND + 2.35, 19.6],
+    target: [-0.8, LEVELS.MAIN + 0.9, 9.2],
+    drift: [0.22, -0.04, -0.18],
+  },
+  {
+    title: 'Y-Stair Atrium — 3-Stringer Curved Carriage & Vaulted Skylight',
+    elevation: "Main +22.5'",
+    level: 'main',
+    pos: SHOWCASE_CAMERAS.ystairAtrium.pos,
+    target: SHOWCASE_CAMERAS.ystairAtrium.target,
+    drift: [0.14, 0.05, -0.16],
+  },
+  {
+    title: 'Living 22, Dining 12 & Kitchen 18 — Curly-Koa & Flush Bar',
+    elevation: "Main +22.5'",
+    level: 'main',
+    pos: SHOWCASE_CAMERAS.livingKitchen.pos,
+    target: SHOWCASE_CAMERAS.livingKitchen.target,
+    drift: [0.22, 0.0, 0.12],
+  },
+  {
+    title: 'Open 2-Column Oceanfront Lanai & 75\'-0" Multi-Arm Infinity Pool',
+    elevation: "Main +22.5'",
+    level: 'main',
+    pos: SHOWCASE_CAMERAS.lanaiJoeNancy.pos,
+    target: SHOWCASE_CAMERAS.lanaiJoeNancy.target,
+    drift: [-0.24, 0.0, -0.08],
+  },
+  {
+    title: 'Family Bay & Library 21 Reading Lounge',
+    elevation: "Main +22.5'",
+    level: 'main',
+    pos: SHOWCASE_CAMERAS.libraryFamilyBay.pos,
+    target: SHOWCASE_CAMERAS.libraryFamilyBay.target,
+    drift: [0.16, 0.0, 0.14],
+  },
+  {
+    title: 'Guest Suite 14 & Oceanfront D24 Sliders',
+    elevation: "Guest +23.5'",
+    level: 'main',
+    pos: SHOWCASE_CAMERAS.guestSuite14.pos,
+    target: SHOWCASE_CAMERAS.guestSuite14.target,
+    drift: [-0.14, 0.0, 0.12],
+  },
+  {
+    title: 'Upper Primary 33, Bath 31 + D27 Balcony & Study 32',
+    elevation: "Upper +33.0'",
+    level: 'upper',
+    pos: SHOWCASE_CAMERAS.primarySuite33.pos,
+    target: SHOWCASE_CAMERAS.primarySuite33.target,
+    drift: [0.18, 0.0, 0.14],
+  },
+  {
+    title: 'True-North Golden Hour Sunset Over Velzyland',
+    elevation: "Main +22.5' · 18:21 Sunset",
+    level: 'main',
+    pos: SHOWCASE_CAMERAS.sunsetVelzyland.pos,
+    target: SHOWCASE_CAMERAS.sunsetVelzyland.target,
+    drift: [-0.28, 0.0, -0.10],
+    blendToGolden: true,
+  },
+];
+
+function cubicEaseInOut(t: number): number {
+  return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
 }
 
 export function initUI(
   nav: NavigationSystem,
   env: EnvironmentSystem,
-  house: HouseSystem
+  house: HouseSystem,
+  sound: SoundscapeSystem
 ): UISystem {
   const hudEl = document.getElementById('hud')!;
   const roomStrip = document.getElementById('room-strip')!;
@@ -23,14 +109,26 @@ export function initUI(
   const btnLook = document.getElementById('btn-look')!;
   const btnFloorPlan = document.getElementById('btn-floorplan')!;
   const btnTour = document.getElementById('btn-tour');
+  const btnSound = document.getElementById('btn-sound');
+  const tourCaptionEl = document.getElementById('tour-caption');
+  const tourStepEl = document.getElementById('tour-step');
+  const tourTitleEl = document.getElementById('tour-title');
+  const tourElevEl = document.getElementById('tour-elev');
 
   let slidersOpen = true;
   let currentLevel: FloorLevel = 'main';
+  let currentTimePreset: TimePreset = 'midday';
   let toastTimer: number | null = null;
   let hudVisible = true;
   let tourActive = false;
   let tourIndex = 0;
-  let tourTimer: number | null = null;
+  let tourPhase: 'glide' | 'hold' = 'glide';
+  let tourPhaseElapsed = 0;
+  let tourGlideDuration = 2.6;
+  let tourHoldDuration = 2.8;
+  let tourFromPos: [number, number, number] = [0, 4, 0];
+  let tourFromTarget: [number, number, number] = [0, 4, -5];
+  let tourStartPreset: TimePreset = 'midday';
 
   const showToast = (text: string) => {
     toastEl.textContent = text;
@@ -85,12 +183,19 @@ export function initUI(
     }
   }
 
+  const setActiveTimeBtn = (t: TimePreset) => {
+    currentTimePreset = t;
+    document.querySelectorAll('#time-group .btn').forEach((b) => {
+      b.classList.toggle('active', (b as HTMLElement).dataset.time === t);
+    });
+  };
+
   // Time of Day buttons
   document.querySelectorAll('#time-group .btn').forEach((el) => {
     el.addEventListener('click', () => {
       const t = (el as HTMLElement).dataset.time as TimePreset;
       env.applyTimePreset(t);
-      document.querySelectorAll('#time-group .btn').forEach((b) => b.classList.toggle('active', b === el));
+      setActiveTimeBtn(t);
     });
   });
 
@@ -102,6 +207,7 @@ export function initUI(
   };
   document.querySelectorAll('#mode-group .btn').forEach((el) => {
     el.addEventListener('click', () => {
+      stopTour();
       const m = (el as HTMLElement).dataset.mode as ViewMode;
       nav.setMode(m);
       setActiveModeBtn(m);
@@ -141,20 +247,111 @@ export function initUI(
     });
   });
 
+  function updateTourCaption(stop: TourStop, idx: number) {
+    if (!tourCaptionEl || !tourStepEl || !tourTitleEl || !tourElevEl) return;
+    tourStepEl.textContent = (idx + 1) + ' / ' + GUIDED_TOUR_STOPS.length;
+    tourTitleEl.textContent = stop.title;
+    tourElevEl.textContent = stop.elevation;
+    tourCaptionEl.classList.add('show');
+    if (stop.level !== currentLevel) {
+      currentLevel = stop.level;
+      renderFloorPlan();
+      document.querySelectorAll('#fp-tabs .btn').forEach((el) => {
+        el.classList.toggle('active', (el as HTMLElement).dataset.level === currentLevel);
+      });
+    }
+  }
+
   function stopTour() {
     if (!tourActive) return;
     tourActive = false;
-    if (tourTimer) {
-      window.clearInterval(tourTimer);
-      tourTimer = null;
-    }
     if (btnTour) {
       btnTour.classList.remove('active');
       btnTour.textContent = 'Tour';
     }
+    tourCaptionEl?.classList.remove('show');
   }
 
-  function stepTour(delta: number) {
+  function beginTourLeg(nextIndex: number, glideDurationSec: number) {
+    const st = nav.getCameraState();
+    tourFromPos = [st.x, st.y, st.z];
+    tourFromTarget = nav.getLookTarget();
+    tourIndex = nextIndex;
+    tourPhase = 'glide';
+    tourPhaseElapsed = 0;
+    tourGlideDuration = glideDurationSec;
+    tourHoldDuration = nextIndex === GUIDED_TOUR_STOPS.length - 1 ? 3.8 : 2.5;
+    tourStartPreset = currentTimePreset;
+    updateTourCaption(GUIDED_TOUR_STOPS[tourIndex], tourIndex);
+  }
+
+  function startTour() {
+    nav.setMode('walk');
+    setActiveModeBtn('walk');
+    tourActive = true;
+    if (btnTour) {
+      btnTour.classList.add('active');
+      btnTour.textContent = 'Tour: On';
+    }
+    // Start smoothly from Stop 1 (Arrival Court & +17.5' Wood Bridge)
+    if (currentTimePreset !== 'midday') {
+      env.applyTimePreset('midday');
+      setActiveTimeBtn('midday');
+    }
+    beginTourLeg(0, 2.2);
+  }
+
+  function update(dt: number) {
+    if (!tourActive) return;
+    const safeDt = Math.min(dt, 0.05);
+    const stop = GUIDED_TOUR_STOPS[tourIndex];
+    tourPhaseElapsed += safeDt;
+
+    if (tourPhase === 'glide') {
+      const t = Math.min(1, tourPhaseElapsed / tourGlideDuration);
+      const e = cubicEaseInOut(t);
+      const px = tourFromPos[0] + (stop.pos[0] - tourFromPos[0]) * e;
+      const py = tourFromPos[1] + (stop.pos[1] - tourFromPos[1]) * e;
+      const pz = tourFromPos[2] + (stop.pos[2] - tourFromPos[2]) * e;
+      const tx = tourFromTarget[0] + (stop.target[0] - tourFromTarget[0]) * e;
+      const ty = tourFromTarget[1] + (stop.target[1] - tourFromTarget[1]) * e;
+      const tz = tourFromTarget[2] + (stop.target[2] - tourFromTarget[2]) * e;
+      nav.setCameraImmediate([px, py, pz], [tx, ty, tz]);
+
+      if (stop.blendToGolden && tourStartPreset !== 'golden') {
+        env.setTimeBlend(tourStartPreset, 'golden', e);
+      }
+
+      if (t >= 1) {
+        if (stop.blendToGolden && currentTimePreset !== 'golden') {
+          env.applyTimePreset('golden');
+          setActiveTimeBtn('golden');
+        }
+        tourPhase = 'hold';
+        tourPhaseElapsed = 0;
+      }
+    } else {
+      // Gentle cinematic architectural drift during the brief stop pause
+      const ht = Math.min(1, tourPhaseElapsed / tourHoldDuration);
+      const drift = stop.drift || [0, 0, 0];
+      const he = cubicEaseInOut(ht);
+      nav.setCameraImmediate(
+        [stop.pos[0] + drift[0] * he, stop.pos[1] + drift[1] * he, stop.pos[2] + drift[2] * he],
+        stop.target
+      );
+      if (ht >= 1) {
+        if (tourIndex < GUIDED_TOUR_STOPS.length - 1) {
+          beginTourLeg(tourIndex + 1, 3.3);
+        } else {
+          // Completed all 8 signature stops cleanly at True-North Golden Hour Sunset
+          stopTour();
+          showToast('Guided Architectural Tour complete — Velzyland Golden Hour');
+        }
+      }
+    }
+  }
+
+  function stepRoomQuick(delta: number) {
     tourIndex = (tourIndex + delta + quickRooms.length) % quickRooms.length;
     const vp = quickRooms[tourIndex];
     nav.glideToViewpoint(vp);
@@ -166,31 +363,51 @@ export function initUI(
     btnTour.addEventListener('click', () => {
       if (tourActive) {
         stopTour();
-        showToast('Guided Tour paused');
+        showToast('Guided Tour stopped');
       } else {
-        tourActive = true;
-        btnTour.classList.add('active');
-        btnTour.textContent = 'Tour: On';
-        stepTour(1);
-        tourTimer = window.setInterval(() => stepTour(1), 5200);
+        startTour();
       }
     });
   }
 
-  // Cancel auto-tour gracefully on manual canvas drag/interaction
+  // Opt-in Procedural North Shore Soundscape toggle (muted & uninitialized until clicked)
+  if (btnSound) {
+    btnSound.addEventListener('click', () => {
+      const on = sound.toggle();
+      btnSound.classList.toggle('active', on);
+      btnSound.textContent = on ? 'Sound: On' : 'Sound';
+      showToast(on ? 'North Shore Soundscape — Velzyland surf, trade winds & cascade' : 'Soundscape muted');
+    });
+  }
+
+  // Cancel Guided Tour immediately on any manual canvas interaction
   const appEl = document.getElementById('app');
   appEl?.addEventListener('pointerdown', () => stopTour());
+  appEl?.addEventListener('wheel', () => stopTour(), { passive: true });
 
-  // Keyboard H to toggle clean HUD, [ / ] to step guided tour stops
+  // Keyboard: Esc stops tour, WASD/Arrows stop tour, H toggles clean HUD, [ / ] steps rooms
   window.addEventListener('keydown', (e) => {
+    if (
+      e.code === 'Escape' ||
+      e.code === 'KeyW' ||
+      e.code === 'KeyA' ||
+      e.code === 'KeyS' ||
+      e.code === 'KeyD' ||
+      e.code === 'ArrowUp' ||
+      e.code === 'ArrowDown' ||
+      e.code === 'ArrowLeft' ||
+      e.code === 'ArrowRight'
+    ) {
+      stopTour();
+    }
     if (e.code === 'KeyH') {
       setHudVisible(!hudVisible);
     } else if (e.code === 'BracketRight') {
       stopTour();
-      stepTour(1);
+      stepRoomQuick(1);
     } else if (e.code === 'BracketLeft') {
       stopTour();
-      stepTour(-1);
+      stepRoomQuick(-1);
     }
   });
 
@@ -334,6 +551,7 @@ export function initUI(
         style: 'cursor:pointer',
       });
       dot.addEventListener('click', () => {
+        stopTour();
         nav.glideToViewpoint(vp);
         highlightViewpoint(vp);
         setActiveModeBtn('walk');
@@ -370,5 +588,5 @@ export function initUI(
   renderFloorPlan();
   highlightViewpoint(VIEWPOINTS[0]);
 
-  return { highlightViewpoint, updateFloorPlanCursor, setHudVisible };
+  return { highlightViewpoint, updateFloorPlanCursor, setHudVisible, stopTour, update };
 }

@@ -10,6 +10,7 @@ import { buildFurniture } from './furniture';
 import { createNavigation, sampleWalkFloorY } from './navigation';
 import { initCompare, type CompareMode } from './compare';
 import { initUI } from './ui';
+import { createSoundscape } from './audio';
 import { SHOWCASE_CAMERAS, TimePreset, ViewMode } from './constants';
 
 const container = document.getElementById('app')!;
@@ -98,6 +99,14 @@ const envController = {
     env.applyTimePreset(preset);
     applyBloomPreset(preset);
   },
+  setTimeBlend(from: TimePreset, to: TimePreset, t: number) {
+    env.setTimeBlend(from, to, t);
+    const a = BLOOM_PRESETS[from];
+    const b = BLOOM_PRESETS[to];
+    bloomPass.threshold = THREE.MathUtils.lerp(a.threshold, b.threshold, t);
+    bloomPass.strength = THREE.MathUtils.lerp(a.strength, b.strength, t);
+    bloomPass.radius = THREE.MathUtils.lerp(a.radius, b.radius, t);
+  },
 };
 applyBloomPreset('midday');
 
@@ -106,11 +115,14 @@ function renderFrame() {
 }
 
 let uiRef: ReturnType<typeof initUI> | null = null;
+const sound = createSoundscape();
 const nav = createNavigation(camera, scene, renderer.domElement, (vp) => {
+  uiRef?.stopTour();
   uiRef?.highlightViewpoint(vp);
 });
-uiRef = initUI(nav, envController, house);
+uiRef = initUI(nav, envController, house, sound);
 const compareCtrl = initCompare(camera, nav, renderFrame, (isOpen) => {
+  if (isOpen) uiRef?.stopTour();
   document.body.classList.toggle('compare-active', isOpen);
 });
 
@@ -241,7 +253,9 @@ function animate() {
   house.update(dt);
   furniture.update(elapsed);
   nav.update(dt, elapsed);
+  uiRef?.update(dt);
   uiRef?.updateFloorPlanCursor();
+  sound.update(camera.position.x, camera.position.y, camera.position.z);
 
   renderFrame();
 

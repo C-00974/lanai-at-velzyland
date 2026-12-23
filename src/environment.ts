@@ -4,6 +4,7 @@ import { MaterialLibrary, createCloudTexture } from './textures';
 
 export interface EnvironmentSystem {
   applyTimePreset: (preset: TimePreset) => void;
+  setTimeBlend: (from: TimePreset, to: TimePreset, t: number) => void;
   update: (elapsed: number) => void;
 }
 
@@ -1592,7 +1593,7 @@ function createHawaiianAccentBotanicals(scene: THREE.Scene) {
       g.add(leaf);
     }
     // Iconic orange & cobalt-blue crane blossoms on tall slender scapes
-    for (let f = 0; f < 3; f++) {
+    for (let f = 0; f < 4; f++) {
       const ang = f * 2.15 + bz * 0.3;
       const scapeH = 0.96 + f * 0.11;
       const scape = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.016, scapeH, 6), stemMat);
@@ -4540,6 +4541,7 @@ export function buildEnvironment(
   createCoastalDuneAccents(scene);
   const offshoreSurfers = createVelzylandBeachDetails(scene, mats, shoreZAt);
   createSurfboardRack(scene, mats.teakDeck);
+  createPupukeaPerimeterLandscaping(scene, mats);
 
   // Dark Volcanic Basalt Lava Rock Outcrops (layered craggy clusters)
   const rockGeo = new THREE.DodecahedronGeometry(1, 1);
@@ -4766,5 +4768,405 @@ export function buildEnvironment(
     }
   }
 
-  return { applyTimePreset, update };
+  let lastBlendPmremBucket = -1;
+  const tmpColA = new THREE.Color();
+  const tmpColB = new THREE.Color();
+
+  function setTimeBlend(from: TimePreset, to: TimePreset, rawT: number) {
+    const t = THREE.MathUtils.clamp(rawT, 0, 1);
+    if (t <= 0.001) {
+      lastBlendPmremBucket = -1;
+      applyTimePreset(from);
+      return;
+    }
+    if (t >= 0.999) {
+      lastBlendPmremBucket = -1;
+      applyTimePreset(to);
+      return;
+    }
+    const a = TIME_CONFIGS[from];
+    const b = TIME_CONFIGS[to];
+    const solarHour = THREE.MathUtils.lerp(a.solarHour, b.solarHour, t);
+    computeTrueNorthSunVec(solarHour, sunVec);
+
+    skyUniforms.uZenith.value.setRGB(
+      THREE.MathUtils.lerp(a.skyZenith[0], b.skyZenith[0], t),
+      THREE.MathUtils.lerp(a.skyZenith[1], b.skyZenith[1], t),
+      THREE.MathUtils.lerp(a.skyZenith[2], b.skyZenith[2], t)
+    );
+    skyUniforms.uHorizon.value.setRGB(
+      THREE.MathUtils.lerp(a.skyHorizon[0], b.skyHorizon[0], t),
+      THREE.MathUtils.lerp(a.skyHorizon[1], b.skyHorizon[1], t),
+      THREE.MathUtils.lerp(a.skyHorizon[2], b.skyHorizon[2], t)
+    );
+    skyUniforms.uGround.value.setRGB(
+      THREE.MathUtils.lerp(a.skyGround[0], b.skyGround[0], t),
+      THREE.MathUtils.lerp(a.skyGround[1], b.skyGround[1], t),
+      THREE.MathUtils.lerp(a.skyGround[2], b.skyGround[2], t)
+    );
+    tmpColA.setHex(a.sunColor).lerp(tmpColB.setHex(b.sunColor), t);
+    skyUniforms.uSunCol.value.copy(tmpColA);
+    skyUniforms.uSunDir.value.copy(sunVec);
+
+    const sunAltDeg = Math.asin(THREE.MathUtils.clamp(sunVec.y, -1, 1)) * (180 / Math.PI);
+    const sunsetFactor = THREE.MathUtils.smoothstep(22.0 - sunAltDeg, 0.0, 20.0);
+    const twilightRamp = THREE.MathUtils.smoothstep(18.0 - sunAltDeg, 0.0, 17.5);
+    skyUniforms.uSunsetFactor.value = sunsetFactor;
+
+    // Quantize PMREM env-map rebuild to 3 smooth steps during live tour blend so framerate stays silky 60fps
+    const bucket = Math.floor(t * 3);
+    if (bucket !== lastBlendPmremBucket) {
+      lastBlendPmremBucket = bucket;
+      const skyScene = new THREE.Scene();
+      const skyClone = new THREE.Mesh(new THREE.SphereGeometry(80, 24, 16), skyMat);
+      skyScene.add(skyClone);
+      if (envRT) envRT.dispose();
+      envRT = pmrem.fromScene(skyScene, 0.04);
+      scene.environment = envRT.texture;
+    }
+
+    sunLight.position.copy(sunVec).multiplyScalar(58).add(new THREE.Vector3(2, 0, -2));
+    sunLight.color.copy(tmpColA);
+    sunLight.intensity = THREE.MathUtils.lerp(a.sunIntensity, b.sunIntensity, t);
+
+    hemiLight.color.setHex(a.hemiSky).lerp(tmpColB.setHex(b.hemiSky), t);
+    hemiLight.groundColor.setHex(a.hemiGround).lerp(tmpColB.setHex(b.hemiGround), t);
+    hemiLight.intensity = THREE.MathUtils.lerp(a.hemiIntensity, b.hemiIntensity, t);
+
+    fog.color.setHex(a.fogColor).lerp(tmpColB.setHex(b.fogColor), t);
+    fog.density = THREE.MathUtils.lerp(a.fogDensity, b.fogDensity, t);
+    renderer.toneMappingExposure = THREE.MathUtils.lerp(a.exposure, b.exposure, t);
+
+    oceanUniforms.uSunDir.value.copy(sunVec);
+    oceanUniforms.uSunColor.value.copy(tmpColA);
+    oceanUniforms.uDeepColor.value.setRGB(
+      THREE.MathUtils.lerp(a.oceanDeep[0], b.oceanDeep[0], t),
+      THREE.MathUtils.lerp(a.oceanDeep[1], b.oceanDeep[1], t),
+      THREE.MathUtils.lerp(a.oceanDeep[2], b.oceanDeep[2], t)
+    );
+    oceanUniforms.uShallowColor.value.setRGB(
+      THREE.MathUtils.lerp(a.oceanShallow[0], b.oceanShallow[0], t),
+      THREE.MathUtils.lerp(a.oceanShallow[1], b.oceanShallow[1], t),
+      THREE.MathUtils.lerp(a.oceanShallow[2], b.oceanShallow[2], t)
+    );
+    oceanUniforms.uReefColor.value.setRGB(
+      THREE.MathUtils.lerp(a.oceanReef[0], b.oceanReef[0], t),
+      THREE.MathUtils.lerp(a.oceanReef[1], b.oceanReef[1], t),
+      THREE.MathUtils.lerp(a.oceanReef[2], b.oceanReef[2], t)
+    );
+    oceanUniforms.uSkyZenith.value.copy(skyUniforms.uZenith.value);
+    oceanUniforms.uSkyHorizon.value.copy(skyUniforms.uHorizon.value);
+    oceanUniforms.uSunsetFactor.value = sunsetFactor;
+
+    cloudUniforms.uLitColor.value.setHex(a.cloudLit).lerp(tmpColB.setHex(b.cloudLit), t);
+    cloudUniforms.uRimColor.value.setHex(a.cloudRim).lerp(tmpColB.setHex(b.cloudRim), t);
+    cloudUniforms.uShadowColor.value.setHex(a.cloudShadow).lerp(tmpColB.setHex(b.cloudShadow), t);
+    cloudUniforms.uSunDir.value.copy(sunVec);
+    cloudUniforms.uOpacity.value = THREE.MathUtils.lerp(a.cloudOpacity, b.cloudOpacity, t);
+
+    neighborWindowMat.emissiveIntensity = THREE.MathUtils.lerp(a.neighborGlow, b.neighborGlow, t);
+
+    const archMult = THREE.MathUtils.lerp(0.22, 2.35, twilightRamp);
+    const bounceMult = THREE.MathUtils.lerp(1.0, 0.20, twilightRamp);
+    const coveCol = new THREE.Color(0xffdfaa).lerp(new THREE.Color(0xffb454), twilightRamp);
+    mats.coveGlow.emissive.copy(coveCol);
+    mats.coveGlow.emissiveIntensity = THREE.MathUtils.lerp(1.25, 3.15, twilightRamp);
+    poolUniforms.uPoolGlow.value = THREE.MathUtils.lerp(0.0, 0.95, twilightRamp);
+    mats.aquaBacksplash.emissiveIntensity = THREE.MathUtils.lerp(0.40, 1.25, twilightRamp);
+    uplightLensMat.emissiveIntensity = THREE.MathUtils.lerp(0.45, 2.65, twilightRamp);
+    const interiorGlow = THREE.MathUtils.lerp(a.interiorGlow, b.interiorGlow, t);
+    for (const item of interiorLights) {
+      item.light.intensity = item.baseIntensity * interiorGlow;
+    }
+    for (const item of bounceLights) {
+      item.light.intensity = item.baseIntensity * bounceMult;
+    }
+    for (const item of archLights) {
+      item.light.intensity = item.baseIntensity * archMult;
+    }
+  }
+
+  return { applyTimePreset, setTimeBlend, update };
+}
+
+// Round 33: West & South Pupukea Perimeter Landscaping Polish
+// Sculptural Hawaiian Plumeria trees, Red Ginger / Heliconia accent pockets,
+// weathered mossy lava-rock cap stones & Kupukupu groundcover ferns softening wall-to-lawn transitions.
+function createPupukeaPerimeterLandscaping(scene: THREE.Scene, mats: MaterialLibrary) {
+  const group = new THREE.Group();
+  group.name = 'PupukeaPerimeterLandscaping';
+
+  // Shared materials
+  const plumeriaBarkMat = new THREE.MeshStandardMaterial({ color: 0x8d8273, roughness: 0.86, metalness: 0.02 });
+  const plumeriaLeafMat = new THREE.MeshStandardMaterial({ color: 0x2c6028, roughness: 0.44, side: THREE.DoubleSide });
+  const plumeriaPetalMat = new THREE.MeshStandardMaterial({ color: 0xfdf8eb, roughness: 0.42, side: THREE.DoubleSide });
+  const plumeriaCenterMat = new THREE.MeshStandardMaterial({ color: 0xf2ba2e, roughness: 0.40 });
+
+  const gingerLeafMat = new THREE.MeshStandardMaterial({ color: 0x245824, roughness: 0.46, side: THREE.DoubleSide });
+  const redGingerBractMat = new THREE.MeshStandardMaterial({ color: 0xc92228, roughness: 0.38 });
+  const redGingerTipMat = new THREE.MeshStandardMaterial({ color: 0xe64638, roughness: 0.40 });
+  const heliconiaBractMat = new THREE.MeshStandardMaterial({ color: 0xd9361c, roughness: 0.42 });
+  const heliconiaGoldMat = new THREE.MeshStandardMaterial({ color: 0xf2bf2c, roughness: 0.44 });
+
+  const mossyLavaMat = new THREE.MeshStandardMaterial({ color: 0x47493f, roughness: 0.93, metalness: 0.02 });
+  const mossCapAccentMat = new THREE.MeshStandardMaterial({ color: 0x3f5434, roughness: 0.90, metalness: 0.0 });
+  const fernFrondMat = new THREE.MeshStandardMaterial({ color: 0x3e762c, roughness: 0.56, side: THREE.DoubleSide });
+  const fernFrondLightMat = new THREE.MeshStandardMaterial({ color: 0x518c34, roughness: 0.54, side: THREE.DoubleSide });
+
+  // Reusable arched obovate leaf geometry for Plumeria
+  const plumLeafGeo = new THREE.PlaneGeometry(0.14, 0.38, 1, 3);
+  const plp = plumLeafGeo.attributes.position;
+  for (let i = 0; i < plp.count; i++) {
+    const t = THREE.MathUtils.clamp((plp.getY(i) + 0.19) / 0.38, 0, 1);
+    const widthProfile = Math.sin(Math.pow(t, 0.72) * Math.PI);
+    plp.setX(i, plp.getX(i) * (0.25 + widthProfile * 0.85));
+    plp.setZ(i, Math.sin(t * Math.PI) * 0.045 - t * t * 0.03);
+  }
+  plumLeafGeo.translate(0, 0.19, 0);
+  plumLeafGeo.computeVertexNormals();
+
+  // Reusable 5-petal Plumeria blossom cluster geometry
+  const petalGeo = new THREE.PlaneGeometry(0.038, 0.068, 1, 2);
+  petalGeo.translate(0, 0.034, 0);
+  const blossomCenterGeo = new THREE.SphereGeometry(0.018, 6, 5);
+
+  function addPlumeriaTree(x: number, z: number, scale: number, seed: number) {
+    const tree = new THREE.Group();
+    tree.position.set(x, 0.0, z);
+    tree.rotation.y = seed * 1.7;
+
+    // Sculptural gnarled lower trunk
+    const trunkH = 1.25 * scale;
+    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.105 * scale, 0.155 * scale, trunkH, 8), plumeriaBarkMat);
+    trunk.position.y = trunkH * 0.5;
+    trunk.rotation.z = Math.sin(seed) * 0.08;
+    trunk.castShadow = true;
+    trunk.receiveShadow = true;
+    tree.add(trunk);
+
+    // 4 primary ascending forked limbs -> 2 secondary twigs each with terminal leaf + creamy-gold blossom rosettes
+    for (let i = 0; i < 4; i++) {
+      const ang = (i / 4) * Math.PI * 2 + seed * 0.6;
+      const limbLen = (1.15 + (i % 2) * 0.25) * scale;
+      const tilt = 0.44 + (i % 3) * 0.10;
+      const limbGroup = new THREE.Group();
+      limbGroup.position.set(0, trunkH * 0.92, 0);
+      limbGroup.rotation.y = ang;
+
+      const limb = new THREE.Mesh(new THREE.CylinderGeometry(0.062 * scale, 0.088 * scale, limbLen, 7), plumeriaBarkMat);
+      limb.position.set(Math.sin(tilt) * limbLen * 0.5, Math.cos(tilt) * limbLen * 0.5, 0);
+      limb.rotation.z = -tilt;
+      limb.castShadow = true;
+      limbGroup.add(limb);
+
+      const tipX = Math.sin(tilt) * limbLen;
+      const tipY = Math.cos(tilt) * limbLen;
+
+      // Secondary Y-fork twigs
+      for (let j = 0; j < 2; j++) {
+        const subAng = (j === 0 ? -0.58 : 0.58) + (i % 2) * 0.12;
+        const subLen = (0.72 + j * 0.14) * scale;
+        const subTilt = 0.36 + j * 0.14;
+        const twigWrap = new THREE.Group();
+        twigWrap.position.set(tipX, tipY, 0);
+        twigWrap.rotation.y = subAng;
+
+        const twig = new THREE.Mesh(new THREE.CylinderGeometry(0.036 * scale, 0.052 * scale, subLen, 6), plumeriaBarkMat);
+        twig.position.set(Math.sin(subTilt) * subLen * 0.5, Math.cos(subTilt) * subLen * 0.5, 0);
+        twig.rotation.z = -subTilt;
+        twig.castShadow = true;
+        twigWrap.add(twig);
+
+        // Terminal glossy leaf rosette + creamy-white & golden-center Plumeria blossom cluster
+        const crown = new THREE.Group();
+        crown.position.set(Math.sin(subTilt) * subLen, Math.cos(subTilt) * subLen, 0);
+        for (let l = 0; l < 10; l++) {
+          const la = (l / 10) * Math.PI * 2 + j * 0.4;
+          const leaf = new THREE.Mesh(plumLeafGeo, plumeriaLeafMat);
+          leaf.scale.setScalar(scale * (0.88 + (l % 3) * 0.12));
+          leaf.rotation.order = 'YXZ';
+          leaf.rotation.y = la;
+          leaf.rotation.x = 0.72 + (l % 2) * 0.22;
+          leaf.castShadow = true;
+          crown.add(leaf);
+        }
+        // 3 creamy-white 5-petal flowers per twig tip
+        for (let f = 0; f < 3; f++) {
+          const fa = (f / 4) * Math.PI * 2 + i;
+          const flower = new THREE.Group();
+          flower.position.set(Math.cos(fa) * 0.08 * scale, (0.09 + (f % 2) * 0.04) * scale, Math.sin(fa) * 0.08 * scale);
+          flower.rotation.set(0.25 * Math.cos(fa), fa, 0.25 * Math.sin(fa));
+          const center = new THREE.Mesh(blossomCenterGeo, plumeriaCenterMat);
+          center.scale.setScalar(scale);
+          flower.add(center);
+          for (let p = 0; p < 5; p++) {
+            const petal = new THREE.Mesh(petalGeo, plumeriaPetalMat);
+            petal.scale.setScalar(scale * 1.15);
+            petal.rotation.order = 'YXZ';
+            petal.rotation.y = (p / 5) * Math.PI * 2;
+            petal.rotation.x = 1.12;
+            flower.add(petal);
+          }
+          crown.add(flower);
+        }
+        twigWrap.add(crown);
+        limbGroup.add(twigWrap);
+      }
+      tree.add(limbGroup);
+    }
+
+    group.add(tree);
+  }
+
+  // Sculptural Plumeria trees framing south arrival border & west lot perimeter (cleanly outside all camera rays & routes)
+  const plumeriaSpecs: [number, number, number, number][] = [
+    [8.8, 17.6, 1.06, 0.4],     // South-east courtyard lawn flank (visible right of arrival bridge)
+    [5.8, 20.6, 0.94, 2.7],     // South-east lawn garden border framing the stepping-stone court
+    [-21.2, 14.2, 1.02, 1.8],   // Far-west perimeter beyond coral-gravel drive
+    [-18.8, 4.8, 1.12, 3.5],    // West lot perimeter beside Guest Wing (visible in Dollhouse)
+    [-18.4, -7.8, 1.04, 4.9],   // North-west oceanfront perimeter (visible in Dollhouse)
+  ];
+  for (const [px, pz, sc, sd] of plumeriaSpecs) {
+    addPlumeriaTree(px, pz, sc, sd);
+  }
+
+  // Reusable arching lanceolate leaf geometry for Red Ginger, Heliconia & Groundcover Ferns
+  const lanceGeo = new THREE.PlaneGeometry(0.16, 0.62, 1, 4);
+  const lp = lanceGeo.attributes.position;
+  for (let i = 0; i < lp.count; i++) {
+    const t = THREE.MathUtils.clamp((lp.getY(i) + 0.31) / 0.62, 0, 1);
+    const taper = Math.sin(Math.pow(t, 0.78) * Math.PI);
+    lp.setX(i, lp.getX(i) * (0.18 + taper * 0.92));
+    lp.setZ(i, t * t * 0.16);
+  }
+  lanceGeo.translate(0, 0.31, 0);
+  lanceGeo.computeVertexNormals();
+
+  // Red Ginger (Alpinia purpurata) & Heliconia tropical accent pockets
+  const gingerPockets: [number, number, number, 'ginger' | 'heliconia'][] = [
+    // South base of west moss-rock retaining wall (clear of cascade x=-2..2)
+    [-10.45, 11.52, 0.96, 'ginger'],
+    [-8.65, 11.56, 1.04, 'heliconia'],
+    [-6.65, 11.54, 0.92, 'ginger'],
+    [-4.95, 11.52, 0.88, 'heliconia'],
+    // South base of east moss-rock retaining wall
+    [4.65, 11.45, 0.96, 'ginger'],
+    [6.45, 11.48, 1.05, 'heliconia'],
+    [8.25, 11.46, 0.94, 'ginger'],
+    // South courtyard lawn border & west perimeter pockets
+    [5.2, 19.8, 1.06, 'ginger'],
+    [6.6, 20.8, 1.00, 'heliconia'],
+    [7.8, 18.6, 1.10, 'ginger'],
+    [9.4, 16.4, 1.02, 'heliconia'],
+    [-18.0, 2.2, 1.15, 'ginger'],
+    [-17.8, -3.4, 1.08, 'heliconia'],
+    [-18.4, 6.2, 1.05, 'ginger'],
+  ];
+
+  gingerPockets.forEach(([gx, gz, sc, kind], idx) => {
+    const clump = new THREE.Group();
+    clump.position.set(gx, 0.01, gz);
+    // 6 lush arching tropical leaves
+    for (let l = 0; l < 6; l++) {
+      const ang = (l / 6) * Math.PI * 2 + idx * 0.7;
+      const leaf = new THREE.Mesh(lanceGeo, gingerLeafMat);
+      leaf.scale.set(sc * 0.95, sc * (0.95 + (l % 3) * 0.16), sc);
+      leaf.rotation.order = 'YXZ';
+      leaf.rotation.y = ang;
+      leaf.rotation.x = 0.36 + (l % 2) * 0.22;
+      leaf.castShadow = true;
+      clump.add(leaf);
+    }
+    // 2-3 vivid floral spikes rising cleanly above the foliage
+    const spikes = kind === 'ginger' ? 3 : 2;
+    for (let s = 0; s < spikes; s++) {
+      const sa = s * 2.1 + idx;
+      const r = 0.12 * sc;
+      const stemH = (0.58 + (s % 2) * 0.16) * sc;
+      const spikeGroup = new THREE.Group();
+      spikeGroup.position.set(Math.cos(sa) * r, stemH, Math.sin(sa) * r);
+      spikeGroup.rotation.set(Math.sin(sa) * 0.16, sa, -Math.cos(sa) * 0.18);
+
+      if (kind === 'ginger') {
+        // Layered crimson Red Ginger pinecone inflorescence
+        const lower = new THREE.Mesh(new THREE.ConeGeometry(0.055 * sc, 0.19 * sc, 6), redGingerBractMat);
+        spikeGroup.add(lower);
+        const upper = new THREE.Mesh(new THREE.ConeGeometry(0.040 * sc, 0.14 * sc, 6), redGingerTipMat);
+        upper.position.y = 0.09 * sc;
+        spikeGroup.add(upper);
+      } else {
+        // Lobster-claw Heliconia tiered red-gold bracts
+        for (let b = 0; b < 3; b++) {
+          const claw = new THREE.Mesh(new THREE.ConeGeometry(0.038 * sc, 0.16 * sc, 5), b === 2 ? heliconiaGoldMat : heliconiaBractMat);
+          claw.position.set((b % 2 === 0 ? 0.035 : -0.035) * sc, b * 0.075 * sc, 0);
+          claw.rotation.z = b % 2 === 0 ? -0.58 : 0.58;
+          spikeGroup.add(claw);
+        }
+      }
+      clump.add(spikeGroup);
+    }
+    group.add(clump);
+  });
+
+  // Weathered mossy lava-rock cap/border stones & Kupukupu groundcover ferns softening wall-to-lawn transitions
+  const lavaRockGeo = new THREE.DodecahedronGeometry(0.32, 1);
+  const lrp = lavaRockGeo.attributes.position;
+  for (let i = 0; i < lrp.count; i++) {
+    const rx = lrp.getX(i), ry = lrp.getY(i), rz = lrp.getZ(i);
+    const n = 0.84 + Math.sin(rx * 9.5 + rz * 7.2) * 0.14 + Math.cos(ry * 11.0) * 0.08;
+    lrp.setXYZ(i, rx * n * 1.25, ry * n * 0.56, rz * n * 1.05);
+  }
+  lavaRockGeo.computeVertexNormals();
+
+  const capStoneSpots: [number, number, number, number][] = [
+    // Softening base of west moss-rock retaining wall
+    [-11.4, 11.58, 0.95, 0.2],
+    [-9.5, 11.62, 1.08, 1.1],
+    [-7.5, 11.58, 0.88, 2.3],
+    [-5.8, 11.62, 1.02, 0.8],
+    [-4.3, 11.55, 0.86, 1.7],
+    // Softening base of east moss-rock retaining wall
+    [4.1, 11.48, 0.92, 0.6],
+    [5.6, 11.54, 1.06, 2.0],
+    [7.4, 11.52, 0.96, 1.3],
+    [9.1, 11.48, 1.04, 2.8],
+    // South courtyard lawn transition border stones
+    [-9.6, 21.4, 1.12, 0.5],
+    [-6.4, 21.8, 1.06, 1.9],
+    [4.6, 20.8, 1.10, 2.5],
+    [7.1, 19.6, 1.14, 0.9],
+    [8.4, 18.4, 1.02, 2.1],
+    [9.5, 17.2, 1.16, 1.4],
+    // West lot perimeter weathered lava boulders
+    [-17.6, 7.8, 1.25, 0.7],
+    [-17.8, 0.8, 1.32, 1.6],
+    [-17.4, -5.6, 1.22, 2.9],
+  ];
+
+  capStoneSpots.forEach(([rx, rz, sc, rot], idx) => {
+    const rock = new THREE.Mesh(lavaRockGeo, idx % 3 === 0 ? mossCapAccentMat : mossyLavaMat);
+    rock.position.set(rx, 0.08 * sc, rz);
+    rock.rotation.set(0.08, rot, -0.06);
+    rock.scale.setScalar(sc);
+    rock.castShadow = true;
+    rock.receiveShadow = true;
+    group.add(rock);
+
+    // Tuck a soft Kupukupu groundcover fern rosette right beside each border stone
+    const fg = new THREE.Group();
+    fg.position.set(rx + Math.cos(rot) * 0.28, 0.01, rz + Math.sin(rot) * 0.24);
+    for (let b = 0; b < 7; b++) {
+      const ba = (b / 7) * Math.PI * 2 + rot;
+      const frond = new THREE.Mesh(lanceGeo, b % 2 === 0 ? fernFrondMat : fernFrondLightMat);
+      frond.scale.set(0.58 * sc, 0.62 * sc, 0.62 * sc);
+      frond.rotation.order = 'YXZ';
+      frond.rotation.y = ba;
+      frond.rotation.x = 0.72 + (b % 2) * 0.24;
+      frond.castShadow = true;
+      fg.add(frond);
+    }
+    group.add(fg);
+  });
+
+  scene.add(group);
 }

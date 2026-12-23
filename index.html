@@ -212,7 +212,22 @@
     }
     #compare-slider { width: 110px; accent-color: #e5c185; cursor: pointer; }
     #compare-flip-hint { display: none; font-size: 11px; color: #f4dfba; padding: 0 6px; }
-    body.compare-active #room-strip, body.compare-active #floorplan-panel, body.compare-active .hint-badge { display: none !important; }
+    body.compare-active #room-strip, body.compare-active #floorplan-panel, body.compare-active .hint-badge, body.compare-active #tour-caption { display: none !important; }
+    #tour-caption {
+      position: absolute; bottom: 68px; left: 50%; transform: translateX(-50%) translateY(8px);
+      display: flex; align-items: center; gap: 10px;
+      padding: 8px 16px; border-radius: 999px; pointer-events: none;
+      opacity: 0; transition: opacity 0.35s ease, transform 0.35s ease;
+      max-width: calc(100vw - 32px); white-space: nowrap;
+    }
+    #tour-caption.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+    #tour-step {
+      font-size: 10px; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase;
+      color: #f3d7a8; padding: 2px 7px; border-radius: 999px;
+      background: rgba(214, 179, 120, 0.2); border: 1px solid rgba(214, 179, 120, 0.35);
+    }
+    #tour-title { font-size: 12.5px; font-weight: 500; color: #f8f2e6; letter-spacing: 0.01em; }
+    #tour-elev { font-size: 11px; color: rgba(243, 215, 168, 0.85); letter-spacing: 0.04em; border-left: 1px solid rgba(255,244,224,0.18); padding-left: 10px; }
   </style>
 </head>
 <body>
@@ -249,7 +264,8 @@
           <button class="btn active" id="btn-look">Look: Direct</button>
           <button class="btn" id="btn-floorplan">Floor Plan</button>
           <button class="btn" id="btn-compare">Compare</button>
-          <button class="btn" id="btn-tour">Tour</button>
+          <button class="btn" id="btn-tour" title="8-Stop Guided Architectural Tour">Tour</button>
+          <button class="btn" id="btn-sound" title="North Shore Surf, Trade Winds &amp; Cascade">Sound</button>
         </div>
       </div>
     </div>
@@ -271,6 +287,7 @@
     </div>
 
     <div id="room-toast" class="glass"></div>
+    <div id="tour-caption" class="glass"><span id="tour-step"></span><span id="tour-title"></span><span id="tour-elev"></span></div>
     <div id="hotspot-tip" class="glass"></div>
 
     <div id="joystick-zone"><div id="joystick-knob"></div></div>
