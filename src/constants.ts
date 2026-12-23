@@ -88,13 +88,13 @@ export const VIEWPOINTS: Viewpoint[] = [
   },
   {
     id: 'guest-wing',
-    label: 'Guest Wing & Sliders',
-    shortLabel: 'Guest Wing',
+    label: 'Guest Suite 14',
+    shortLabel: 'Guest 14',
     level: 'main',
-    floorPos: [-8.8, LEVELS.GUEST + 0.02, -1.4],
-    pos: [-8.8, LEVELS.GUEST + EYE.NANCY, -1.1],
-    target: [-8.2, LEVELS.GUEST + 1.3, -12.0],
-    description: 'Guest suite ocean sliders D24 looking across the teak deck and Velzyland reef',
+    floorPos: [-11.55, LEVELS.GUEST + 0.02, 0.05],
+    pos: [-11.65, LEVELS.GUEST + EYE.NANCY, 0.18],
+    target: [-10.35, LEVELS.GUEST + 1.05, -5.2],
+    description: 'West oceanfront Guest Suite 14 framing D24 sliders, 11\'-0" south pool arm & Velzyland surf',
   },
   {
     id: 'upper-loft',
@@ -148,13 +148,13 @@ export const VIEWPOINTS: Viewpoint[] = [
   },
   {
     id: 'pool-deck',
-    label: 'Infinity Pool & Beach',
-    shortLabel: 'Pool & Beach',
+    label: 'Lower Pool Terrace',
+    shortLabel: 'Pool Terrace',
     level: 'main',
-    floorPos: [9.5, LEVELS.MAIN + 0.02, -10.8],
-    pos: [11.2, LEVELS.MAIN + EYE.JOE, -11.4],
-    target: [2.0, LEVELS.MAIN + 1.6, -5.5],
-    description: 'Oceanfront infinity pool weir looking back at the cantilevered timber lanai & hipped roofs',
+    floorPos: [5.2, LEVELS.MAIN - 0.56, -12.2],
+    pos: [8.4, LEVELS.MAIN - 0.56 + EYE.JOE, -12.35],
+    target: [-2.5, LEVELS.MAIN + 1.25, -9.8],
+    description: 'Honed-coral Lower Pool Terrace beside the 75\'-0" multi-arm infinity pool & Velzyland horizon',
   },
   {
     id: 'garden-entry',
@@ -217,5 +217,10 @@ export const SHOWCASE_CAMERAS = {
   study32: {
     pos: [7.05, LEVELS.UPPER + 1.56, -1.05] as [number, number, number],
     target: [8.85, LEVELS.UPPER + 1.05, -3.55] as [number, number, number],
+  },
+  // Round 31 verification camera: Guest Suite 14 looking diagonally across curly-koa bed, stitched rug, D24 sliders & south pool arm
+  guestSuite14: {
+    pos: [-11.38, LEVELS.GUEST + 1.52, -3.22] as [number, number, number],
+    target: [-10.65, LEVELS.GUEST + 1.00, 0.35] as [number, number, number],
   },
 };

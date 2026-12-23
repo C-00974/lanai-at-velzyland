@@ -3826,74 +3826,163 @@ export function buildFurniture(scene: THREE.Scene, mats: MaterialLibrary): Furni
   root.add(loftLamp);
 
   // =========================================================================
-  // 7. GUEST WING (G = 2.7432 m) — Rooms 14, 15, En-Suite Baths 4 & 5, Guest Suite 16, Hall 17
+  // 7. GUEST WING (G = 2.7432 m, 8'-10" / G + 2.69 m smooth white gypsum ceiling)
+  //    Round 31: Rooms 14, 15, En-Suite Baths 4 & 5, Guest Suite 16, Hall 17 elevated to Primary 33 craft
   // =========================================================================
-  // --- ROOM 14 (x = -12.52..-8.98, z = -3.55..0.75 on G) ---
-  const r14Rug = new THREE.Mesh(new RoundedBoxGeometry(2.6, 0.02, 2.75, 2, 0.008), mats.seagrassRug);
-  r14Rug.position.set(-10.75, G + 0.01, -1.25);
-  r14Rug.receiveShadow = true;
-  root.add(r14Rug);
+  const addStitchedSeagrassRug = (cx: number, y: number, cz: number, w: number, d: number) => {
+    const border = new THREE.Mesh(
+      new RoundedBoxGeometry(w + 0.18, 0.021, d + 0.18, 2, 0.006),
+      rugBorderMat
+    );
+    border.position.set(cx, y + 0.0105, cz);
+    border.receiveShadow = true;
+    root.add(border);
+    for (const sz of [-(d / 2 + 0.025), d / 2 + 0.025]) {
+      const stH = new THREE.Mesh(new THREE.BoxGeometry(w + 0.05, 0.002, 0.007), rugStitchMat);
+      stH.position.set(cx, y + 0.0218, cz + sz);
+      root.add(stH);
+    }
+    for (const sx of [-(w / 2 + 0.025), w / 2 + 0.025]) {
+      const stV = new THREE.Mesh(new THREE.BoxGeometry(0.007, 0.002, d + 0.05), rugStitchMat);
+      stV.position.set(cx + sx, y + 0.0218, cz);
+      root.add(stV);
+    }
+    const rug = new THREE.Mesh(new RoundedBoxGeometry(w, 0.024, d, 2, 0.007), mats.seagrassRug);
+    rug.position.set(cx, y + 0.012, cz);
+    rug.receiveShadow = true;
+    root.add(rug);
+  };
+
+  const addSculptedTeakBench = (cx: number, y: number, cz: number, w: number) => {
+    const frame = new THREE.Mesh(new RoundedBoxGeometry(w, 0.052, 0.44, 2, 0.014), mats.interiorWood);
+    frame.position.set(cx, y + 0.355, cz);
+    frame.castShadow = true;
+    frame.receiveShadow = true;
+    root.add(frame);
+    const cush = new THREE.Mesh(new RoundedBoxGeometry(w - 0.08, 0.082, 0.40, 3, 0.028), mats.boucleLinen);
+    cush.position.set(cx, y + 0.422, cz);
+    cush.castShadow = true;
+    cush.receiveShadow = true;
+    root.add(cush);
+    const legOff = w * 0.41;
+    for (const bx of [cx - legOff, cx + legOff]) {
+      for (const bz of [cz - 0.17, cz + 0.17]) {
+        const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.021, 0.015, 0.34, 10), mats.interiorWood);
+        leg.position.set(bx, y + 0.17, bz);
+        leg.castShadow = true;
+        root.add(leg);
+      }
+      const stretcher = new THREE.Mesh(new THREE.BoxGeometry(0.030, 0.030, 0.34), mats.interiorWood);
+      stretcher.position.set(bx, y + 0.135, cz);
+      root.add(stretcher);
+    }
+  };
+
+  // --- ROOM 14 (x = -12.52..-8.98, z = -3.55..0.75 on G, framing D24 oceanfront sliders & 11'-0" south pool arm) ---
+  addStitchedSeagrassRug(-10.75, G, -1.25, 2.52, 2.68);
 
   const r14Bed = createPlatformBed(mats, acc, 'queen', acc.throwTerracotta, acc.pillowMats[1]);
   r14Bed.position.set(-10.75, G, -0.58);
   root.add(r14Bed);
 
-  for (const nx of [-11.98, -9.52]) {
-    const ns = createFloatingNightstand(mats, 0.5);
+  for (const [idx, nx] of [-11.98, -9.52].entries()) {
+    const ns = createFloatingNightstand(mats, 0.54);
     ns.position.set(nx, G, 0.36);
     root.add(ns);
-    const tl = createTableLamp(mats, acc, 0.92);
-    tl.position.set(nx, G + 0.55, 0.36);
+    const tl = createTableLamp(mats, acc, 0.74);
+    tl.position.set(nx + (idx === 0 ? -0.10 : 0.10), G + 0.55, 0.37);
     root.add(tl);
+    if (idx === 0) {
+      const bk1 = new THREE.Mesh(new THREE.BoxGeometry(0.20, 0.024, 0.15), acc.ceramicTeal);
+      bk1.position.set(nx + 0.10, G + 0.562, 0.33);
+      bk1.rotation.y = 0.09;
+      root.add(bk1);
+      const bk2 = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.020, 0.13), acc.duvetCream);
+      bk2.position.set(nx + 0.10, G + 0.584, 0.33);
+      bk2.rotation.y = -0.06;
+      root.add(bk2);
+    } else {
+      const bud = createCeramicVase(acc.ceramicIvory, 0.38);
+      bud.position.set(nx - 0.10, G + 0.55, 0.32);
+      root.add(bud);
+    }
+    const sc = createWallSconce(mats, acc);
+    sc.position.set(nx, G + 1.46, 0.71);
+    sc.rotation.y = Math.PI;
+    root.add(sc);
   }
-  // Room 14 custom closet millwork along west wall (x = -12.26, z = -2.35)
+  // Room 14 custom closet millwork along west wall (x = -12.26, z = -2.35, 2.45 m tall < 2.69 m ceiling)
   const r14Closet = createClosetMillwork(mats, acc, 1.38, 0.44, 2.45, 414);
   r14Closet.position.set(-12.26, G, -2.35);
   r14Closet.rotation.y = Math.PI / 2;
   root.add(r14Closet);
+  // Soft woven-linen drapery stacks flanking Room 14 D24 sliders (2.56 m < 2.69 m gypsum ceiling, tucked tight to partitions)
+  for (const dx of [-12.42, -9.08]) {
+    const dr = createLinenDraperyStack(mats, 2.56, 0.18);
+    dr.position.set(dx, G, -3.56);
+    root.add(dr);
+  }
+  const r14Planter = createTropicalPlanter(acc, acc.ceramicIvory, 0.82);
+  r14Planter.position.set(-9.36, G, -3.18);
+  root.add(r14Planter);
 
   // --- ROOM 15 (x = -8.82..-5.28, z = -3.55..0.75 on G) ---
-  const r15Rug = new THREE.Mesh(new RoundedBoxGeometry(2.6, 0.02, 2.75, 2, 0.008), mats.seagrassRug);
-  r15Rug.position.set(-7.05, G + 0.01, -1.25);
-  r15Rug.receiveShadow = true;
-  root.add(r15Rug);
+  addStitchedSeagrassRug(-7.05, G, -1.25, 2.52, 2.68);
 
   const r15Bed = createPlatformBed(mats, acc, 'queen', acc.throwAqua, acc.pillowMats[0]);
   r15Bed.position.set(-7.05, G, -0.58);
   root.add(r15Bed);
 
-  for (const nx of [-8.28, -5.82]) {
-    const ns = createFloatingNightstand(mats, 0.5);
+  for (const [idx, nx] of [-8.28, -5.82].entries()) {
+    const ns = createFloatingNightstand(mats, 0.54);
     ns.position.set(nx, G, 0.36);
     root.add(ns);
-    const tl = createTableLamp(mats, acc, 0.92);
-    tl.position.set(nx, G + 0.55, 0.36);
+    const tl = createTableLamp(mats, acc, 0.74);
+    tl.position.set(nx + (idx === 0 ? -0.10 : 0.10), G + 0.55, 0.37);
     root.add(tl);
+    if (idx === 0) {
+      const bud = createCeramicVase(acc.ceramicTeal, 0.38);
+      bud.position.set(nx + 0.10, G + 0.55, 0.32);
+      root.add(bud);
+    } else {
+      const bk1 = new THREE.Mesh(new THREE.BoxGeometry(0.20, 0.024, 0.15), acc.pillowMats[0]);
+      bk1.position.set(nx - 0.10, G + 0.562, 0.33);
+      bk1.rotation.y = -0.07;
+      root.add(bk1);
+      const bk2 = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.020, 0.13), acc.duvetCream);
+      bk2.position.set(nx - 0.10, G + 0.584, 0.33);
+      bk2.rotation.y = 0.06;
+      root.add(bk2);
+    }
+    const sc = createWallSconce(mats, acc);
+    sc.position.set(nx, G + 1.46, 0.71);
+    sc.rotation.y = Math.PI;
+    root.add(sc);
   }
-  // Room 15 custom closet millwork along east wall (x = -5.54, z = -2.35)
+  // Room 15 custom closet millwork along east wall (x = -5.54, z = -2.35, 2.45 m tall < 2.69 m ceiling)
   const r15Closet = createClosetMillwork(mats, acc, 1.38, 0.44, 2.45, 415);
   r15Closet.position.set(-5.54, G, -2.35);
   r15Closet.rotation.y = -Math.PI / 2;
   root.add(r15Closet);
+  for (const dx of [-8.74, -5.36]) {
+    const dr = createLinenDraperyStack(mats, 2.56, 0.18);
+    dr.position.set(dx, G, -3.56);
+    root.add(dr);
+  }
+  const r15Planter = createTropicalPlanter(acc, acc.ceramicIvory, 0.82);
+  r15Planter.position.set(-5.68, G, -3.18);
+  root.add(r15Planter);
 
-  // Round 9: Ceiling fans, framed coastal art & woven end-of-bed benches in Guest Rooms 14 & 15
+  // Ceiling fans (cleanly flush below G + 2.69 m smooth white gypsum ceiling), framed coastal art & sculpted benches in Rooms 14 & 15
   for (const [gx, artIdx] of [[-10.75, 2], [-7.05, 0]] as [number, number][]) {
     const gFan = createCeilingFan(mats, gx, G + 2.68, -1.05);
     root.add(gFan);
     fans.push(gFan);
-    const gArt = createFramedArt(mats, artIdx, 1.08, 0.72);
-    gArt.position.set(gx, G + 1.62, 0.71);
+    const gArt = createFramedArt(mats, artIdx, 1.10, 0.72);
+    gArt.position.set(gx, G + 1.72, 0.71);
     gArt.rotation.y = Math.PI;
     root.add(gArt);
-    const gBench = new THREE.Mesh(new RoundedBoxGeometry(1.38, 0.08, 0.40, 2, 0.02), mats.seagrassRug);
-    gBench.position.set(gx, G + 0.40, -1.96);
-    gBench.castShadow = true;
-    root.add(gBench);
-    for (const bx of [gx - 0.54, gx + 0.54]) {
-      const bLeg = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.38, 0.34), mats.interiorWood);
-      bLeg.position.set(bx, G + 0.19, -1.96);
-      root.add(bLeg);
-    }
+    addSculptedTeakBench(gx, G, -1.98, 1.44);
   }
 
   // Guest Wing Oceanfront Lanai seating vignette (x = -9.6..-6.8, z = -5.85 on G)
@@ -3913,6 +4002,29 @@ export function buildFurniture(scene: THREE.Scene, mats: MaterialLibrary): Furni
   gwLantern.position.set(-8.5, G + 0.48, -5.95);
   root.add(gwLantern);
 
+  // Helper: En-Suite Bath finishing touches (woven bath mat + wall-mounted brushed-brass towel bar w/ draped waffle spa towel)
+  const addGuestBathFinishes = (matX: number, matZ: number, barX: number, barZ: number, barRotY: number) => {
+    const bMat = new THREE.Mesh(new RoundedBoxGeometry(0.76, 0.016, 0.48, 2, 0.006), acc.towelCream);
+    bMat.position.set(matX, G + 0.010, matZ);
+    bMat.receiveShadow = true;
+    root.add(bMat);
+    const barG = new THREE.Group();
+    barG.position.set(barX, G + 1.18, barZ);
+    barG.rotation.y = barRotY;
+    const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.009, 0.56, 10).rotateZ(Math.PI / 2), mats.brushedBrass);
+    barG.add(bar);
+    for (const bx of [-0.25, 0.25]) {
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.014, 0.06, 8).rotateX(Math.PI / 2), mats.brushedBrass);
+      post.position.set(bx, 0, -0.03);
+      barG.add(post);
+    }
+    const drapedTowel = new THREE.Mesh(new RoundedBoxGeometry(0.38, 0.54, 0.036, 3, 0.014), acc.towelCream);
+    drapedTowel.position.set(0, -0.25, 0.012);
+    drapedTowel.castShadow = true;
+    barG.add(drapedTowel);
+    root.add(barG);
+  };
+
   // --- EN-SUITE BATH 4 (x = -12.52..-8.98, z = 0.93..2.63 on G; door D16 at x = -11.244) ---
   const b4Vanity = createBathVanity(mats, acc, 1.32, false);
   b4Vanity.position.set(-9.82, G, 1.24);
@@ -3921,6 +4033,7 @@ export function buildFurniture(scene: THREE.Scene, mats: MaterialLibrary): Furni
   b4Shower.position.set(-9.52, G, 2.15);
   b4Shower.rotation.y = Math.PI;
   root.add(b4Shower);
+  addGuestBathFinishes(-10.45, 2.15, -12.42, 1.82, Math.PI / 2);
 
   // --- EN-SUITE BATH 5 (x = -8.82..-5.28, z = 0.93..2.63 on G; door D16 at x = -6.544) ---
   const b5Vanity = createBathVanity(mats, acc, 1.32, false);
@@ -3930,14 +4043,12 @@ export function buildFurniture(scene: THREE.Scene, mats: MaterialLibrary): Furni
   b5Shower.position.set(-8.28, G, 2.15);
   b5Shower.rotation.y = Math.PI;
   root.add(b5Shower);
+  addGuestBathFinishes(-7.35, 2.15, -5.38, 1.82, -Math.PI / 2);
 
   // --- GUEST SUITE 16 (x = -22.2..-14.5, z = -3.5..5.9 on G) ---
-  const g16Rug = new THREE.Mesh(new RoundedBoxGeometry(3.6, 0.02, 3.3, 2, 0.008), mats.seagrassRug);
-  g16Rug.position.set(-18.2, G + 0.01, -0.95);
-  g16Rug.receiveShadow = true;
-  root.add(g16Rug);
+  addStitchedSeagrassRug(-18.2, G, -0.95, 3.55, 3.25);
 
-  // Architectural slatted koa backdrop screen behind Guest Suite 16 king bed
+  // Architectural slatted koa backdrop screen behind Guest Suite 16 king bed (2.65 m < 2.69 m gypsum ceiling)
   const g16Screen = new THREE.Group();
   g16Screen.position.set(-18.2, G, 0.52);
   for (let i = -8; i <= 8; i++) {
@@ -3952,24 +4063,28 @@ export function buildFurniture(scene: THREE.Scene, mats: MaterialLibrary): Furni
   g16Bed.position.set(-18.2, G, -0.68);
   root.add(g16Bed);
 
-  for (const nx of [-19.65, -16.75]) {
-    const ns = createFloatingNightstand(mats, 0.54);
+  for (const [idx, nx] of [-19.65, -16.75].entries()) {
+    const ns = createFloatingNightstand(mats, 0.56);
     ns.position.set(nx, G, 0.25);
     root.add(ns);
-    const tl = createTableLamp(mats, acc, 0.95);
-    tl.position.set(nx, G + 0.55, 0.25);
+    const tl = createTableLamp(mats, acc, 0.76);
+    tl.position.set(nx + (idx === 0 ? -0.10 : 0.10), G + 0.55, 0.26);
     root.add(tl);
+    if (idx === 0) {
+      const bk1 = new THREE.Mesh(new THREE.BoxGeometry(0.21, 0.024, 0.15), acc.ceramicIvory);
+      bk1.position.set(nx + 0.10, G + 0.562, 0.22);
+      root.add(bk1);
+    } else {
+      const bud = createCeramicVase(acc.ceramicTeal, 0.40);
+      bud.position.set(nx - 0.10, G + 0.55, 0.22);
+      root.add(bud);
+    }
   }
-  // Woven end-of-bed bench in Guest Suite 16
-  const g16Bench = new THREE.Mesh(new RoundedBoxGeometry(1.55, 0.08, 0.44, 2, 0.02), mats.seagrassRug);
-  g16Bench.position.set(-18.2, G + 0.42, -2.18);
-  g16Bench.castShadow = true;
-  root.add(g16Bench);
-  for (const bx of [-18.82, -17.58]) {
-    const bl = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.4, 0.38), mats.interiorWood);
-    bl.position.set(bx, G + 0.2, -2.18);
-    root.add(bl);
-  }
+  // Sculpted honey-teak & oatmeal-linen end-of-bed bench + ceiling fan in Guest Suite 16
+  addSculptedTeakBench(-18.2, G, -2.18, 1.62);
+  const g16Fan = createCeilingFan(mats, -18.2, G + 2.68, -1.05);
+  root.add(g16Fan);
+  fans.push(g16Fan);
 
   // Guest Suite 16 south window lounge nook (near W12 south windows, clear of D23 slider at x = -14.29)
   const g16NookRug = new THREE.Mesh(new RoundedBoxGeometry(2.8, 0.018, 1.9, 2, 0.008), mats.seagrassRug);
@@ -4008,6 +4123,7 @@ export function buildFurniture(scene: THREE.Scene, mats: MaterialLibrary): Furni
   g16Vanity.position.set(-21.9, G, 1.52);
   g16Vanity.rotation.y = Math.PI / 2;
   root.add(g16Vanity);
+  addGuestBathFinishes(-20.65, -0.15, -22.12, 2.65, Math.PI / 2);
 
   // --- HALL 17 (x = -12.8..-2.8, z = 2.72..3.93 on G) — Seagrass Runner, Coastal Art & Brass Sconces ---
   const hallRunner = new THREE.Mesh(new RoundedBoxGeometry(9.2, 0.015, 0.76, 2, 0.006), mats.seagrassRug);
@@ -5313,68 +5429,105 @@ export function buildFurniture(scene: THREE.Scene, mats: MaterialLibrary): Furni
   bbqGroup.add(cutBoard);
   root.add(bbqGroup);
 
-  // Teak & Brushed-Stainless Velzyland Outdoor Beach-Return Rinse Shower beside Beach Stair top landing (x = 19.65, z = -14.85)
+  // Round 31: Teak & Brushed-Bronze Velzyland Outdoor Beach-Return Rinse Shower beside Beach Stair top landing (x = 19.65, z = -14.85)
   const shwGroup = new THREE.Group();
   shwGroup.position.set(19.65, F, -14.85);
-  // River-pebble basalt drain pad
-  const drainPad = new THREE.Mesh(new RoundedBoxGeometry(0.95, 0.04, 0.95, 2, 0.015), mats.basaltRock);
-  drainPad.position.y = 0.02;
+  // River-pebble basalt drain pad + slatted honey-teak duckboard mat cleanly seated above drain pad (zero z-fighting)
+  const drainPad = new THREE.Mesh(new RoundedBoxGeometry(1.02, 0.036, 1.02, 2, 0.012), mats.basaltRock);
+  drainPad.position.y = 0.018;
   drainPad.receiveShadow = true;
   shwGroup.add(drainPad);
-  // Vertical teak privacy screen slats on east edge
-  for (let i = 0; i < 6; i++) {
-    const slat = new THREE.Mesh(new THREE.BoxGeometry(0.05, 2.15, 0.11), mats.teakDeck);
-    slat.position.set(0.42, 1.075, -0.35 + i * 0.14);
+  for (const bz of [-0.32, 0.0, 0.32]) {
+    const batten = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.014, 0.042), mats.bronzeMetal);
+    batten.position.set(0, 0.043, bz);
+    shwGroup.add(batten);
+  }
+  for (let s = 0; s < 8; s++) {
+    const duckSlat = new THREE.Mesh(new RoundedBoxGeometry(0.088, 0.020, 0.86, 2, 0.005), mats.teakDeck);
+    duckSlat.position.set(-0.365 + s * 0.104, 0.060, 0);
+    duckSlat.castShadow = true;
+    duckSlat.receiveShadow = true;
+    shwGroup.add(duckSlat);
+  }
+  // Vertical cedar/teak privacy screen slats on east edge with recessed soap niche & bronze towel hook
+  for (let i = 0; i < 7; i++) {
+    const slat = new THREE.Mesh(new THREE.BoxGeometry(0.052, 2.22, 0.115), mats.teakDeck);
+    slat.position.set(0.45, 1.11, -0.40 + i * 0.135);
     slat.castShadow = true;
+    slat.receiveShadow = true;
     shwGroup.add(slat);
   }
-  // Brushed-stainless shower riser, arm & rain showerhead
-  const riser = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 2.12, 10), mats.stainlessSteel);
-  riser.position.set(0.34, 1.06, 0.0);
+  const soapShelf = new THREE.Mesh(new RoundedBoxGeometry(0.14, 0.026, 0.32, 2, 0.006), mats.teakDeck);
+  soapShelf.position.set(0.36, 1.24, -0.26);
+  shwGroup.add(soapShelf);
+  const soapBottle = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.030, 0.14, 12), acc.ceramicIvory);
+  soapBottle.position.set(0.36, 1.32, -0.28);
+  shwGroup.add(soapBottle);
+  // Draped coastal-linen beach towel on brushed-bronze hook
+  const towelHook = new THREE.Mesh(new THREE.CylinderGeometry(0.010, 0.010, 0.07, 8).rotateZ(Math.PI / 2), mats.bronzeMetal);
+  towelHook.position.set(0.39, 1.56, 0.34);
+  shwGroup.add(towelHook);
+  const beachTowel = new THREE.Mesh(new RoundedBoxGeometry(0.045, 0.68, 0.24, 3, 0.016), acc.towelCream);
+  beachTowel.position.set(0.36, 1.22, 0.34);
+  beachTowel.castShadow = true;
+  shwGroup.add(beachTowel);
+  // Brushed-bronze rainfall shower riser, overhead curved arm, wide rainfall head, thermostatic valve & lower foot-rinse spigot
+  const riser = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 2.18, 12), mats.bronzeMetal);
+  riser.position.set(0.36, 1.09, 0.0);
   shwGroup.add(riser);
-  const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.42, 10), mats.stainlessSteel);
+  const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.44, 12), mats.bronzeMetal);
   arm.rotation.z = Math.PI / 2;
-  arm.position.set(0.14, 2.08, 0.0);
+  arm.position.set(0.15, 2.14, 0.0);
   shwGroup.add(arm);
-  const head = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.12, 0.028, 16), mats.stainlessSteel);
-  head.position.set(-0.04, 2.04, 0.0);
+  const head = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.14, 0.024, 20), mats.bronzeMetal);
+  head.position.set(-0.04, 2.09, 0.0);
   shwGroup.add(head);
-  const mixer = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.04, 12), mats.stainlessSteel);
+  const headRim = new THREE.Mesh(new THREE.CylinderGeometry(0.125, 0.125, 0.006, 20), mats.brushedBrass);
+  headRim.position.set(-0.04, 2.075, 0.0);
+  shwGroup.add(headRim);
+  const mixer = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.052, 0.036, 14), mats.bronzeMetal);
   mixer.rotation.z = Math.PI / 2;
-  mixer.position.set(0.31, 1.12, 0.0);
+  mixer.position.set(0.33, 1.12, 0.0);
   shwGroup.add(mixer);
+  const mixerLever = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.09, 0.016), mats.brushedBrass);
+  mixerLever.position.set(0.30, 1.15, 0.0);
+  shwGroup.add(mixerLever);
+  const footSpigot = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.011, 0.14, 10).rotateZ(Math.PI / 2), mats.bronzeMetal);
+  footSpigot.position.set(0.29, 0.46, 0.0);
+  shwGroup.add(footSpigot);
   root.add(shwGroup);
 
   // =========================================================================
-  // 11. GROUND LEVEL (y = 0.0) — VELZYLAND SURFBOARD & BEACH-GEAR ALCOVE (A002)
-  //     Sheltered seaward coral-stone breezeway wall under Guest Wing (x = -8.0, z = -0.34)
+  // 11. GROUND LEVEL (y = 0.0) — VELZYLAND SURFBOARD & COASTAL SHOWER ALCOVE (A002)
+  //     Sheltered seaward coral-stone breezeway wall under Guest Wing (x = -8.0, z = -0.34, clear of all walk paths)
   // =========================================================================
   const surfAlcove = new THREE.Group();
   surfAlcove.position.set(-8.0, 0.0, -0.34);
 
-  // Horizontal teak 2-board wall rack brackets
-  for (const rx of [-0.72, 0.72]) {
-    const vBar = new THREE.Mesh(new THREE.BoxGeometry(0.06, 1.18, 0.05), mats.teakDeck);
-    vBar.position.set(rx, 1.52, 0.04);
+  // Horizontal teak 3-board wall rack brackets
+  for (const rx of [-0.78, 0.78]) {
+    const vBar = new THREE.Mesh(new THREE.BoxGeometry(0.06, 1.56, 0.05), mats.teakDeck);
+    vBar.position.set(rx, 1.62, 0.04);
     vBar.castShadow = true;
     surfAlcove.add(vBar);
-    for (const ry of [1.24, 1.76]) {
+    for (const ry of [1.06, 1.56, 2.06]) {
       const peg = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.045, 0.34), mats.teakDeck);
       peg.position.set(rx, ry, -0.14);
       peg.castShadow = true;
       surfAlcove.add(peg);
     }
   }
-  // 2 Sculpted Horizontal North Shore Surfboards (classic 9'0" balsa-stringer longboard + 6'4" teal shortboard)
+  // 3 Sculpted Horizontal North Shore Surfboards (9'0" balsa-stringer longboard, 7'2" redwood mid-length, 6'4" teal shortboard)
   const wallBoards: [number, number, number, number][] = [
-    [1.82, 2.74, 0xf3d478, 0x4b2f19], // Classic golden honey single-fin longboard
-    [1.30, 1.94, 0xf5f9fa, 0x1b8a99], // Crisp white + North Shore turquoise performance shortboard
+    [2.12, 2.74, 0xf3d478, 0x4b2f19], // Classic golden honey single-fin longboard
+    [1.62, 2.22, 0xd89f68, 0x623118], // Shaped redwood/cedar stringer North Shore mid-length gun
+    [1.12, 1.94, 0xf5f9fa, 0x1b8a99], // Crisp white + North Shore turquoise epoxy shortboard
   ];
   for (const [by, bLen, hexMain, hexStripe] of wallBoards) {
     const bg = new THREE.Group();
     bg.position.set(0, by, -0.16);
-    const bGeo = new THREE.SphereGeometry(0.25, 16, 16);
-    bGeo.scale(bLen / 0.50, 1.0, 0.16);
+    const bGeo = new THREE.SphereGeometry(0.24, 16, 16);
+    bGeo.scale(bLen / 0.48, 1.0, 0.16);
     const bMat = new THREE.MeshPhysicalMaterial({
       color: hexMain,
       roughness: 0.16,
@@ -5386,12 +5539,12 @@ export function buildFurniture(scene: THREE.Scene, mats: MaterialLibrary): Furni
     bMesh.castShadow = true;
     bg.add(bMesh);
     const bStripe = new THREE.Mesh(
-      new THREE.BoxGeometry(bLen * 0.86, 0.042, 0.092),
+      new THREE.BoxGeometry(bLen * 0.86, 0.040, 0.088),
       new THREE.MeshStandardMaterial({ color: hexStripe, roughness: 0.28 })
     );
     bg.add(bStripe);
     const bFin = new THREE.Mesh(
-      new THREE.ConeGeometry(0.075, 0.19, 4),
+      new THREE.ConeGeometry(0.072, 0.18, 4),
       new THREE.MeshStandardMaterial({ color: hexStripe, roughness: 0.32 })
     );
     bFin.position.set(bLen * 0.34, 0, -0.10);
@@ -5425,6 +5578,40 @@ export function buildFurniture(scene: THREE.Scene, mats: MaterialLibrary): Furni
     towel.rotation.z = tx * 1.4;
     surfAlcove.add(towel);
   }
+
+  // Round 31: Ground-level coastal rinse shower & slatted teak duckboard mat tucked beside surfboard alcove (x = +2.15 local -> world x = -5.85, z = -0.34)
+  const gShw = new THREE.Group();
+  gShw.position.set(2.15, 0.0, -0.02);
+  for (const bx of [-0.36, 0.0, 0.36]) {
+    const batten = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.014, 0.66), mats.bronzeMetal);
+    batten.position.set(bx, 0.008, -0.44);
+    gShw.add(batten);
+  }
+  for (let s = 0; s < 7; s++) {
+    const slat = new THREE.Mesh(new RoundedBoxGeometry(0.92, 0.018, 0.082, 2, 0.005), mats.teakDeck);
+    slat.position.set(0, 0.024, -0.14 - s * 0.098);
+    slat.castShadow = true;
+    slat.receiveShadow = true;
+    gShw.add(slat);
+  }
+  // Wall-mounted brushed-bronze rainfall riser, overhead arm, wide head & thermostatic valve
+  const gRiser = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 2.08, 12), mats.bronzeMetal);
+  gRiser.position.set(0, 1.12, -0.04);
+  gShw.add(gRiser);
+  const gArm = new THREE.Mesh(new THREE.CylinderGeometry(0.013, 0.013, 0.38, 12), mats.bronzeMetal);
+  gArm.rotation.x = Math.PI / 2;
+  gArm.position.set(0, 2.14, -0.22);
+  gShw.add(gArm);
+  const gHead = new THREE.Mesh(new THREE.CylinderGeometry(0.115, 0.125, 0.022, 18), mats.bronzeMetal);
+  gHead.position.set(0, 2.10, -0.40);
+  gShw.add(gHead);
+  const gValve = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.048, 0.032, 14).rotateX(Math.PI / 2), mats.bronzeMetal);
+  gValve.position.set(0, 1.14, -0.06);
+  gShw.add(gValve);
+  const gFoot = new THREE.Mesh(new THREE.CylinderGeometry(0.010, 0.010, 0.12, 10).rotateX(Math.PI / 2), mats.bronzeMetal);
+  gFoot.position.set(0, 0.44, -0.10);
+  gShw.add(gFoot);
+  surfAlcove.add(gShw);
   root.add(surfAlcove);
 
   scene.add(root);

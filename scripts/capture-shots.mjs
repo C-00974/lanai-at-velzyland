@@ -160,6 +160,7 @@ await cdp('Runtime.evaluate', { expression: 'window.__LANAI__.setCompare(null);'
 const r30Shots = [
   { key: 'primarySuite33', file: '11-primary-suite-33.png', time: 'midday' },
   { key: 'study32', file: '12-study-32.png', time: 'midday' },
+  { key: 'guestSuite14', file: '13-guest-suite-14.png', time: 'midday' },
   { key: 'sunsetVelzyland', file: '10-sunset-velzyland.png', time: 'golden' },
 ];
 for (const rs of r30Shots) {

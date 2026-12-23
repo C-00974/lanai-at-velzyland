@@ -219,8 +219,10 @@ export function initUI(
     fpSvg.appendChild(oceanTxt);
 
     if (currentLevel === 'main') {
-      // Pool
-      fpSvg.appendChild(svgEl('rect', { x: -7.9, y: -15.1, width: 11.4, height: 3.85, rx: 0.4, fill: 'rgba(38, 198, 212, 0.42)', stroke: '#6ae8f2', 'stroke-width': 0.25 }));
+      // 75'-0" Multi-Arm Infinity Pool (Main Basin + East Arm + South Arm)
+      fpSvg.appendChild(svgEl('rect', { x: -9.8, y: -17.6, width: 16.5, height: 3.8, rx: 0.4, fill: 'rgba(38, 198, 212, 0.42)', stroke: '#6ae8f2', 'stroke-width': 0.25 }));
+      fpSvg.appendChild(svgEl('rect', { x: 6.7, y: -16.8, width: 5.8, height: 3.0, rx: 0.3, fill: 'rgba(38, 198, 212, 0.38)', stroke: '#6ae8f2', 'stroke-width': 0.22 }));
+      fpSvg.appendChild(svgEl('rect', { x: -11.4, y: -13.8, width: 3.3, height: 5.6, rx: 0.3, fill: 'rgba(38, 198, 212, 0.38)', stroke: '#6ae8f2', 'stroke-width': 0.22 }));
       // Lanai Deck
       fpSvg.appendChild(svgEl('rect', { x: -2.1, y: -11.3, width: 21.8, height: 5.2, fill: 'rgba(182, 130, 78, 0.35)', stroke: '#c79a63', 'stroke-width': 0.25 }));
       // Main Ocean Bays

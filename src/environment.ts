@@ -3032,6 +3032,14 @@ export function buildEnvironment(
   // Primary Bedroom 33 bedside reading glow & Upper Study 32 warm brass desk lamp wash
   addArchLight(12.60, LEVELS.UPPER + 1.38, -0.82, 0xffc676, 3.6, 8.5);
   addArchLight(8.15, LEVELS.UPPER + 1.25, -3.35, 0xffc878, 3.2, 7.5);
+  // Round 31: Guest Wing Suites 14, 15, 16 & Hall 17 warm 2700K bedside/sconce accent pools (wired into smooth twilight ramp)
+  addArchLight(-10.75, LEVELS.GUEST + 1.38, 0.12, 0xffc676, 3.2, 7.5);
+  addArchLight(-7.05, LEVELS.GUEST + 1.38, 0.12, 0xffc676, 3.2, 7.5);
+  addArchLight(-18.20, LEVELS.GUEST + 1.42, -0.15, 0xffc676, 3.4, 8.5);
+  addArchLight(-7.80, LEVELS.GUEST + 1.95, 3.32, 0xffc878, 2.4, 8.5);
+  // Outdoor Beach Rinse Shower & Ground Surf Alcove subtle 2700K twilight accents
+  addArchLight(19.45, LEVELS.MAIN + 1.95, -14.85, 0xffc87a, 2.2, 6.0);
+  addArchLight(-7.60, 1.85, -0.78, 0xffc676, 2.4, 6.5);
   // Primary Bath 31 floating curly-koa vanity under-glow & softly elevated ceiling vanity wash (avoids direct mirror glare)
   addArchLight(16.95, LEVELS.UPPER + 0.10, 5.42, 0xffc472, 3.4, 5.5);
   addArchLight(16.95, LEVELS.UPPER + 2.42, 4.15, 0xffd59c, 2.8, 7.5);
