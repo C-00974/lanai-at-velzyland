@@ -110,6 +110,13 @@ export function initUI(
   const btnSliders = document.getElementById('btn-sliders')!;
   const btnLook = document.getElementById('btn-look')!;
   const btnFloorPlan = document.getElementById('btn-floorplan')!;
+  const btnSun = document.getElementById('btn-sun');
+  const sunPopover = document.getElementById('sun-popover');
+  const sunSlider = document.getElementById('sun-slider') as HTMLInputElement | null;
+  const sunTimeLabel = document.getElementById('sun-time-label');
+  const sunAnglesLabel = document.getElementById('sun-angles-label');
+  const compassDial = document.getElementById('compass-dial');
+  const compassReadout = document.getElementById('compass-readout');
   const btnTour = document.getElementById('btn-tour');
   const btnSound = document.getElementById('btn-sound');
   const tourCaptionEl = document.getElementById('tour-caption');
@@ -185,21 +192,72 @@ export function initUI(
     }
   }
 
-  const setActiveTimeBtn = (t: TimePreset) => {
-    currentTimePreset = t;
-    document.querySelectorAll('#time-group .btn').forEach((b) => {
-      b.classList.toggle('active', (b as HTMLElement).dataset.time === t);
+  const cardinalFromAz = (az: number) => {
+    const dirs = ['N', 'NNE', 'NE', 'ENE', 'E', 'ESE', 'SE', 'SSE', 'S', 'SSW', 'SW', 'WSW', 'W', 'WNW', 'NW', 'NNW'];
+    return dirs[Math.round((((az % 360) + 360) % 360) / 22.5) % 16];
+  };
+
+  const formatSolarHour = (hour: number) => {
+    const h24 = Math.floor(hour);
+    const mins = Math.round((hour - h24) * 60) % 60;
+    const ampm = h24 >= 12 ? 'PM' : 'AM';
+    const h12 = h24 % 12 === 0 ? 12 : h24 % 12;
+    return h12 + ':' + String(mins).padStart(2, '0') + ' ' + ampm + ' HST';
+  };
+
+  const syncSunReadout = () => {
+    const info = env.getSolarInfo();
+    if (sunSlider) sunSlider.value = info.hour.toFixed(2);
+    if (sunTimeLabel) sunTimeLabel.textContent = formatSolarHour(info.hour);
+    if (sunAnglesLabel) {
+      sunAnglesLabel.textContent = 'Alt ' + info.altDeg.toFixed(1) + '° · Az ' + Math.round(info.azDeg) + '° ' + cardinalFromAz(info.azDeg);
+    }
+    document.querySelectorAll('.sun-chip').forEach((chip) => {
+      const ch = Number((chip as HTMLElement).dataset.sunHour);
+      chip.classList.toggle('active', Math.abs(ch - info.hour) < 0.08);
     });
   };
 
-  // Time of Day buttons
-  document.querySelectorAll('#time-group .btn').forEach((el) => {
+  const setActiveTimeBtn = (t: TimePreset | null) => {
+    if (t) currentTimePreset = t;
+    document.querySelectorAll('#time-group .btn[data-time]').forEach((b) => {
+      b.classList.toggle('active', t !== null && (b as HTMLElement).dataset.time === t);
+    });
+    syncSunReadout();
+  };
+
+  // Time of Day preset buttons
+  document.querySelectorAll('#time-group .btn[data-time]').forEach((el) => {
     el.addEventListener('click', () => {
       const t = (el as HTMLElement).dataset.time as TimePreset;
       env.applyTimePreset(t);
       setActiveTimeBtn(t);
     });
   });
+
+  // Round 37: Collapsible True-North Solar Scrubber popover
+  if (btnSun && sunPopover) {
+    btnSun.addEventListener('click', () => {
+      const isOpen = sunPopover.classList.toggle('open');
+      btnSun.classList.toggle('active', isOpen);
+      if (isOpen) syncSunReadout();
+    });
+  }
+  if (sunSlider) {
+    sunSlider.addEventListener('input', () => {
+      const hr = Number(sunSlider.value);
+      const info = env.setSolarHour(hr);
+      setActiveTimeBtn(info.preset);
+    });
+  }
+  document.querySelectorAll('.sun-chip').forEach((chip) => {
+    chip.addEventListener('click', () => {
+      const hr = Number((chip as HTMLElement).dataset.sunHour);
+      const info = env.setSolarHour(hr);
+      setActiveTimeBtn(info.preset);
+    });
+  });
+  syncSunReadout();
 
   // View Mode buttons
   const setActiveModeBtn = (m: ViewMode) => {
@@ -218,12 +276,17 @@ export function initUI(
     });
   });
 
-  // Sliders Open / Closed toggle
+  // Sliders Open / Closed toggle (animated telescoping pocketing multi-slide glass walls)
   btnSliders.addEventListener('click', () => {
     slidersOpen = !slidersOpen;
     house.setSlidersOpen(slidersOpen);
     btnSliders.textContent = slidersOpen ? 'Sliders: Open' : 'Sliders: Closed';
     btnSliders.classList.toggle('active', slidersOpen);
+    showToast(
+      slidersOpen
+        ? 'Oceanfront Multi-Slide Glass Walls — Retracting into architectural pockets'
+        : 'Oceanfront Multi-Slide Glass Walls — Gliding closed across hurricane tracks'
+    );
   });
 
   // Direct Look / Drag-Pan toggle
@@ -581,10 +644,21 @@ export function initUI(
   }
 
   function updateFloorPlanCursor() {
-    if (!camMarker) return;
     const st = nav.getCameraState();
-    const deg = -(st.yaw * 180) / Math.PI;
-    camMarker.setAttribute('transform', 'translate(' + st.x.toFixed(2) + ' ' + st.z.toFixed(2) + ') rotate(' + deg.toFixed(1) + ')');
+    const yawDeg = (st.yaw * 180) / Math.PI;
+    if (camMarker) {
+      camMarker.setAttribute('transform', 'translate(' + st.x.toFixed(2) + ' ' + st.z.toFixed(2) + ') rotate(' + (-yawDeg).toFixed(1) + ')');
+    }
+    // Round 37: Live True-North Compass (True North = 27.8° off +X toward -Z -> Ocean -Z = 297.8° WNW)
+    if (compassDial) {
+      const dialRot = 62.2 + yawDeg;
+      compassDial.setAttribute('transform', 'rotate(' + dialRot.toFixed(1) + ')');
+    }
+    if (compassReadout) {
+      const bearing = ((297.8 - yawDeg) % 360 + 360) % 360;
+      const degInt = Math.round(bearing) % 360;
+      compassReadout.textContent = String(degInt).padStart(3, '0') + '° ' + cardinalFromAz(bearing);
+    }
   }
 
   renderFloorPlan();

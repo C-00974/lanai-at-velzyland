@@ -2,15 +2,22 @@ import * as THREE from 'three';
 import { LEVELS, TimePreset } from './constants';
 import { MaterialLibrary, createCloudTexture } from './textures';
 
+export interface SolarInfo {
+  hour: number;
+  altDeg: number;
+  azDeg: number;
+  preset: TimePreset | null;
+}
+
 export interface EnvironmentSystem {
   applyTimePreset: (preset: TimePreset) => void;
   setTimeBlend: (from: TimePreset, to: TimePreset, t: number) => void;
+  setSolarHour: (hour: number) => SolarInfo;
+  getSolarInfo: () => SolarInfo;
   update: (elapsed: number) => void;
 }
 
-const TIME_CONFIGS: Record<
-  TimePreset,
-  {
+interface SolarPaletteConfig {
     solarHour: number;
     elevation: number;
     azimuth: number;
@@ -34,8 +41,9 @@ const TIME_CONFIGS: Record<
     cloudShadow: number;
     cloudOpacity: number;
     neighborGlow: number;
-  }
-> = {
+}
+
+const TIME_CONFIGS: Record<TimePreset, SolarPaletteConfig> = {
   midday: {
     solarHour: 15.2,
     elevation: 50.4,
@@ -112,6 +120,89 @@ const TIME_CONFIGS: Record<
     neighborGlow: 2.45,
   },
 };
+
+// Continuous True-North Pupukea (21.65° N) solar stops from 06:00 Sunrise through 19:00 Blue Hour
+// Preserves exact TIME_CONFIGS parity at Midday (15.2), Golden Hour (18.35), and Blue Hour (18.92)
+const SOLAR_STOPS: SolarPaletteConfig[] = [
+  {
+    solarHour: 6.0,
+    elevation: 2.1,
+    azimuth: 71,
+    sunColor: 0xff9f68,
+    sunIntensity: 1.45,
+    hemiSky: 0xd99e8e,
+    hemiGround: 0x5c463c,
+    hemiIntensity: 0.48,
+    fogColor: 0xdba896,
+    fogDensity: 0.00205,
+    exposure: 0.96,
+    interiorGlow: 1.48,
+    oceanDeep: [0.025, 0.11, 0.27],
+    oceanShallow: [0.10, 0.46, 0.54],
+    oceanReef: [0.035, 0.19, 0.25],
+    skyZenith: [0.14, 0.23, 0.49],
+    skyHorizon: [0.96, 0.66, 0.49],
+    skyGround: [0.44, 0.36, 0.35],
+    cloudLit: 0xffd7bd,
+    cloudRim: 0xff9766,
+    cloudShadow: 0x726485,
+    cloudOpacity: 0.80,
+    neighborGlow: 1.15,
+  },
+  {
+    solarHour: 8.5,
+    elevation: 35.8,
+    azimuth: 80,
+    sunColor: 0xfff2d8,
+    sunIntensity: 2.28,
+    hemiSky: 0x7ec5f2,
+    hemiGround: 0x8e6d48,
+    hemiIntensity: 0.39,
+    fogColor: 0xc2e2f4,
+    fogDensity: 0.00162,
+    exposure: 0.92,
+    interiorGlow: 0.72,
+    oceanDeep: [0.016, 0.165, 0.41],
+    oceanShallow: [0.075, 0.67, 0.72],
+    oceanReef: [0.03, 0.25, 0.30],
+    skyZenith: [0.11, 0.42, 0.75],
+    skyHorizon: [0.68, 0.85, 0.96],
+    skyGround: [0.45, 0.57, 0.65],
+    cloudLit: 0xffffff,
+    cloudRim: 0xfff6e6,
+    cloudShadow: 0x99b7cf,
+    cloudOpacity: 0.82,
+    neighborGlow: 0.18,
+  },
+  TIME_CONFIGS.midday,
+  TIME_CONFIGS.golden,
+  TIME_CONFIGS.bluehour,
+  {
+    solarHour: 19.0,
+    elevation: -1.5,
+    azimuth: -100,
+    sunColor: 0xf06c4c,
+    sunIntensity: 0.52,
+    hemiSky: 0x3a518a,
+    hemiGround: 0x2b201e,
+    hemiIntensity: 0.46,
+    fogColor: 0x222a4a,
+    fogDensity: 0.00265,
+    exposure: 1.03,
+    interiorGlow: 3.35,
+    oceanDeep: [0.008, 0.045, 0.145],
+    oceanShallow: [0.028, 0.17, 0.29],
+    oceanReef: [0.012, 0.075, 0.145],
+    skyZenith: [0.028, 0.065, 0.205],
+    skyHorizon: [0.48, 0.26, 0.36],
+    skyGround: [0.10, 0.11, 0.20],
+    cloudLit: 0xa87680,
+    cloudRim: 0xf07850,
+    cloudShadow: 0x262646,
+    cloudOpacity: 0.64,
+    neighborGlow: 2.65,
+  },
+];
 
 function createCoconutPalm(
   height: number,
@@ -4731,8 +4822,11 @@ export function buildEnvironment(
     });
   }
 
-  // Round 27: Permit A001 True North (27.8° off +X toward -Z sea) solar azimuth & Pupukea (21.65° N) ocean-sunset math
-  function computeTrueNorthSunVec(solarHour: number, out: THREE.Vector3) {
+  // Round 27/37: Permit A001 True North (27.8° off +X toward -Z sea) solar azimuth & Pupukea (21.65° N) ocean-sunset math
+  let currentSolarInfo: SolarInfo = { hour: 15.2, altDeg: 50.4, azDeg: 294, preset: 'midday' };
+  let lastScrubPmremBucket = -1;
+
+  function computeTrueNorthSunVec(solarHour: number, out: THREE.Vector3): { altDeg: number; azDeg: number } {
     const NORTH = (27.8 * Math.PI) / 180;
     const NX = Math.cos(NORTH), NZ = -Math.sin(NORTH);
     const EX = Math.sin(NORTH), EZ = Math.cos(NORTH);
@@ -4749,11 +4843,16 @@ export function buildEnvironment(
     const n = Math.cos(az) * Math.cos(alt);
     const e = Math.sin(az) * Math.cos(alt);
     out.set(NX * n + EX * e, Math.sin(alt), NZ * n + EZ * e).normalize();
+    const altDeg = (alt * 180) / Math.PI;
+    const azDeg = (((az * 180) / Math.PI) % 360 + 360) % 360;
+    return { altDeg, azDeg };
   }
 
   function applyTimePreset(preset: TimePreset) {
     const cfg = TIME_CONFIGS[preset];
-    computeTrueNorthSunVec(cfg.solarHour, sunVec);
+    const { altDeg, azDeg } = computeTrueNorthSunVec(cfg.solarHour, sunVec);
+    currentSolarInfo = { hour: cfg.solarHour, altDeg, azDeg, preset };
+    lastScrubPmremBucket = -1;
 
     skyUniforms.uZenith.value.setRGB(...cfg.skyZenith);
     skyUniforms.uHorizon.value.setRGB(...cfg.skyHorizon);
@@ -4998,7 +5097,149 @@ export function buildEnvironment(
     }
   }
 
-  return { applyTimePreset, setTimeBlend, update };
+  function setSolarHour(rawHour: number): SolarInfo {
+    const hour = THREE.MathUtils.clamp(rawHour, 6.0, 19.0);
+    // Exact preset snap parity when within 0.015 hr of Midday, Golden Hour, or Blue Hour
+    if (Math.abs(hour - TIME_CONFIGS.midday.solarHour) < 0.015) {
+      applyTimePreset('midday');
+      return currentSolarInfo;
+    }
+    if (Math.abs(hour - TIME_CONFIGS.golden.solarHour) < 0.015) {
+      applyTimePreset('golden');
+      return currentSolarInfo;
+    }
+    if (Math.abs(hour - TIME_CONFIGS.bluehour.solarHour) < 0.015) {
+      applyTimePreset('bluehour');
+      return currentSolarInfo;
+    }
+
+    let a = SOLAR_STOPS[0];
+    let b = SOLAR_STOPS[SOLAR_STOPS.length - 1];
+    for (let i = 0; i < SOLAR_STOPS.length - 1; i++) {
+      if (hour >= SOLAR_STOPS[i].solarHour && hour <= SOLAR_STOPS[i + 1].solarHour) {
+        a = SOLAR_STOPS[i];
+        b = SOLAR_STOPS[i + 1];
+        break;
+      }
+    }
+    const span = Math.max(0.0001, b.solarHour - a.solarHour);
+    const t = THREE.MathUtils.clamp((hour - a.solarHour) / span, 0, 1);
+
+    const { altDeg, azDeg } = computeTrueNorthSunVec(hour, sunVec);
+    currentSolarInfo = { hour, altDeg, azDeg, preset: null };
+
+    skyUniforms.uZenith.value.setRGB(
+      THREE.MathUtils.lerp(a.skyZenith[0], b.skyZenith[0], t),
+      THREE.MathUtils.lerp(a.skyZenith[1], b.skyZenith[1], t),
+      THREE.MathUtils.lerp(a.skyZenith[2], b.skyZenith[2], t)
+    );
+    skyUniforms.uHorizon.value.setRGB(
+      THREE.MathUtils.lerp(a.skyHorizon[0], b.skyHorizon[0], t),
+      THREE.MathUtils.lerp(a.skyHorizon[1], b.skyHorizon[1], t),
+      THREE.MathUtils.lerp(a.skyHorizon[2], b.skyHorizon[2], t)
+    );
+    skyUniforms.uGround.value.setRGB(
+      THREE.MathUtils.lerp(a.skyGround[0], b.skyGround[0], t),
+      THREE.MathUtils.lerp(a.skyGround[1], b.skyGround[1], t),
+      THREE.MathUtils.lerp(a.skyGround[2], b.skyGround[2], t)
+    );
+    tmpColA.setHex(a.sunColor).lerp(tmpColB.setHex(b.sunColor), t);
+    skyUniforms.uSunCol.value.copy(tmpColA);
+    skyUniforms.uSunDir.value.copy(sunVec);
+
+    const sunsetFactor = THREE.MathUtils.smoothstep(22.0 - altDeg, 0.0, 20.0);
+    const twilightRamp = THREE.MathUtils.smoothstep(18.0 - altDeg, 0.0, 17.5);
+    skyUniforms.uSunsetFactor.value = sunsetFactor;
+
+    const bucket = Math.floor(hour * 3);
+    if (bucket !== lastScrubPmremBucket) {
+      lastScrubPmremBucket = bucket;
+      const skyScene = new THREE.Scene();
+      const skyClone = new THREE.Mesh(new THREE.SphereGeometry(80, 24, 16), skyMat);
+      skyScene.add(skyClone);
+      if (envRT) envRT.dispose();
+      envRT = pmrem.fromScene(skyScene, 0.04);
+      scene.environment = envRT.texture;
+    }
+
+    sunLight.position.copy(sunVec).multiplyScalar(58).add(new THREE.Vector3(2, 0, -2));
+    sunLight.color.copy(tmpColA);
+    sunLight.intensity = THREE.MathUtils.lerp(a.sunIntensity, b.sunIntensity, t);
+
+    hemiLight.color.setHex(a.hemiSky).lerp(tmpColB.setHex(b.hemiSky), t);
+    hemiLight.groundColor.setHex(a.hemiGround).lerp(tmpColB.setHex(b.hemiGround), t);
+    hemiLight.intensity = THREE.MathUtils.lerp(a.hemiIntensity, b.hemiIntensity, t);
+
+    fog.color.setHex(a.fogColor).lerp(tmpColB.setHex(b.fogColor), t);
+    fog.density = THREE.MathUtils.lerp(a.fogDensity, b.fogDensity, t);
+    renderer.toneMappingExposure = THREE.MathUtils.lerp(a.exposure, b.exposure, t);
+
+    oceanUniforms.uSunDir.value.copy(sunVec);
+    oceanUniforms.uSunColor.value.copy(tmpColA);
+    oceanUniforms.uDeepColor.value.setRGB(
+      THREE.MathUtils.lerp(a.oceanDeep[0], b.oceanDeep[0], t),
+      THREE.MathUtils.lerp(a.oceanDeep[1], b.oceanDeep[1], t),
+      THREE.MathUtils.lerp(a.oceanDeep[2], b.oceanDeep[2], t)
+    );
+    oceanUniforms.uShallowColor.value.setRGB(
+      THREE.MathUtils.lerp(a.oceanShallow[0], b.oceanShallow[0], t),
+      THREE.MathUtils.lerp(a.oceanShallow[1], b.oceanShallow[1], t),
+      THREE.MathUtils.lerp(a.oceanShallow[2], b.oceanShallow[2], t)
+    );
+    oceanUniforms.uReefColor.value.setRGB(
+      THREE.MathUtils.lerp(a.oceanReef[0], b.oceanReef[0], t),
+      THREE.MathUtils.lerp(a.oceanReef[1], b.oceanReef[1], t),
+      THREE.MathUtils.lerp(a.oceanReef[2], b.oceanReef[2], t)
+    );
+    oceanUniforms.uSkyZenith.value.copy(skyUniforms.uZenith.value);
+    oceanUniforms.uSkyHorizon.value.copy(skyUniforms.uHorizon.value);
+    oceanUniforms.uSunsetFactor.value = sunsetFactor;
+
+    cloudUniforms.uLitColor.value.setHex(a.cloudLit).lerp(tmpColB.setHex(b.cloudLit), t);
+    cloudUniforms.uRimColor.value.setHex(a.cloudRim).lerp(tmpColB.setHex(b.cloudRim), t);
+    cloudUniforms.uShadowColor.value.setHex(a.cloudShadow).lerp(tmpColB.setHex(b.cloudShadow), t);
+    cloudUniforms.uSunDir.value.copy(sunVec);
+    cloudUniforms.uOpacity.value = THREE.MathUtils.lerp(a.cloudOpacity, b.cloudOpacity, t);
+
+    neighborWindowMat.emissiveIntensity = THREE.MathUtils.lerp(a.neighborGlow, b.neighborGlow, t);
+
+    const blueHourFactor = THREE.MathUtils.smoothstep(5.5 - altDeg, 0.0, 5.5);
+    const archMult = THREE.MathUtils.lerp(0.22, 2.65, twilightRamp);
+    const bounceMult = THREE.MathUtils.lerp(1.0, 0.18, twilightRamp);
+    const coveCol = new THREE.Color(0xffdfaa).lerp(new THREE.Color(0xffb454), twilightRamp);
+    mats.coveGlow.emissive.copy(coveCol);
+    mats.coveGlow.emissiveIntensity = THREE.MathUtils.lerp(1.25, 3.45, twilightRamp);
+    const poolGlowVal = THREE.MathUtils.lerp(0.0, 1.0, twilightRamp) + blueHourFactor * 0.25;
+    poolUniforms.uPoolGlow.value = poolGlowVal;
+    poolLedLensMat.emissiveIntensity = THREE.MathUtils.lerp(0.0, 4.4, Math.min(1, twilightRamp * 0.72 + blueHourFactor * 0.45));
+    poolLedHaloMat.opacity = THREE.MathUtils.lerp(0.0, 0.42, Math.min(1, twilightRamp * 0.65 + blueHourFactor * 0.50));
+    const poolLightMult = Math.min(1.25, twilightRamp * 0.60 + blueHourFactor * 0.65);
+    for (const pl of poolUnderLights) {
+      pl.light.intensity = pl.baseIntensity * poolLightMult;
+    }
+    starMat.opacity = blueHourFactor * 0.78;
+    starField.visible = starMat.opacity > 0.01;
+    mats.aquaBacksplash.emissiveIntensity = THREE.MathUtils.lerp(0.40, 1.35, twilightRamp);
+    uplightLensMat.emissiveIntensity = THREE.MathUtils.lerp(0.45, 2.85, twilightRamp);
+    const interiorGlow = THREE.MathUtils.lerp(a.interiorGlow, b.interiorGlow, t);
+    for (const item of interiorLights) {
+      item.light.intensity = item.baseIntensity * interiorGlow;
+    }
+    for (const item of bounceLights) {
+      item.light.intensity = item.baseIntensity * bounceMult;
+    }
+    for (const item of archLights) {
+      item.light.intensity = item.baseIntensity * archMult;
+    }
+
+    return currentSolarInfo;
+  }
+
+  function getSolarInfo(): SolarInfo {
+    return currentSolarInfo;
+  }
+
+  return { applyTimePreset, setTimeBlend, setSolarHour, getSolarInfo, update };
 }
 
 // Round 33: West & South Pupukea Perimeter Landscaping Polish

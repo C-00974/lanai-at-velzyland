@@ -6,10 +6,14 @@ export interface SliderPanel {
   mesh: THREE.Object3D;
   closedPos: THREE.Vector3;
   openPos: THREE.Vector3;
+  leafIndex: number;
+  totalLeaves: number;
+  openDir: 1 | -1;
 }
 
 export interface HouseSystem {
-  setSlidersOpen: (open: boolean) => void;
+  setSlidersOpen: (open: boolean, immediate?: boolean) => void;
+  getSlidersOpen: () => boolean;
   update: (dt: number) => void;
 }
 
@@ -1000,9 +1004,28 @@ function buildSlidingDoor(
     addBox(leaf, 0.016, 0.30, 0.088, pullX, 1.05, 0, mats.brushedBrass, false, false);
     addBox(leaf, 0.018, 0.045, 0.072, pullX, 1.27, 0, mats.brushedBrass, false, false);
 
+    // Crisp dark-bronze interlocking meeting stile + stainless bottom roller carriage accents
+    addBox(leaf, 0.022, height - 0.02, 0.064, -openDir * (leafW / 2 - 0.012), height / 2, 0, mats.darkSteel, false, false);
+    addBox(leaf, 0.08, 0.018, 0.036, -leafW * 0.34, 0.018, 0, mats.stainlessSteel, false, false);
+    addBox(leaf, 0.08, 0.018, 0.036, leafW * 0.34, 0.018, 0, mats.stainlessSteel, false, false);
+
+    // Low-iron hurricane multi-slide glass panel w/ crisp sky & ocean reflection sheen
+    const sliderGlassMat = new THREE.MeshPhysicalMaterial({
+      color: 0xdff1f5,
+      roughness: 0.04,
+      metalness: 0.08,
+      transmission: 0.0,
+      transparent: true,
+      opacity: 0.28,
+      reflectivity: 0.96,
+      clearcoat: 1.0,
+      clearcoatRoughness: 0.03,
+      envMapIntensity: 1.85,
+      depthWrite: false,
+    });
     const glass = new THREE.Mesh(
       new THREE.BoxGeometry(leafW - frameT * 2 + 0.01, height - 0.16, 0.018),
-      mats.architecturalGlass
+      sliderGlassMat
     );
     glass.position.set(0, height / 2, 0);
     leaf.add(glass);
@@ -1015,6 +1038,9 @@ function buildSlidingDoor(
       mesh: leaf,
       closedPos: new THREE.Vector3(closedX, 0, zTrack),
       openPos: new THREE.Vector3(openX, 0, zTrack),
+      leafIndex: i,
+      totalLeaves: leaves,
+      openDir,
     });
   }
 
@@ -1626,12 +1652,12 @@ function buildSculptedOvalTub(parent: THREE.Object3D, mats: MaterialLibrary) {
     new THREE.Vector3(0.6, 0.88, -0.36),
     new THREE.Vector3(0.52, 0.82, -0.24),
   ];
-  // High-polish architectural satin-brass finish for foreground Primary Bath 31 freestanding tub filler
+  // Round 37: Brushed dark-bronze architectural finish for Primary Bath 31 freestanding tub filler
   const tubBrassMat = new THREE.MeshStandardMaterial({
-    color: 0xd9b36c,
-    roughness: 0.16,
-    metalness: 0.94,
-    envMapIntensity: 1.55,
+    color: 0x3b332c,
+    roughness: 0.24,
+    metalness: 0.88,
+    envMapIntensity: 1.45,
   });
   const fillerCurve = new THREE.CatmullRomCurve3(fillerPts);
   const filler = new THREE.Mesh(new THREE.TubeGeometry(fillerCurve, 28, 0.0185, 14, false), tubBrassMat);
@@ -3177,7 +3203,33 @@ export function buildHouse(scene: THREE.Scene, mats: MaterialLibrary): HouseSyst
     addBox(root, 1.38, 0.044, 0.16, 18.76, U + 0.010, bz, mats.coralStone, true, true);
     addBox(root, 1.38, 0.016, 0.035, 18.76, U - 0.018, bz + (bz < 0 ? -0.07 : 0.07), mats.bronzeMetal, false, false);
   }
-  buildCableRailing(root, 19.32, 0.0, 19.32, 6.0, U + 0.042, mats);
+  // Round 37: Cantilevered Balcony D27 Frameless Low-Iron Glass Oceanfront Guard w/ Dark-Bronze Base Shoe & Top Cap Rail
+  {
+    const gBaseY = U + 0.042;
+    const shoeH = 0.095;
+    const glassH = 0.94;
+    // Continuous dark-bronze extruded base shoe along east coping (x = 19.32, z = 0.0..6.0)
+    addBox(root, 0.068, shoeH, 6.04, 19.32, gBaseY + shoeH / 2, 3.0, mats.bronzeMetal, true, true);
+    // 3 frameless low-iron glass guard panels w/ crisp 14 mm expansion reveals & dark-bronze alignment clips
+    const panelZStarts = [0.02, 2.02, 4.02];
+    for (let p = 0; p < panelZStarts.length; p++) {
+      const pz = panelZStarts[p] + 0.985;
+      const gPane = new THREE.Mesh(new THREE.BoxGeometry(0.018, glassH, 1.97), mats.balustradeGlass);
+      gPane.position.set(19.32, gBaseY + shoeH + glassH / 2, pz);
+      root.add(gPane);
+      if (p < panelZStarts.length - 1) {
+        addBox(root, 0.036, 0.055, 0.032, 19.32, gBaseY + shoeH + glassH - 0.08, panelZStarts[p + 1] - 0.007, mats.bronzeMetal, false, false);
+      }
+    }
+    // Crisp continuous dark-bronze top cap rail
+    addBox(root, 0.048, 0.030, 6.06, 19.32, gBaseY + shoeH + glassH + 0.015, 3.0, mats.bronzeMetal, true, true);
+    // Matching south cantilevered return (z = 6.02, x = 18.22..19.32)
+    addBox(root, 1.12, shoeH, 0.068, 18.77, gBaseY + shoeH / 2, 6.02, mats.bronzeMetal, true, true);
+    const southPane = new THREE.Mesh(new THREE.BoxGeometry(1.06, glassH, 0.018), mats.balustradeGlass);
+    southPane.position.set(18.77, gBaseY + shoeH + glassH / 2, 6.02);
+    root.add(southPane);
+    addBox(root, 1.14, 0.030, 0.048, 18.77, gBaseY + shoeH + glassH + 0.015, 6.02, mats.bronzeMetal, true, true);
+  }
 
   // EXACT A019 W18: 4-Panel Sliding Window on Primary Bedroom 33 East Wall (x = 18.241)
   addBox(root, 0.28, 1.05, 5.9, 18.241, U + 0.525, -2.95, mats.coralStone);
@@ -3202,26 +3254,35 @@ export function buildHouse(scene: THREE.Scene, mats: MaterialLibrary): HouseSyst
     basin.scale.set(1.14, 1, 0.86);
     basin.position.set(vx, U + 0.885, 5.58);
     root.add(basin);
-    const drainCap = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.01, 14), mats.brushedBrass);
+    const drainCap = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.01, 14), mats.bronzeMetal);
     drainCap.position.set(vx, U + 0.892, 5.58);
     root.add(drainCap);
-    const faucet = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.018, 0.24, 10), mats.brushedBrass);
-    faucet.position.set(vx, U + 1.00, 5.84);
-    root.add(faucet);
-    const spout = new THREE.Mesh(new THREE.BoxGeometry(0.024, 0.02, 0.15), mats.brushedBrass);
-    spout.position.set(vx, U + 1.11, 5.76);
-    root.add(spout);
-    const backGlow = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.36, 0.02, 32).rotateX(Math.PI / 2), mats.coveGlow);
-    backGlow.scale.set(1, 1.38, 1);
-    backGlow.position.set(vx, U + 1.65, 5.95);
+    // Round 37: Brushed dark-bronze wall-mount vanity faucet w/ escutcheon plate, horizontal spout & lever handles
+    addBox(root, 0.21, 0.068, 0.014, vx, U + 1.08, 5.956, mats.bronzeMetal, false, false);
+    const spoutArm = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.013, 0.25, 12).rotateX(Math.PI / 2), mats.bronzeMetal);
+    spoutArm.position.set(vx, U + 1.08, 5.825);
+    root.add(spoutArm);
+    const spoutTip = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.009, 0.036, 12), mats.bronzeMetal);
+    spoutTip.position.set(vx, U + 1.062, 5.702);
+    root.add(spoutTip);
+    for (const hSide of [-0.072, 0.072]) {
+      const valveStem = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.016, 0.044, 12).rotateX(Math.PI / 2), mats.bronzeMetal);
+      valveStem.position.set(vx + hSide, U + 1.08, 5.928);
+      root.add(valveStem);
+      addBox(root, 0.046, 0.011, 0.012, vx + hSide + Math.sign(hSide) * 0.018, U + 1.08, 5.908, mats.bronzeMetal, false, false);
+    }
+    // Warm 2700K twilight-ramped backlit floating mirror halo (clean Z separation >= 14 mm, zero z-fighting)
+    const backGlow = new THREE.Mesh(new THREE.CylinderGeometry(0.375, 0.375, 0.014, 36).rotateX(Math.PI / 2), mats.coveGlow);
+    backGlow.scale.set(1, 1.39, 1);
+    backGlow.position.set(vx, U + 1.65, 5.956);
     root.add(backGlow);
-    const brassRim = new THREE.Mesh(new THREE.CylinderGeometry(0.332, 0.332, 0.022, 32).rotateX(Math.PI / 2), mats.brushedBrass);
-    brassRim.scale.set(1, 1.365, 1);
-    brassRim.position.set(vx, U + 1.65, 5.94);
-    root.add(brassRim);
-    const mirror = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 0.025, 32).rotateX(Math.PI / 2), mats.mirrorGlass);
+    const bronzeRim = new THREE.Mesh(new THREE.CylinderGeometry(0.334, 0.334, 0.020, 36).rotateX(Math.PI / 2), mats.bronzeMetal);
+    bronzeRim.scale.set(1, 1.365, 1);
+    bronzeRim.position.set(vx, U + 1.65, 5.936);
+    root.add(bronzeRim);
+    const mirror = new THREE.Mesh(new THREE.CylinderGeometry(0.320, 0.320, 0.020, 36).rotateX(Math.PI / 2), mats.mirrorGlass);
     mirror.scale.set(1, 1.355, 1);
-    mirror.position.set(vx, U + 1.65, 5.926);
+    mirror.position.set(vx, U + 1.65, 5.918);
     root.add(mirror);
   }
   // Slim brushed-brass & warm frosted-glass architectural vanity sconces flanking the oval mirrors
@@ -3238,25 +3299,74 @@ export function buildHouse(scene: THREE.Scene, mats: MaterialLibrary): HouseSyst
     }
   }
 
-  // Primary Bath 31: Frameless Glass Walk-In Rain Shower w/ Brushed-Brass Hardware & Stone Bench
+  // Round 37: Primary Bath 31 Frameless Walk-In Rain Shower — Slatted Teak Bench, Linear Brushed-Bronze Drain, Rain Head + Mixer & Lit Shampoo Niche
   addBox(root, 1.85, 0.04, 1.5, 16.92, U + 0.02, -0.8, mats.coralStone);
-  addBox(root, 1.15, 0.012, 0.06, 16.92, U + 0.045, -1.35, mats.stainlessSteel, false, false);
-  addBox(root, 0.42, 0.46, 0.95, 16.22, U + 0.25, -0.85, mats.coralStone);
+  // Recessed linear brushed-bronze floor drain (clean +8 mm vertical offset above pan -> zero z-fighting!)
+  addBox(root, 1.18, 0.008, 0.072, 16.92, U + 0.044, -1.35, mats.darkSteel, false, false);
+  addBox(root, 1.20, 0.006, 0.010, 16.92, U + 0.049, -1.384, mats.bronzeMetal, false, false);
+  addBox(root, 1.20, 0.006, 0.010, 16.92, U + 0.049, -1.316, mats.bronzeMetal, false, false);
+  for (let gd = 0; gd < 11; gd++) {
+    addBox(root, 0.068, 0.005, 0.056, 16.40 + gd * 0.104, U + 0.050, -1.35, mats.bronzeMetal, false, false);
+  }
+  // Slatted honey-teak spa shower bench on dark-bronze tubular frame
+  for (const lz of [-1.24, -0.46]) {
+    for (const lx of [16.06, 16.40]) {
+      addBox(root, 0.032, 0.41, 0.032, lx, U + 0.245, lz, mats.bronzeMetal, true, true);
+    }
+    addBox(root, 0.37, 0.028, 0.032, 16.23, U + 0.435, lz, mats.bronzeMetal, false, false);
+  }
+  for (let sl = 0; sl < 5; sl++) {
+    addBox(root, 0.064, 0.028, 0.96, 16.055 + sl * 0.088, U + 0.466, -0.85, mats.teakDeck, true, true);
+  }
+  // Frameless glass shower screen w/ brushed dark-bronze wall clamps & pull handle
   const showerGlass = new THREE.Mesh(new THREE.BoxGeometry(1.45, 2.38, 0.018), mats.balustradeGlass);
   showerGlass.position.set(16.72, U + 1.2, -0.04);
   root.add(showerGlass);
   for (const cy of [0.35, 2.05]) {
-    addBox(root, 0.055, 0.065, 0.045, 15.98, U + cy, -0.04, mats.brushedBrass, false, false);
+    addBox(root, 0.055, 0.065, 0.045, 15.98, U + cy, -0.04, mats.bronzeMetal, false, false);
   }
-  const showerPull = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.011, 0.46, 10), mats.brushedBrass);
+  const showerPull = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.011, 0.46, 10), mats.bronzeMetal);
   showerPull.position.set(17.32, U + 1.08, -0.01);
   root.add(showerPull);
-  const rainHead = new THREE.Mesh(new THREE.CylinderGeometry(0.20, 0.20, 0.025, 20), mats.brushedBrass);
+  // Wide brushed dark-bronze ceiling rainfall showerhead
+  const rainHead = new THREE.Mesh(new THREE.CylinderGeometry(0.21, 0.21, 0.022, 24), mats.bronzeMetal);
   rainHead.position.set(16.95, U + 2.34, -0.8);
   root.add(rainHead);
-  const rainStem = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.16, 10), mats.brushedBrass);
+  const rainStem = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.16, 10), mats.bronzeMetal);
   rainStem.position.set(16.95, U + 2.42, -0.8);
   root.add(rainStem);
+  // Wall-mount dark-bronze thermostatic mixer valve, diverter dial & handheld wand slide bar on west shower wall (x = 15.97)
+  addBox(root, 0.016, 0.26, 0.11, 15.97, U + 1.16, -0.78, mats.bronzeMetal, false, false);
+  for (const vy of [U + 1.22, U + 1.10]) {
+    const dial = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.026, 0.032, 16).rotateZ(Math.PI / 2), mats.bronzeMetal);
+    dial.position.set(15.995, vy, -0.78);
+    root.add(dial);
+  }
+  const slideBar = new THREE.Mesh(new THREE.CylinderGeometry(0.010, 0.010, 0.72, 10), mats.bronzeMetal);
+  slideBar.position.set(16.02, U + 1.48, -0.58);
+  root.add(slideBar);
+  const shwWand = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.010, 0.20, 12), mats.bronzeMetal);
+  shwWand.position.set(16.045, U + 1.56, -0.58);
+  shwWand.rotation.z = -0.18;
+  root.add(shwWand);
+  // Recessed lit honed-marble / coral shampoo niche w/ 2700K LED top strip & apothecary bottles (x = 15.97, z = -1.24)
+  addBox(root, 0.026, 0.38, 0.52, 15.975, U + 1.42, -1.24, mats.quartzite, false, true);
+  addBox(root, 0.036, 0.018, 0.54, 15.982, U + 1.615, -1.24, mats.bronzeMetal, false, false);
+  addBox(root, 0.036, 0.018, 0.54, 15.982, U + 1.225, -1.24, mats.bronzeMetal, false, false);
+  addBox(root, 0.036, 0.40, 0.018, 15.982, U + 1.42, -1.505, mats.bronzeMetal, false, false);
+  addBox(root, 0.036, 0.40, 0.018, 15.982, U + 1.42, -0.975, mats.bronzeMetal, false, false);
+  addBox(root, 0.016, 0.012, 0.48, 15.992, U + 1.595, -1.24, mats.coveGlow, false, false);
+  const amberBottleMat = new THREE.MeshStandardMaterial({ color: 0x6e3a18, roughness: 0.16, metalness: 0.12 });
+  for (let b = 0; b < 3; b++) {
+    const bz = -1.36 + b * 0.12;
+    const bh = b === 1 ? 0.17 : 0.14;
+    const bottle = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.028, bh, 14), b === 2 ? mats.tubPorcelain : amberBottleMat);
+    bottle.position.set(16.01, U + 1.235 + bh / 2, bz);
+    root.add(bottle);
+    const pump = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.010, 0.032, 10), mats.bronzeMetal);
+    pump.position.set(16.01, U + 1.235 + bh + 0.016, bz);
+    root.add(pump);
+  }
 
   // Full-Height Cedar Bookcase near x = 8.466 on Second Level (matches Levy_Stairs_View2!, capped cleanly at 8'-2" GYP ceiling)
   addBox(root, 0.42, 2.48, 3.6, 8.466, U + 1.24, 4.1, mats.cedarTG);
@@ -3322,22 +3432,42 @@ export function buildHouse(scene: THREE.Scene, mats: MaterialLibrary): HouseSyst
 
   let targetOpen = 1.0;
   let currentOpen = 1.0;
-  for (const s of sliders) {
-    s.mesh.position.copy(s.openPos);
-  }
 
-  function setSlidersOpen(open: boolean) {
-    targetOpen = open ? 1.0 : 0.0;
-  }
-
-  function update(dt: number) {
-    if (Math.abs(currentOpen - targetOpen) > 0.001) {
-      currentOpen += (targetOpen - currentOpen) * Math.min(1, dt * 4.5);
-      for (const s of sliders) {
-        s.mesh.position.lerpVectors(s.closedPos, s.openPos, currentOpen);
-      }
+  function applySliderPositions(progress: number) {
+    for (const s of sliders) {
+      // Telescoping stagger: lead panel glides first when closing & last when opening, mimicking real Fleetwood pockets
+      const leadRank = s.openDir > 0 ? s.leafIndex : (s.totalLeaves - 1 - s.leafIndex);
+      const stagger = s.totalLeaves > 1 ? (leadRank / (s.totalLeaves - 1)) * 0.24 : 0;
+      const localT = THREE.MathUtils.clamp((progress - stagger * 0.5) / (1 - 0.12), 0, 1);
+      const eased = localT < 0.5
+        ? 4 * localT * localT * localT
+        : 1 - Math.pow(-2 * localT + 2, 3) / 2;
+      s.mesh.position.lerpVectors(s.closedPos, s.openPos, eased);
     }
   }
 
-  return { setSlidersOpen, update };
+  applySliderPositions(1.0);
+
+  function setSlidersOpen(open: boolean, immediate = false) {
+    targetOpen = open ? 1.0 : 0.0;
+    if (immediate) {
+      currentOpen = targetOpen;
+      applySliderPositions(currentOpen);
+    }
+  }
+
+  function getSlidersOpen() {
+    return targetOpen > 0.5;
+  }
+
+  function update(dt: number) {
+    const diff = targetOpen - currentOpen;
+    if (Math.abs(diff) > 0.0005) {
+      const step = Math.sign(diff) * Math.min(Math.abs(diff), Math.max(0.001, dt * 0.85));
+      currentOpen = THREE.MathUtils.clamp(currentOpen + step, 0, 1);
+      applySliderPositions(currentOpen);
+    }
+  }
+
+  return { setSlidersOpen, getSlidersOpen, update };
 }

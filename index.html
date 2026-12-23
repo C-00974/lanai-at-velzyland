@@ -264,6 +264,71 @@
       border: 1px solid rgba(235, 199, 138, 0.38);
     }
 
+    /* Round 37: Collapsible True-North Solar Scrubber Popover (hidden by default) */
+    #sun-popover {
+      position: absolute; top: 56px; right: 14px; width: 296px;
+      padding: 11px 13px 10px; border-radius: 13px;
+      display: none; flex-direction: column; gap: 8px;
+      pointer-events: auto; z-index: 18;
+      border: 1px solid rgba(235, 199, 138, 0.30);
+    }
+    #sun-popover.open { display: flex; }
+    .sun-head {
+      display: flex; align-items: baseline; justify-content: space-between; gap: 8px;
+    }
+    #sun-time-label {
+      font-size: 13.5px; font-weight: 600; color: #fff4df;
+      font-variant-numeric: tabular-nums; letter-spacing: 0.01em;
+    }
+    #sun-angles-label {
+      font-size: 10.5px; color: rgba(243, 215, 168, 0.88);
+      font-variant-numeric: tabular-nums; letter-spacing: 0.03em;
+    }
+    #sun-slider {
+      -webkit-appearance: none; appearance: none; width: 100%; height: 6px;
+      border-radius: 999px; outline: none; cursor: pointer;
+      background: linear-gradient(90deg, #ff9d66 0%, #8ed0f7 26%, #58b4ec 62%, #f49b56 88%, #344a8e 100%);
+    }
+    #sun-slider::-webkit-slider-thumb {
+      -webkit-appearance: none; appearance: none; width: 15px; height: 15px;
+      border-radius: 50%; background: #fff6e6; border: 2px solid #d6a964;
+      box-shadow: 0 1px 6px rgba(0, 0, 0, 0.45); cursor: pointer;
+    }
+    .sun-chips {
+      display: flex; align-items: center; justify-content: space-between; gap: 4px;
+    }
+    .sun-chip {
+      flex: 1; padding: 4px 6px; border-radius: 7px; font-size: 10px; font-weight: 500;
+      color: rgba(246, 242, 234, 0.86); background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 244, 224, 0.12); cursor: pointer; transition: all 0.16s ease;
+    }
+    .sun-chip:hover { background: rgba(214, 179, 120, 0.22); color: #fff4df; }
+    .sun-chip.active {
+      background: rgba(214, 179, 120, 0.28); color: #ffe7be;
+      border-color: rgba(235, 199, 138, 0.48);
+    }
+
+    /* Round 37: Subtle True-North Live Compass Indicator */
+    #compass-widget {
+      position: absolute; bottom: 62px; right: 16px;
+      display: flex; flex-direction: column; align-items: center; gap: 2px;
+      pointer-events: none; z-index: 9;
+    }
+    .compass-ring {
+      width: 52px; height: 52px; border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      border: 1px solid rgba(235, 199, 138, 0.26);
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.28);
+    }
+    #compass-svg { width: 46px; height: 46px; display: block; }
+    #compass-readout {
+      font-size: 9.5px; font-weight: 600; letter-spacing: 0.05em;
+      color: rgba(248, 240, 224, 0.86); font-variant-numeric: tabular-nums;
+      padding: 1.5px 6px; border-radius: 999px;
+      background: rgba(16, 22, 29, 0.56); backdrop-filter: blur(8px);
+      border: 1px solid rgba(255, 244, 224, 0.12);
+    }
+
     /* Responsive Mobile & Touch Viewport Polish */
     @media (max-width: 768px) {
       .top-bar {
@@ -285,6 +350,11 @@
       .controls-row::-webkit-scrollbar { display: none; }
       .pill-group { flex: 0 0 auto; padding: 2.5px; border-radius: 9px; }
       .btn { font-size: 10.5px; padding: 6px 9px; min-height: 30px; }
+      #sun-popover { top: 94px; right: 8px; left: 8px; width: auto; }
+      #compass-widget { bottom: 56px; right: 10px; }
+      .compass-ring { width: 44px; height: 44px; }
+      #compass-svg { width: 38px; height: 38px; }
+      #compass-readout { font-size: 8.5px; }
       #floorplan-panel {
         top: 94px; right: 8px; left: 8px; width: auto; max-width: none;
         max-height: calc(100vh - 170px); overflow-y: auto; padding: 10px;
@@ -338,6 +408,7 @@
           <button class="btn active" data-time="midday">Midday</button>
           <button class="btn" data-time="golden" title="True-North Velzyland Ocean Sunset (18:21)">Golden Hour</button>
           <button class="btn" data-time="bluehour" title="Tropical Blue Hour Twilight &amp; Underwater 75' Pool LEDs (18:55)">Blue Hour</button>
+          <button class="btn" id="btn-sun" title="Continuous True-North Solar Scrubber (6:00 AM – 7:00 PM)">Sun</button>
         </div>
 
         <div class="pill-group glass" id="mode-group">
@@ -357,6 +428,43 @@
           <button class="btn" id="btn-share" title="Copy shareable camera deep-link (#cam=)">Share</button>
         </div>
       </div>
+    </div>
+
+    <div id="sun-popover" class="glass" aria-label="True-North Solar Scrubber">
+      <div class="sun-head">
+        <span id="sun-time-label">3:12 PM HST</span>
+        <span id="sun-angles-label">Alt 50.4° · Az 294° WNW</span>
+      </div>
+      <input type="range" id="sun-slider" min="6.0" max="19.0" step="0.02" value="15.2" aria-label="Solar hour" />
+      <div class="sun-chips">
+        <button class="sun-chip" data-sun-hour="6.15">Sunrise</button>
+        <button class="sun-chip active" data-sun-hour="15.2">Midday</button>
+        <button class="sun-chip" data-sun-hour="18.35">Golden</button>
+        <button class="sun-chip" data-sun-hour="18.92">Blue Hr</button>
+      </div>
+    </div>
+
+    <div id="compass-widget" aria-hidden="true">
+      <div class="compass-ring glass">
+        <svg id="compass-svg" viewBox="-26 -26 52 52">
+          <circle cx="0" cy="0" r="22" fill="none" stroke="rgba(255,244,224,0.16)" stroke-width="1" />
+          <polygon points="0,-24 -3,-19 3,-19" fill="#ffe7be" opacity="0.92" />
+          <g id="compass-dial">
+            <line x1="0" y1="-17" x2="0" y2="-13" stroke="#f5ca7b" stroke-width="1.8" stroke-linecap="round" />
+            <text x="0" y="-5.5" fill="#f7d594" font-size="8.2" font-weight="700" text-anchor="middle" font-family="Inter, sans-serif">N</text>
+            <line x1="17" y1="0" x2="14" y2="0" stroke="rgba(246,242,234,0.45)" stroke-width="1.1" />
+            <line x1="0" y1="17" x2="0" y2="14" stroke="rgba(246,242,234,0.45)" stroke-width="1.1" />
+            <line x1="-17" y1="0" x2="-14" y2="0" stroke="rgba(246,242,234,0.45)" stroke-width="1.1" />
+            <!-- Ocean WNW tick at 297.8 deg True North (-62.2 deg from N) -->
+            <g transform="rotate(-62.2)">
+              <line x1="0" y1="-18" x2="0" y2="-12.5" stroke="#6ce5ee" stroke-width="1.8" stroke-linecap="round" />
+              <circle cx="0" cy="-19.5" r="1.4" fill="#6ce5ee" />
+            </g>
+          </g>
+          <circle cx="0" cy="0" r="1.8" fill="#f3d7a8" />
+        </svg>
+      </div>
+      <div id="compass-readout">298° WNW</div>
     </div>
 
     <div id="floorplan-panel" class="glass">

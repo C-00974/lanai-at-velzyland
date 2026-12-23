@@ -110,6 +110,20 @@ const envController = {
     env.applyTimePreset(preset);
     applyBloomPreset(preset);
   },
+  setSolarHour(hour: number) {
+    const info = env.setSolarHour(hour);
+    if (info.preset) {
+      activeTimePreset = info.preset;
+      applyBloomPreset(info.preset);
+    } else if (hour >= 18.6) {
+      applyBloomPreset('bluehour');
+    } else if (hour >= 17.5 || hour <= 6.8) {
+      applyBloomPreset('golden');
+    } else {
+      applyBloomPreset('midday');
+    }
+    return info;
+  },
   setTimeBlend(from: TimePreset, to: TimePreset, t: number) {
     if (t >= 0.999) activeTimePreset = to;
     else if (t <= 0.001) activeTimePreset = from;
@@ -271,6 +285,7 @@ declare global {
       ready: boolean;
       setShot: (key: keyof typeof SHOWCASE_CAMERAS) => void;
       setTime: (t: TimePreset) => void;
+      setSolarHour: (hour: number) => void;
       setMode: (m: ViewMode) => void;
       setSliders: (open: boolean) => void;
       setHud: (visible: boolean) => void;
@@ -297,6 +312,7 @@ window.__LANAI__ = {
       nav.setMode('walk');
       nav.setCameraImmediate(cam.pos, cam.target);
     }
+    uiRef?.updateFloorPlanCursor();
     renderFrame();
   },
   setTime(t) {
@@ -305,12 +321,18 @@ window.__LANAI__ = {
     uiRef?.setActiveTimeBtn(norm);
     renderFrame();
   },
+  setSolarHour(hour) {
+    const info = envController.setSolarHour(hour);
+    if (info.preset) uiRef?.setActiveTimeBtn(info.preset);
+    renderFrame();
+  },
   setMode(m) {
     nav.setMode(m);
     renderFrame();
   },
   setSliders(open) {
-    house.setSlidersOpen(open);
+    house.setSlidersOpen(open, loopPaused);
+    renderFrame();
   },
   setHud(visible) {
     uiRef?.setHudVisible(visible);

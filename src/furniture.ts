@@ -4973,16 +4973,16 @@ export function buildFurniture(scene: THREE.Scene, mats: MaterialLibrary): Furni
   // Round 24: Sculpted architectural brushed-brass freestanding tub filler escutcheon, diverter lever,
   // side-cradled hand-shower wand & gently draping braided-brass flexible hose loop (aligns w/ house.ts standpipe at 0.65, y, -0.48)
   const fillerBrass = new THREE.MeshStandardMaterial({
-    color: 0xd9b36c,
-    roughness: 0.18,
-    metalness: 0.93,
-    envMapIntensity: 1.5,
+    color: 0x3b332c,
+    roughness: 0.24,
+    metalness: 0.88,
+    envMapIntensity: 1.45,
   });
   const braidedHoseMat = new THREE.MeshStandardMaterial({
-    color: 0xc8a35d,
-    roughness: 0.32,
-    metalness: 0.86,
-    envMapIntensity: 1.25,
+    color: 0x483f37,
+    roughness: 0.36,
+    metalness: 0.82,
+    envMapIntensity: 1.2,
   });
   // Stepped circular floor-mounted base escutcheon flange + 3 subtle brass mounting pin accents
   const escPlinth = new THREE.Mesh(new THREE.CylinderGeometry(0.084, 0.092, 0.014, 24), fillerBrass);
@@ -5126,6 +5126,24 @@ export function buildFurniture(scene: THREE.Scene, mats: MaterialLibrary): Furni
   const washclothBand = new THREE.Mesh(new THREE.BoxGeometry(0.147, 0.004, 0.018), caddySelvedgeMat);
   washclothBand.position.set(-0.08, 0.519, -0.155);
   tubAcc.add(washclothBand);
+  // Round 37: Rolled oatmeal linen spa towel + sculpted stoneware ceramic vessel on teak bath caddy
+  const rolledCaddyTowel = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.036, 0.165, 18).rotateZ(Math.PI / 2), caddyWaffleMat);
+  rolledCaddyTowel.position.set(-0.08, 0.516, -0.345);
+  rolledCaddyTowel.castShadow = true;
+  tubAcc.add(rolledCaddyTowel);
+  const vesselMat = new THREE.MeshStandardMaterial({ color: 0xe6ddd0, roughness: 0.42, metalness: 0.04 });
+  const vesselPts = [
+    new THREE.Vector2(0.0, 0.0),
+    new THREE.Vector2(0.028, 0.0),
+    new THREE.Vector2(0.042, 0.035),
+    new THREE.Vector2(0.038, 0.075),
+    new THREE.Vector2(0.020, 0.105),
+    new THREE.Vector2(0.024, 0.118),
+  ];
+  const ceramicVessel = new THREE.Mesh(new THREE.LatheGeometry(vesselPts, 20), vesselMat);
+  ceramicVessel.position.set(-0.08, 0.480, 0.315);
+  ceramicVessel.castShadow = true;
+  tubAcc.add(ceramicVessel);
   // Honed coral-stone spa tray on the teak caddy with 3 warm glowing glass votive candles (wired to mats.coveGlow)
   const spaTray = new THREE.Mesh(new RoundedBoxGeometry(0.175, 0.018, 0.30, 3, 0.006), mats.coralStone);
   spaTray.position.set(-0.08, 0.489, 0.02);
