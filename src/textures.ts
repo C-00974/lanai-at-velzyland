@@ -56,11 +56,65 @@ interface PBRMaps {
   roughnessMap: THREE.CanvasTexture;
 }
 
+let activeRenderer: THREE.WebGLRenderer | null = null;
+
+export function releaseCanvasBacking(canvas: HTMLCanvasElement): void {
+  canvas.width = 0;
+  canvas.height = 0;
+}
+
+export function uploadAndReleaseCanvasTexture<T extends THREE.Texture>(
+  tex: T,
+  renderer?: THREE.WebGLRenderer | null
+): T {
+  const r = renderer ?? activeRenderer;
+  if (!r) return tex;
+  const img = tex.image as unknown;
+  if (img && typeof HTMLCanvasElement !== 'undefined' && img instanceof HTMLCanvasElement) {
+    if (img.width > 0 && img.height > 0) {
+      r.initTexture(tex);
+      releaseCanvasBacking(img);
+    }
+  }
+  return tex;
+}
+
+const MAT_TEX_KEYS = [
+  'map', 'normalMap', 'roughnessMap', 'metalnessMap', 'bumpMap',
+  'alphaMap', 'aoMap', 'emissiveMap', 'specularMap', 'clearcoatMap',
+  'clearcoatRoughnessMap', 'clearcoatNormalMap', 'sheenColorMap',
+  'sheenRoughnessMap', 'transmissionMap', 'thicknessMap',
+] as const;
+
+export function releaseAllCanvasTextures(root: THREE.Object3D, renderer: THREE.WebGLRenderer): void {
+  const visited = new Set<THREE.Texture>();
+  const releaseMat = (m: THREE.Material) => {
+    const rec = m as unknown as Record<string, unknown>;
+    for (const k of MAT_TEX_KEYS) {
+      const t = rec[k];
+      if (t instanceof THREE.Texture && !visited.has(t)) {
+        visited.add(t);
+        uploadAndReleaseCanvasTexture(t, renderer);
+      }
+    }
+  };
+  root.traverse((obj) => {
+    const m = (obj as { material?: THREE.Material | THREE.Material[] }).material;
+    if (!m) return;
+    if (Array.isArray(m)) {
+      for (const item of m) if (item) releaseMat(item);
+    } else {
+      releaseMat(m);
+    }
+  });
+}
+
 function heightToNormalCanvas(heightCanvas: HTMLCanvasElement, strength = 2.2): HTMLCanvasElement {
   const w = heightCanvas.width;
   const h = heightCanvas.height;
   const srcCtx = heightCanvas.getContext('2d')!;
   const src = srcCtx.getImageData(0, 0, w, h).data;
+  releaseCanvasBacking(heightCanvas);
 
   const out = document.createElement('canvas');
   out.width = w;
@@ -107,16 +161,17 @@ function finalizeTexture(
   anisotropy: number,
   isSRGB: boolean,
   repeatX = 1,
-  repeatY = 1
+  repeatY = 1,
+  wrapMode: THREE.Wrapping = THREE.RepeatWrapping
 ): THREE.CanvasTexture {
   const tex = new THREE.CanvasTexture(canvas);
-  tex.wrapS = THREE.RepeatWrapping;
-  tex.wrapT = THREE.RepeatWrapping;
+  tex.wrapS = wrapMode;
+  tex.wrapT = wrapMode;
   tex.repeat.set(repeatX, repeatY);
   tex.anisotropy = anisotropy;
   tex.colorSpace = isSRGB ? THREE.SRGBColorSpace : THREE.NoColorSpace;
   tex.needsUpdate = true;
-  return tex;
+  return uploadAndReleaseCanvasTexture(tex);
 }
 
 function makeCanvas(size = 1024): [HTMLCanvasElement, CanvasRenderingContext2D] {
@@ -1247,10 +1302,7 @@ function createMirrorReflectionTex(aniso: number): THREE.CanvasTexture {
   ctx.fillStyle = edge;
   ctx.fillRect(0, 0, S, S);
 
-  const tex = finalizeTexture(c, aniso, true, 1, 1);
-  tex.wrapS = THREE.ClampToEdgeWrapping;
-  tex.wrapT = THREE.ClampToEdgeWrapping;
-  return tex;
+  return finalizeTexture(c, aniso, true, 1, 1, THREE.ClampToEdgeWrapping);
 }
 
 // 11. Coastal Woven Linen / Bouclé Upholstery Fabric (1024x1024 PBR)
@@ -1919,7 +1971,7 @@ export function createContactShadowTexture(): THREE.CanvasTexture {
   ctx.fillRect(0, 0, S, S);
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
-  return tex;
+  return uploadAndReleaseCanvasTexture(tex);
 }
 
 export function createCoastalArtTexture(variant: number): THREE.CanvasTexture {
@@ -2236,7 +2288,7 @@ export function createCoastalArtTexture(variant: number): THREE.CanvasTexture {
 
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
-  return tex;
+  return uploadAndReleaseCanvasTexture(tex);
 }
 
 // 15. Multi-layered Volumetric Hawaiian Trade-Wind Cumulus Texture (512x512)
@@ -2293,7 +2345,7 @@ export function createCloudTexture(): THREE.CanvasTexture {
 
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
-  return tex;
+  return uploadAndReleaseCanvasTexture(tex);
 }
 
 // 16. Photographic Pupukea / Ko'olau Volcanic Ridgeline & Layered Tropical Canopy PBR (1.4.jpg & IMG_1354.jpeg)
@@ -2898,33 +2950,36 @@ function createPalmBarkPBR(aniso: number, repeatX: number, repeatY: number): PBR
   };
 }
 
+function clonePBR(src: PBRMaps, repeatX: number, repeatY: number, rotation = 0): PBRMaps {
+  const cloneTex = (t: THREE.CanvasTexture) => {
+    const c = t.clone();
+    c.repeat.set(repeatX, repeatY);
+    c.rotation = rotation;
+    // Shares already-uploaded GPU texture source — do NOT set needsUpdate = true
+    return c;
+  };
+  return {
+    map: cloneTex(src.map),
+    normalMap: cloneTex(src.normalMap),
+    roughnessMap: cloneTex(src.roughnessMap),
+  };
+}
+
 export function createMaterialLibrary(renderer: THREE.WebGLRenderer): MaterialLibrary {
+  activeRenderer = renderer;
   const aniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
 
   const teak = createTeakDeckPBR(aniso, 4, 4);
-  const teakDiagMap = teak.map.clone();
-  teakDiagMap.needsUpdate = true;
-  teakDiagMap.rotation = Math.PI / 4;
-  teakDiagMap.repeat.set(3.5, 3.5);
-  const teakDiagNorm = teak.normalMap.clone();
-  teakDiagNorm.needsUpdate = true;
-  teakDiagNorm.rotation = Math.PI / 4;
-  teakDiagNorm.repeat.set(3.5, 3.5);
-  const teakDiagRough = teak.roughnessMap.clone();
-  teakDiagRough.needsUpdate = true;
-  teakDiagRough.rotation = Math.PI / 4;
-  teakDiagRough.repeat.set(3.5, 3.5);
+  const teakDiag = clonePBR(teak, 3.5, 3.5, Math.PI / 4);
+  const teakDiagMap = teakDiag.map;
+  const teakDiagNorm = teakDiag.normalMap;
+  const teakDiagRough = teakDiag.roughnessMap;
 
   // World-space 1:1 repeat honey-teak maps for uniform physical plank width across all lanai bays
-  const teakWorldMap = teak.map.clone();
-  teakWorldMap.needsUpdate = true;
-  teakWorldMap.repeat.set(1, 1);
-  const teakWorldNorm = teak.normalMap.clone();
-  teakWorldNorm.needsUpdate = true;
-  teakWorldNorm.repeat.set(1, 1);
-  const teakWorldRough = teak.roughnessMap.clone();
-  teakWorldRough.needsUpdate = true;
-  teakWorldRough.repeat.set(1, 1);
+  const teakWorld = clonePBR(teak, 1, 1);
+  const teakWorldMap = teakWorld.map;
+  const teakWorldNorm = teakWorld.normalMap;
+  const teakWorldRough = teakWorld.roughnessMap;
 
   const intWood = createInteriorWoodPBR(aniso, 4, 4);
   const hwFloor = createWidePlankHardwoodPBR(aniso);
@@ -2934,8 +2989,8 @@ export function createMaterialLibrary(renderer: THREE.WebGLRenderer): MaterialLi
   const coral = createCoralStonePBR(aniso, 2, 2);
   const conc = createConcretePBR(aniso, 1, 2);
   const cedar = createCedarTGPBR(aniso, 3, 3);
-  const cedarWorld = createCedarTGPBR(aniso, 1, 1);
-  const cedarCeil = createCedarTGPBR(aniso, 5, 4);
+  const cedarWorld = clonePBR(cedar, 1, 1);
+  const cedarCeil = clonePBR(cedar, 5, 4);
   const copper = createCopperRoofPBR(aniso, 5, 5);
   const slate = createSlateRoofPBR(aniso, 4, 4);
   const quartz = createQuartzitePBR(aniso);

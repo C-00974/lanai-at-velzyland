@@ -470,7 +470,7 @@ function createAccentPalette(mats: MaterialLibrary): AccentPalette {
       emissive: 0xffd48f,
       emissiveIntensity: 0.46,
       roughness: 0.26,
-      transmission: 0.36,
+      transmission: 0.0,
       transparent: true,
       opacity: 0.78,
     }),
@@ -3130,7 +3130,7 @@ export function buildFurniture(scene: THREE.Scene, mats: MaterialLibrary): Furni
     lavaTray.rotation.y = -0.12;
     lavaTray.castShadow = true;
     root.add(lavaTray);
-    const tumblerMat = new THREE.MeshPhysicalMaterial({ color: 0xb7d9d8, roughness: 0.12, transmission: 0.65, transparent: true, opacity: 0.85 });
+    const tumblerMat = new THREE.MeshPhysicalMaterial({ color: 0xb7d9d8, roughness: 0.12, transmission: 0.0, transparent: true, opacity: 0.68, ior: 1.5, reflectivity: 0.9 });
     for (const [tx, tz] of [[3.42, -2.86], [3.54, -2.85]]) {
       const glass = new THREE.Mesh(new THREE.CylinderGeometry(0.034, 0.028, 0.085, 14), tumblerMat);
       glass.position.set(tx, tableTopY + 0.060, tz);

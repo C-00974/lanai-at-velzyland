@@ -36,6 +36,14 @@
     #loader p { font-size: 12px; letter-spacing: 0.22em; text-transform: uppercase; color: #c7a97b; margin-bottom: 24px; }
     .loader-bar { width: 220px; height: 2px; background: rgba(255,255,255,0.14); border-radius: 2px; overflow: hidden; }
     .loader-fill { width: 45%; height: 100%; background: linear-gradient(90deg, #c7a97b, #f3d7a8); animation: slide 1.2s ease-in-out infinite; }
+    #loader-status { margin-top: 14px; font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase; color: rgba(247,239,226,0.68); min-height: 16px; }
+    #loader-error {
+      display: none; margin-top: 18px; max-width: min(520px, 88vw); padding: 14px 16px;
+      border-radius: 10px; background: rgba(140, 28, 28, 0.28); border: 1px solid rgba(255, 130, 120, 0.45);
+      color: #ffdeda; font-size: 12px; line-height: 1.5; text-align: left;
+    }
+    #loader-error pre { margin-top: 8px; font-size: 10px; white-space: pre-wrap; word-break: break-word; opacity: 0.85; max-height: 140px; overflow: auto; }
+    #loader-error button { margin-top: 10px; padding: 6px 14px; border-radius: 6px; border: 1px solid rgba(255,255,255,0.28); background: rgba(255,255,255,0.12); color: #fff; font-size: 12px; cursor: pointer; }
     @keyframes slide { 0% { transform: translateX(-100%); } 100% { transform: translateX(260%); } }
 
     /* HUD */
@@ -392,6 +400,8 @@
     <h1>The Lanai at Velzyland</h1>
     <p>Joe Lancor Architecture · Pupukea, Oahu</p>
     <div class="loader-bar"><div class="loader-fill"></div></div>
+    <div id="loader-status">Preparing architectural walkthrough…</div>
+    <div id="loader-error"></div>
   </div>
 
   <div id="app"></div>
