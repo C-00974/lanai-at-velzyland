@@ -3040,6 +3040,11 @@ export function buildEnvironment(
   // Outdoor Beach Rinse Shower & Ground Surf Alcove subtle 2700K twilight accents
   addArchLight(19.45, LEVELS.MAIN + 1.95, -14.85, 0xffc87a, 2.2, 6.0);
   addArchLight(-7.60, 1.85, -0.78, 0xffc676, 2.4, 6.5);
+  // Round 32: Library 21 integrated shelf-lighting & reading lamp, Entry Foyer console lamp, Family Bay & Summer Kitchen 2700K twilight accents
+  addArchLight(16.95, LEVELS.MAIN + 1.75, 2.95, 0xffc878, 3.2, 7.5);
+  addArchLight(4.53, LEVELS.MAIN + 1.42, 5.45, 0xffc878, 2.8, 6.5);
+  addArchLight(15.20, LEVELS.MAIN + 2.55, -3.10, 0xffc97e, 2.8, 7.5);
+  addArchLight(16.85, LEVELS.MAIN + 1.85, -6.95, 0xffc878, 2.6, 6.0);
   // Primary Bath 31 floating curly-koa vanity under-glow & softly elevated ceiling vanity wash (avoids direct mirror glare)
   addArchLight(16.95, LEVELS.UPPER + 0.10, 5.42, 0xffc472, 3.4, 5.5);
   addArchLight(16.95, LEVELS.UPPER + 2.42, 4.15, 0xffd59c, 2.8, 7.5);

@@ -2705,6 +2705,10 @@ export function buildHouse(scene: THREE.Scene, mats: MaterialLibrary): HouseSyst
     if (tier === 0) continue; // lower tier now holds glazed D10 into Study 26
     buildWindowUnit(root, 4.1, wySill, 6.096, 3.65, 1.72, 'x', 3, mats, false, mats.curlyKoa);
   }
+  // Round 32: Solid Entry Foyer accent wall panel beneath tier-1 W7/W26 sill (x = 3.28..5.78, z = 6.096)
+  // framing the low monkeypod entry console & Pupukea coastal art cleanly between D10 (x=3.165) & Grid 6 pier (x=5.826)
+  addBox(root, 2.50, 2.10, 0.18, 4.53, F + 1.05, 6.096, mats.plasterWhite);
+  addBox(root, 2.54, 0.045, 0.24, 4.53, F + 2.12, 6.096, mats.curlyKoa, false, true);
 
   // Coffered Vaulted Pyramid Ceiling & Radiating Glulam Rafters over Y-Stair Atrium (Levy_Stairs_View2!)
   const atriumCeilY = U + 2.85;

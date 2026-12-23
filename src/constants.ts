@@ -223,4 +223,9 @@ export const SHOWCASE_CAMERAS = {
     pos: [-11.38, LEVELS.GUEST + 1.52, -3.22] as [number, number, number],
     target: [-10.65, LEVELS.GUEST + 1.00, 0.35] as [number, number, number],
   },
+  // Round 32 verification camera: Family Bay stitched rug, styled sofa & fluted coffee table looking into Library 21 reading lounge & glowing koa shelving
+  libraryFamilyBay: {
+    pos: [14.15, LEVELS.MAIN + 1.56, -4.35] as [number, number, number],
+    target: [16.72, LEVELS.MAIN + 1.06, 1.95] as [number, number, number],
+  },
 };
