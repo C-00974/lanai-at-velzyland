@@ -3168,9 +3168,9 @@ export function buildHouse(scene: THREE.Scene, mats: MaterialLibrary): HouseSyst
   dryerVent.position.set(-14.5, G + 4.05, 3.2);
   root.add(dryerVent);
 
-  // Main Ocean Lanai 2:12 Hip Roofs (over Living/Dining & Kitchen lanai)
-  buildHippedRoof(root, 3.0, mainCeilY + 0.55, -6.4, 14.5, 11.4, 1.25, mats.copperRoof, mats.cedarTG, mats.bronzeMetal, mats, 0);
-  buildHippedRoof(root, 13.0, mainCeilY + 0.55, -8.8, 14.2, 6.8, 1.05, mats.copperRoof, mats.cedarTG, mats.bronzeMetal, mats, 0);
+  // Main Ocean Lanai 2:12 Hip Roofs (Round 30: trimmed cleanly at x = 6.10 & z = -9.05 so zero roof intrudes into Upper Study 32 or Upper Balcony!)
+  buildHippedRoof(root, 0.925, mainCeilY + 0.55, -6.4, 10.35, 11.4, 1.15, mats.copperRoof, mats.cedarTG, mats.bronzeMetal, mats, 0);
+  buildHippedRoof(root, 13.05, mainCeilY + 0.55, -10.65, 14.1, 3.1, 0.62, mats.copperRoof, mats.cedarTG, mats.bronzeMetal, mats, 0);
   // Study 26 / Library 20 South Entry Porch 2:12 Hip Roof
   buildHippedRoof(root, 4.2, mainCeilY + 0.55, 8.1, 10.6, 4.8, 0.92, mats.copperRoof, mats.cedarTG, mats.bronzeMetal, mats, 2.8);
 

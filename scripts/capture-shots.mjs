@@ -156,6 +156,23 @@ for (const cs of compareShots) {
 }
 await cdp('Runtime.evaluate', { expression: 'window.__LANAI__.setCompare(null);', awaitPromise: true });
 
+// Round 30: Capture Upper Primary Suite 33, Upper Study 32 (midday), and True-North Golden Hour Sunset over Velzyland
+const r30Shots = [
+  { key: 'primarySuite33', file: '11-primary-suite-33.png', time: 'midday' },
+  { key: 'study32', file: '12-study-32.png', time: 'midday' },
+  { key: 'sunsetVelzyland', file: '10-sunset-velzyland.png', time: 'golden' },
+];
+for (const rs of r30Shots) {
+  await cdp('Runtime.evaluate', {
+    expression: 'window.__LANAI__.setTime("' + rs.time + '"); window.__LANAI__.setShot("' + rs.key + '");',
+  });
+  await new Promise((r) => setTimeout(r, 180));
+  const { data } = await cdp('Page.captureScreenshot', { format: 'png' });
+  const outPath = path.join(SHOTS_DIR, rs.file);
+  fs.writeFileSync(outPath, Buffer.from(data, 'base64'));
+  console.log('Captured', outPath);
+}
+
 console.log('TOTAL_ERRORS:', errors.length);
 if (errors.length > 0) console.log(errors.join('\n'));
 

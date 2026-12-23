@@ -61,29 +61,29 @@ const TIME_CONFIGS: Record<
     neighborGlow: 0.12,
   },
   golden: {
-    solarHour: 18.05,
-    elevation: 11.2,
-    azimuth: -112,
-    sunColor: 0xffb363,
-    sunIntensity: 2.8,
-    hemiSky: 0xf7b983,
-    hemiGround: 0x7c593e,
-    hemiIntensity: 0.68,
-    fogColor: 0xebb78b,
-    fogDensity: 0.0022,
-    exposure: 1.02,
-    interiorGlow: 1.58,
-    oceanDeep: [0.04, 0.15, 0.33],
-    oceanShallow: [0.14, 0.56, 0.58],
-    oceanReef: [0.05, 0.22, 0.26],
-    skyZenith: [0.17, 0.32, 0.56],
-    skyHorizon: [0.97, 0.69, 0.46],
-    skyGround: [0.54, 0.40, 0.33],
-    cloudLit: 0xffe0bc,
-    cloudRim: 0xff9b5e,
-    cloudShadow: 0x8f6b78,
-    cloudOpacity: 0.84,
-    neighborGlow: 1.15,
+    solarHour: 18.35,
+    elevation: 7.3,
+    azimuth: -108,
+    sunColor: 0xffa652,
+    sunIntensity: 2.65,
+    hemiSky: 0xf4a978,
+    hemiGround: 0x6f4d36,
+    hemiIntensity: 0.60,
+    fogColor: 0xe69f74,
+    fogDensity: 0.0021,
+    exposure: 1.00,
+    interiorGlow: 1.72,
+    oceanDeep: [0.03, 0.11, 0.28],
+    oceanShallow: [0.12, 0.48, 0.52],
+    oceanReef: [0.04, 0.19, 0.24],
+    skyZenith: [0.13, 0.19, 0.44],
+    skyHorizon: [0.98, 0.58, 0.36],
+    skyGround: [0.46, 0.33, 0.29],
+    cloudLit: 0xffd1a3,
+    cloudRim: 0xff8547,
+    cloudShadow: 0x735675,
+    cloudOpacity: 0.86,
+    neighborGlow: 1.45,
   },
   twilight: {
     solarHour: 18.80,
@@ -2496,6 +2496,18 @@ function createVelzylandBeachDetails(
     [28.5, -26.4, 0.86, true],
     [29.7, -26.9, 0.52, true],
     [42.0, -25.8, 1.05, true],
+    // Round 30: Sculpted volcanic lava-rock coastal outcrops flanking Beach Stair base (x=16.5..19.7 clear!)
+    [14.8, -21.2, 1.15, false],
+    [15.7, -22.1, 0.82, false],
+    [14.1, -23.4, 1.28, true],
+    [15.4, -24.5, 0.96, true],
+    [16.1, -25.2, 0.64, true],
+    [20.4, -21.4, 1.08, false],
+    [21.6, -22.2, 1.32, false],
+    [20.7, -23.6, 1.18, true],
+    [22.1, -24.6, 1.42, true],
+    [23.4, -25.4, 0.92, true],
+    [21.2, -25.6, 0.72, true],
   ];
   for (const [rx, rz, sc, wet] of bermRocks) {
     const rock = new THREE.Mesh(lavaGeo, wet ? wetBasaltMat : mats.basaltRock);
@@ -2580,6 +2592,7 @@ const OCEAN_FRAG = [
   'uniform vec3 uReefColor;',
   'uniform vec3 uSkyZenith;',
   'uniform vec3 uSkyHorizon;',
+  'uniform float uSunsetFactor;',
   'varying vec3 vWorldPos;',
   'varying float vWaveH;',
   'float hash(vec2 p) {',
@@ -2636,15 +2649,18 @@ const OCEAN_FRAG = [
   '  waterCol = mix(waterCol, uShallowColor * vec3(0.72, 0.94, 1.10), midTurqT * 0.62);',
   '  waterCol = mix(waterCol, uDeepColor * vec3(0.88, 0.96, 1.08), deepT);',
   '  waterCol = mix(waterCol, uDeepColor * vec3(0.54, 0.74, 1.12), cobaltT * 0.76);',
-  '  // Multi-scale Velzyland volcanic coral-reef bathymetry & turquoise sand channels',
-  '  float reefMacro = fbm(uv * 0.026 + vec2(1.4, -0.7));',
+  '  // Round 30: Multi-band Velzyland outer-reef turquoise bathymetry & coral shelf channels',
+  '  float reefMacro = fbm(uv * 0.024 + vec2(1.4, -0.7));',
   '  float reefMicro = noise(uv * 0.088 + vec2(-2.1, 3.4));',
-  '  float reefN = reefMacro * 0.64 + reefMicro * 0.36;',
-  '  float reefBand = smoothstep(4.2, 14.0, distFromShore) * (1.0 - smoothstep(42.0, 98.0, distFromShore));',
-  '  float reefMask = smoothstep(0.38, 0.64, reefN) * reefBand;',
-  '  float sandChannel = smoothstep(0.56, 0.76, 1.0 - reefN) * smoothstep(3.0, 10.0, distFromShore) * (1.0 - smoothstep(22.0, 44.0, distFromShore));',
-  '  waterCol = mix(waterCol, uReefColor * vec3(0.56, 0.76, 0.90), reefMask * 0.88);',
-  '  waterCol = mix(waterCol, uShallowColor * vec3(0.96, 1.14, 1.08), sandChannel * 0.48);',
+  '  float reefN = reefMacro * 0.62 + reefMicro * 0.38;',
+  '  float innerReefBand = smoothstep(4.2, 13.5, distFromShore) * (1.0 - smoothstep(34.0, 62.0, distFromShore));',
+  '  float outerReefBand = smoothstep(36.0, 56.0, distFromShore) * (1.0 - smoothstep(76.0, 118.0, distFromShore));',
+  '  float reefMask = smoothstep(0.38, 0.64, reefN) * innerReefBand;',
+  '  float outerShelfMask = smoothstep(0.34, 0.62, reefN * 0.85 + 0.12) * outerReefBand;',
+  '  float turqChannel = smoothstep(0.52, 0.76, 1.0 - reefN) * smoothstep(3.5, 12.0, distFromShore) * (1.0 - smoothstep(28.0, 56.0, distFromShore));',
+  '  waterCol = mix(waterCol, uReefColor * vec3(0.56, 0.76, 0.90), reefMask * 0.86);',
+  '  waterCol = mix(waterCol, uShallowColor * vec3(0.46, 0.92, 0.96), outerShelfMask * 0.46);',
+  '  waterCol = mix(waterCol, uShallowColor * vec3(0.98, 1.18, 1.10), turqChannel * 0.56);',
   '  float sss = pow(max(dot(V, -L + N * 0.45), 0.0), 3.0) * max(0.0, vWaveH + 0.14) * 1.4;',
   '  waterCol += uShallowColor * sss * (0.4 + 0.6 * (1.0 - deepT));',
   '  vec3 R = reflect(-V, N);',
@@ -2653,9 +2669,14 @@ const OCEAN_FRAG = [
   '  vec3 H = normalize(L + V);',
   '  float NdotH = max(dot(N, H), 0.0);',
   '  float glintNoise = noise(uv * 2.4 + vec2(uTime * 0.85, -uTime * 1.15));',
-  '  float sunPath = pow(max(dot(reflect(-V, vec3(N.x * 0.55, 1.0, N.z * 0.55)), L), 0.0), 22.0);',
-  '  float sparkle = pow(NdotH, 420.0) * (2.6 + glintNoise * 2.4) + pow(NdotH, 76.0) * 0.48 + sunPath * 0.24;',
-  '  col += uSunColor * sparkle;',
+  '  float glintFine = noise(uv * 6.2 + vec2(-uTime * 1.35, -uTime * 1.95));',
+  '  vec3 Rsoft = reflect(-V, normalize(vec3(N.x * 0.52, 1.0, N.z * 0.52)));',
+  '  float sunPath = pow(max(dot(Rsoft, L), 0.0), mix(22.0, 14.0, uSunsetFactor));',
+  '  float goldenRibbon = pow(max(dot(Rsoft, L), 0.0), 48.0) * (0.65 + 0.85 * glintNoise) * uSunsetFactor;',
+  '  float goldenGlitter = pow(NdotH, 240.0) * (1.8 + glintFine * 3.2) * uSunsetFactor;',
+  '  float sparkle = pow(NdotH, 420.0) * (2.6 + glintNoise * 2.4) + pow(NdotH, 76.0) * 0.48 + sunPath * mix(0.24, 0.72, uSunsetFactor);',
+  '  vec3 goldenTint = mix(uSunColor, vec3(1.0, 0.72, 0.34), uSunsetFactor * 0.55);',
+  '  col += uSunColor * sparkle + goldenTint * (goldenRibbon * 0.95 + goldenGlitter * 1.15);',
   '  // Organic North Shore Velzyland surf breakup: pocketed curls + wispy lacy foam trails',
   '  float warp = fbm(uv * 0.048 + vec2(0.0, -uTime * 0.06)) * 5.6 + noise(uv * 0.16 + vec2(uTime * 0.05, -uTime * 0.12)) * 1.9;',
   '  float setBreak1 = smoothstep(0.28, 0.72, fbm(vec2(uv.x * 0.036 + 1.3, distFromShore * 0.04 - uTime * 0.04)));',
@@ -2761,6 +2782,7 @@ const POOL_SURF_FRAG = [
   'uniform vec3 uSkyHorizon;',
   'uniform vec3 uSkyZenith;',
   'uniform float uPoolGlow;',
+  'uniform float uSunsetFactor;',
   'varying vec3 vWorldPos;',
   'varying vec2 vUv;',
   'void main() {',
@@ -2779,8 +2801,10 @@ const POOL_SURF_FRAG = [
   '  vec3 col = mix(turquoise, skyRefl, clamp(fresnel * mix(0.68, 0.52, uPoolGlow), 0.0, 0.78));',
   '  col += vec3(0.08, 0.76, 0.86) * uPoolGlow * (0.22 + 0.10 * sin(vUv.x * 18.0 + uTime * 1.4));',
   '  vec3 H = normalize(L + V);',
-  '  float spec = pow(max(dot(N, H), 0.0), 190.0) * 2.35 + pow(max(dot(N, H), 0.0), 38.0) * 0.24;',
-  '  col += uSunColor * spec;',
+  '  float poolGlint = 0.55 + 0.45 * sin(vWorldPos.x * 11.0 + uTime * 3.1) * cos(vWorldPos.z * 13.0 - uTime * 2.6);',
+  '  float spec = pow(max(dot(N, H), 0.0), 190.0) * 2.35 + pow(max(dot(N, H), 0.0), 38.0) * mix(0.24, 0.52, uSunsetFactor);',
+  '  float sunsetShimmer = pow(max(dot(R, L), 0.0), 26.0) * (0.65 + 0.65 * poolGlint) * uSunsetFactor;',
+  '  col += uSunColor * (spec + sunsetShimmer * 0.85);',
   '  // Gleaming spillover highlight along oceanfront negative-edge weir',
   '  float weirEdge = smoothstep(0.09, 0.0, vUv.y);',
   '  col += vec3(0.55, 0.92, 0.98) * weirEdge * (0.30 + 0.14 * sin(vUv.x * 48.0 + uTime * 3.5));',
@@ -2860,6 +2884,7 @@ export function buildEnvironment(
     uGround: { value: new THREE.Color(0x6d8ea3) },
     uSunDir: { value: new THREE.Vector3(0.4, 0.7, -0.5).normalize() },
     uSunCol: { value: new THREE.Color(0xfff4d6) },
+    uSunsetFactor: { value: 0.0 },
   };
   const skyMat = new THREE.ShaderMaterial({
     uniforms: skyUniforms,
@@ -2878,6 +2903,7 @@ export function buildEnvironment(
       'uniform vec3 uGround;',
       'uniform vec3 uSunDir;',
       'uniform vec3 uSunCol;',
+      'uniform float uSunsetFactor;',
       'varying vec3 vDir;',
       'float sHash(vec2 p) {',
       '  p = fract(p * vec2(127.1, 311.7));',
@@ -2908,14 +2934,26 @@ export function buildEnvironment(
       '    vec3 cirrusCol = mix(vec3(0.98, 0.98, 1.0), uSunCol, 0.26);',
       '    col = mix(col, cirrusCol, wispMask * 0.34);',
       '  }',
-      '  // Warm coastal marine-layer atmospheric horizon glow',
-      '  float mist = exp(-abs(d.y) * 11.5) * 0.30;',
-      '  col = mix(col, mix(uHorizon, uSunCol, 0.16), mist);',
-      '  if (d.y < 0.0) col = mix(uHorizon, uGround, clamp(-d.y * 3.0, 0.0, 1.0));',
       '  float sunAmt = max(dot(d, normalize(uSunDir)), 0.0);',
-      '  col += uSunCol * pow(sunAmt, 6.0) * 0.24;',
-      '  col += uSunCol * pow(sunAmt, 38.0) * 0.38;',
-      '  col += uSunCol * smoothstep(0.9985, 0.9997, sunAmt) * 2.6;',
+      '  // Round 30: Golden-hour coral-amber horizon band & soft indigo-violet zenith transition (0 at midday)',
+      '  if (uSunsetFactor > 0.001) {',
+      '    vec3 roseMid = vec3(0.76, 0.42, 0.52);',
+      '    vec3 indigoTop = vec3(0.10, 0.13, 0.36);',
+      '    vec3 coralBand = vec3(1.00, 0.52, 0.26);',
+      '    float midBand = smoothstep(0.05, 0.24, h) * (1.0 - smoothstep(0.26, 0.62, h));',
+      '    float topBand = smoothstep(0.28, 0.85, h);',
+      '    float lowCoral = pow(1.0 - h, 5.2) * (0.38 + 0.62 * pow(sunAmt, 1.8));',
+      '    col = mix(col, roseMid, midBand * uSunsetFactor * 0.36);',
+      '    col = mix(col, indigoTop, topBand * uSunsetFactor * 0.32);',
+      '    col = mix(col, coralBand, lowCoral * uSunsetFactor * 0.52);',
+      '  }',
+      '  // Warm coastal marine-layer atmospheric horizon glow',
+      '  float mist = exp(-abs(d.y) * 11.5) * mix(0.30, 0.42, uSunsetFactor);',
+      '  col = mix(col, mix(uHorizon, uSunCol, mix(0.16, 0.42, uSunsetFactor)), mist);',
+      '  if (d.y < 0.0) col = mix(uHorizon, uGround, clamp(-d.y * 3.0, 0.0, 1.0));',
+      '  col += uSunCol * pow(sunAmt, 6.0) * mix(0.24, 0.46, uSunsetFactor);',
+      '  col += uSunCol * pow(sunAmt, 38.0) * mix(0.38, 0.62, uSunsetFactor);',
+      '  col += uSunCol * smoothstep(0.9985, 0.9997, sunAmt) * mix(2.6, 3.4, uSunsetFactor);',
       '  gl_FragColor = vec4(col, 1.0);',
       '}',
     ].join('\n'),
@@ -2991,6 +3029,9 @@ export function buildEnvironment(
   addArchLight(13.85, LEVELS.MAIN + 1.68, 5.64, 0xffca76, 4.8, 4.8);
   addArchLight(6.1, LEVELS.MAIN + 2.75, 0.0, 0xffc672, 3.2, 7.5);
   addArchLight(12.2, LEVELS.MAIN + 2.75, 0.0, 0xffc672, 3.2, 7.5);
+  // Primary Bedroom 33 bedside reading glow & Upper Study 32 warm brass desk lamp wash
+  addArchLight(12.60, LEVELS.UPPER + 1.38, -0.82, 0xffc676, 3.6, 8.5);
+  addArchLight(8.15, LEVELS.UPPER + 1.25, -3.35, 0xffc878, 3.2, 7.5);
   // Primary Bath 31 floating curly-koa vanity under-glow & softly elevated ceiling vanity wash (avoids direct mirror glare)
   addArchLight(16.95, LEVELS.UPPER + 0.10, 5.42, 0xffc472, 3.4, 5.5);
   addArchLight(16.95, LEVELS.UPPER + 2.42, 4.15, 0xffd59c, 2.8, 7.5);
@@ -3924,6 +3965,7 @@ export function buildEnvironment(
     uReefColor: { value: new THREE.Color(0.03, 0.25, 0.30) },
     uSkyZenith: { value: new THREE.Color(0.10, 0.40, 0.73) },
     uSkyHorizon: { value: new THREE.Color(0.64, 0.84, 0.95) },
+    uSunsetFactor: { value: 0.0 },
   };
   const oceanMat = new THREE.ShaderMaterial({
     uniforms: oceanUniforms,
@@ -4004,6 +4046,7 @@ export function buildEnvironment(
       uSkyHorizon: oceanUniforms.uSkyHorizon,
       uSkyZenith: oceanUniforms.uSkyZenith,
       uPoolGlow: poolUniforms.uPoolGlow,
+      uSunsetFactor: oceanUniforms.uSunsetFactor,
     },
     transparent: true,
     vertexShader: POOL_SURF_VERT,
@@ -4610,6 +4653,11 @@ export function buildEnvironment(
     skyUniforms.uGround.value.setRGB(...cfg.skyGround);
     skyUniforms.uSunCol.value.setHex(cfg.sunColor);
     skyUniforms.uSunDir.value.copy(sunVec);
+    // Smooth sun-altitude-driven golden-hour & twilight response (0.0 at crisp midday 50.4°!)
+    const sunAltDeg = Math.asin(THREE.MathUtils.clamp(sunVec.y, -1, 1)) * (180 / Math.PI);
+    const sunsetFactor = THREE.MathUtils.smoothstep(22.0 - sunAltDeg, 0.0, 20.0);
+    const twilightRamp = THREE.MathUtils.smoothstep(18.0 - sunAltDeg, 0.0, 17.5);
+    skyUniforms.uSunsetFactor.value = sunsetFactor;
 
     const skyScene = new THREE.Scene();
     const skyClone = new THREE.Mesh(new THREE.SphereGeometry(80, 24, 16), skyMat);
@@ -4637,6 +4685,7 @@ export function buildEnvironment(
     oceanUniforms.uReefColor.value.setRGB(...cfg.oceanReef);
     oceanUniforms.uSkyZenith.value.setRGB(...cfg.skyZenith);
     oceanUniforms.uSkyHorizon.value.setRGB(...cfg.skyHorizon);
+    oceanUniforms.uSunsetFactor.value = sunsetFactor;
 
     cloudUniforms.uLitColor.value.setHex(cfg.cloudLit);
     cloudUniforms.uRimColor.value.setHex(cfg.cloudRim);
@@ -4646,14 +4695,15 @@ export function buildEnvironment(
 
     neighborWindowMat.emissiveIntensity = cfg.neighborGlow;
 
-    // Dynamic architectural lighting calibration by time-of-day (natural at Midday, warm luminous pools at Golden Hour & Twilight)
-    const archMult = preset === 'midday' ? 0.22 : preset === 'golden' ? 1.18 : 2.25;
-    const bounceMult = preset === 'midday' ? 1.0 : preset === 'golden' ? 0.62 : 0.22;
-    const coveColor = preset === 'midday' ? 0xffdfaa : preset === 'golden' ? 0xffc570 : 0xffb454;
-    mats.coveGlow.emissive.setHex(coveColor);
-    mats.coveGlow.emissiveIntensity = preset === 'midday' ? 1.25 : preset === 'golden' ? 2.35 : 3.05;
-    poolUniforms.uPoolGlow.value = preset === 'midday' ? 0.0 : preset === 'golden' ? 0.42 : 0.92;
-    mats.aquaBacksplash.emissiveIntensity = preset === 'midday' ? 0.40 : preset === 'golden' ? 0.78 : 1.22;
+    // Round 30: Smooth sun-altitude-driven 2700K architectural lighting ramp (0.0 ramp = exact crisp midday baseline)
+    const archMult = THREE.MathUtils.lerp(0.22, 2.35, twilightRamp);
+    const bounceMult = THREE.MathUtils.lerp(1.0, 0.20, twilightRamp);
+    const coveCol = new THREE.Color(0xffdfaa).lerp(new THREE.Color(0xffb454), twilightRamp);
+    mats.coveGlow.emissive.copy(coveCol);
+    mats.coveGlow.emissiveIntensity = THREE.MathUtils.lerp(1.25, 3.15, twilightRamp);
+    poolUniforms.uPoolGlow.value = THREE.MathUtils.lerp(0.0, 0.95, twilightRamp);
+    mats.aquaBacksplash.emissiveIntensity = THREE.MathUtils.lerp(0.40, 1.25, twilightRamp);
+    uplightLensMat.emissiveIntensity = THREE.MathUtils.lerp(0.45, 2.65, twilightRamp);
     for (const item of interiorLights) {
       item.light.intensity = item.baseIntensity * cfg.interiorGlow;
     }

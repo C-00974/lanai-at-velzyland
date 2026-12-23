@@ -1058,15 +1058,27 @@ function createPlatformBed(
   kick.position.y = 0.04;
   g.add(kick);
 
-  // Curly-koa architectural headboard (at +Z local, so bed faces -Z ocean by default)
-  const hb = new THREE.Mesh(new RoundedBoxGeometry(bw + 0.34, 1.12, 0.11, 3, 0.02), mats.curlyKoa);
-  hb.position.set(0, 0.64, bd / 2 - 0.02);
+  // Curly-koa architectural headboard surround (at +Z local, so bed faces -Z ocean by default)
+  const hb = new THREE.Mesh(new RoundedBoxGeometry(bw + 0.38, 1.14, 0.11, 3, 0.02), mats.curlyKoa);
+  hb.position.set(0, 0.65, bd / 2 - 0.02);
   hb.castShadow = true;
   hb.receiveShadow = true;
   g.add(hb);
-  // Subtle brass inlay strip along headboard top
-  const hbTrim = new THREE.Mesh(new THREE.BoxGeometry(bw + 0.3, 0.015, 0.118), mats.brushedBrass);
-  hbTrim.position.set(0, 1.12, bd / 2 - 0.02);
+  // Inset upholstered oatmeal-linen padded headboard panel with subtle vertical channel seams
+  const hbPad = new THREE.Mesh(new RoundedBoxGeometry(bw + 0.14, 0.82, 0.055, 3, 0.022), mats.boucleLinen);
+  hbPad.position.set(0, 0.71, bd / 2 - 0.082);
+  hbPad.castShadow = true;
+  hbPad.receiveShadow = true;
+  g.add(hbPad);
+  const weltMat = new THREE.MeshStandardMaterial({ color: 0x67594b, roughness: 0.92 });
+  for (const sx of [-bw * 0.26, 0, bw * 0.26]) {
+    const seam = new THREE.Mesh(new THREE.BoxGeometry(0.008, 0.78, 0.012), weltMat);
+    seam.position.set(sx, 0.71, bd / 2 - 0.108);
+    g.add(seam);
+  }
+  // Subtle brushed-brass inlay strip along headboard top
+  const hbTrim = new THREE.Mesh(new THREE.BoxGeometry(bw + 0.34, 0.015, 0.118), mats.brushedBrass);
+  hbTrim.position.set(0, 1.14, bd / 2 - 0.02);
   g.add(hbTrim);
 
   // Mattress
@@ -1076,34 +1088,54 @@ function createPlatformBed(
   mattress.receiveShadow = true;
   g.add(mattress);
 
-  // Layered cream linen duvet folded back at top
+  // Layered cream linen duvet with tailored top fold-back cuff
   const duvet = new THREE.Mesh(new RoundedBoxGeometry(mw + 0.08, 0.22, md * 0.72, 4, 0.07), acc.duvetCream);
-  duvet.position.set(0, 0.51, -0.3);
+  duvet.position.set(0, 0.51, -0.30);
   duvet.castShadow = true;
   duvet.receiveShadow = true;
   g.add(duvet);
+  const duvetCuff = new THREE.Mesh(new RoundedBoxGeometry(mw + 0.10, 0.085, 0.26, 3, 0.032), mats.boucleLinen);
+  duvetCuff.position.set(0, 0.59, 0.32);
+  duvetCuff.castShadow = true;
+  g.add(duvetCuff);
 
-  // Folded textured coastal throw blanket draped across foot of bed
-  const throwBlanket = new THREE.Mesh(new RoundedBoxGeometry(mw + 0.12, 0.09, 0.54, 3, 0.03), throwMat);
-  throwBlanket.position.set(0, 0.59, -0.78);
+  // Folded textured coastal-weave throw blanket draped across foot of bed
+  const throwBlanket = new THREE.Mesh(new RoundedBoxGeometry(mw + 0.13, 0.09, 0.56, 3, 0.03), throwMat);
+  throwBlanket.position.set(0, 0.595, -0.78);
   throwBlanket.castShadow = true;
   g.add(throwBlanket);
+  for (const tz of [-1.04, -0.52]) {
+    const throwEdge = new THREE.Mesh(new THREE.BoxGeometry(mw + 0.14, 0.012, 0.014), weltMat);
+    throwEdge.position.set(0, 0.635, tz);
+    g.add(throwEdge);
+  }
 
-  // Sleeping pillows
+  // Layered pillows with crisp dark-taupe welt piping + tailored coastal lumbar bolster
   const pOff = size === 'king' ? 0.48 : 0.37;
   const pW = size === 'king' ? 0.74 : 0.62;
   for (const px of [-pOff, pOff]) {
-    const p1 = new THREE.Mesh(new RoundedBoxGeometry(pW, 0.22, 0.42, 4, 0.07), mats.boucleLinen);
-    p1.position.set(px, 0.69, 0.76);
-    p1.rotation.x = 0.28;
+    const p1 = new THREE.Mesh(new RoundedBoxGeometry(pW, 0.24, 0.42, 4, 0.07), mats.boucleLinen);
+    p1.position.set(px, 0.70, 0.76);
+    p1.rotation.x = 0.26;
     p1.castShadow = true;
     g.add(p1);
-    const p2 = new THREE.Mesh(new RoundedBoxGeometry(pW * 0.76, 0.18, 0.3, 4, 0.06), pillowAccentMat);
-    p2.position.set(px * 0.88, 0.66, 0.52);
+    const p2 = new THREE.Mesh(new RoundedBoxGeometry(pW * 0.78, 0.19, 0.30, 4, 0.06), pillowAccentMat);
+    p2.position.set(px * 0.88, 0.67, 0.52);
     p2.rotation.x = 0.34;
     p2.castShadow = true;
     g.add(p2);
+    const p2Welt = new THREE.Mesh(new THREE.BoxGeometry(pW * 0.76, 0.012, 0.012), weltMat);
+    p2Welt.position.set(px * 0.88, 0.76, 0.48);
+    g.add(p2Welt);
   }
+  const lumbar = new THREE.Mesh(new RoundedBoxGeometry(size === 'king' ? 0.88 : 0.68, 0.16, 0.19, 4, 0.055), throwMat);
+  lumbar.position.set(0, 0.64, 0.33);
+  lumbar.rotation.x = 0.24;
+  lumbar.castShadow = true;
+  g.add(lumbar);
+  const lumbarPiping = new THREE.Mesh(new THREE.BoxGeometry(size === 'king' ? 0.86 : 0.66, 0.010, 0.010), weltMat);
+  lumbarPiping.position.set(0, 0.715, 0.30);
+  g.add(lumbarPiping);
 
   return g;
 }
@@ -4005,9 +4037,24 @@ export function buildFurniture(scene: THREE.Scene, mats: MaterialLibrary): Furni
   // =========================================================================
   // 8. PRIMARY SUITE 33, WALK-IN CLOSET 34, STUDY 32 & PRIMARY BATH 31 (U = 5.6388 m)
   // =========================================================================
-  // --- OCEANFRONT PRIMARY BEDROOM 33 (x = 10.2..15.6, z = -5.6..2.2 on U) ---
-  const primRug = new THREE.Mesh(new RoundedBoxGeometry(3.6, 0.022, 3.7, 2, 0.008), mats.seagrassRug);
-  primRug.position.set(12.6, U + 0.011, -2.0);
+  // --- OCEANFRONT PRIMARY BEDROOM 33 (x = 10.2..15.6, z = -5.6..2.2 on U, ceiling U + 2.50 m) ---
+  // Round 30: Tailored seagrass area rug with stitched dark-taupe cotton border binding (matching Living 22!)
+  const primRugBorder = new THREE.Mesh(new RoundedBoxGeometry(3.78, 0.021, 3.88, 2, 0.006), rugBorderMat);
+  primRugBorder.position.set(12.6, U + 0.0105, -2.0);
+  primRugBorder.receiveShadow = true;
+  root.add(primRugBorder);
+  for (const sz of [-1.875, 1.875]) {
+    const stH = new THREE.Mesh(new THREE.BoxGeometry(3.65, 0.002, 0.007), rugStitchMat);
+    stH.position.set(12.6, U + 0.0218, -2.0 + sz);
+    root.add(stH);
+  }
+  for (const sx of [-1.825, 1.825]) {
+    const stV = new THREE.Mesh(new THREE.BoxGeometry(0.007, 0.002, 3.75), rugStitchMat);
+    stV.position.set(12.6 + sx, U + 0.0218, -2.0);
+    root.add(stV);
+  }
+  const primRug = new THREE.Mesh(new RoundedBoxGeometry(3.60, 0.024, 3.70, 2, 0.007), mats.seagrassRug);
+  primRug.position.set(12.6, U + 0.012, -2.0);
   primRug.receiveShadow = true;
   root.add(primRug);
 
@@ -4015,24 +4062,56 @@ export function buildFurniture(scene: THREE.Scene, mats: MaterialLibrary): Furni
   primBed.position.set(12.6, U, -1.72);
   root.add(primBed);
 
-  // Floating curly-koa nightstands + suspended brushed-brass bedside pendants!
-  for (const nx of [11.06, 14.14]) {
-    const ns = createFloatingNightstand(mats, 0.56);
+  // Floating curly-koa nightstands with warm brushed-brass bedside reading lamps, sconces & curated books/ceramics
+  for (const [idx, nx] of [11.02, 14.18].entries()) {
+    const ns = createFloatingNightstand(mats, 0.60);
     ns.position.set(nx, U, -0.78);
     root.add(ns);
-    root.add(createPendantLight(mats, acc, nx, U + 2.92, 1.56, -0.78, 'globe'));
+    const bLamp = createTableLamp(mats, acc, 0.72);
+    bLamp.position.set(nx + (idx === 0 ? -0.12 : 0.12), U + 0.55, -0.76);
+    root.add(bLamp);
+    if (idx === 0) {
+      // Curated architectural hardcover book stack + small ivory stoneware bud vase
+      const bk1 = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.026, 0.16), acc.ceramicTeal);
+      bk1.position.set(nx + 0.11, U + 0.563, -0.80);
+      bk1.rotation.y = 0.08;
+      root.add(bk1);
+      const bk2 = new THREE.Mesh(new THREE.BoxGeometry(0.19, 0.022, 0.14), acc.duvetCream);
+      bk2.position.set(nx + 0.11, U + 0.587, -0.80);
+      bk2.rotation.y = -0.05;
+      root.add(bk2);
+    } else {
+      const bud = createCeramicVase(acc.ceramicIvory, 0.42);
+      bud.position.set(nx - 0.12, U + 0.55, -0.82);
+      root.add(bud);
+    }
+    const sc = createWallSconce(mats, acc);
+    sc.position.set(nx, U + 1.46, -0.44);
+    sc.rotation.y = Math.PI;
+    root.add(sc);
   }
 
-  // Woven seagrass & teak end-of-bed bench facing Velzyland
-  const primBench = new THREE.Mesh(new RoundedBoxGeometry(1.75, 0.09, 0.46, 3, 0.025), mats.seagrassRug);
-  primBench.position.set(12.6, U + 0.42, -3.26);
-  primBench.castShadow = true;
-  root.add(primBench);
-  for (const bx of [11.9, 13.3]) {
-    const leg = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.4, 0.4), mats.interiorWood);
-    leg.position.set(bx, U + 0.2, -3.26);
-    leg.castShadow = true;
-    root.add(leg);
+  // Round 30: Sleek sculpted honey-teak & upholstered oatmeal-linen bench at foot of bed
+  const benchFrame = new THREE.Mesh(new RoundedBoxGeometry(1.78, 0.055, 0.46, 2, 0.014), mats.interiorWood);
+  benchFrame.position.set(12.6, U + 0.365, -3.28);
+  benchFrame.castShadow = true;
+  benchFrame.receiveShadow = true;
+  root.add(benchFrame);
+  const benchCush = new THREE.Mesh(new RoundedBoxGeometry(1.70, 0.085, 0.42, 3, 0.028), mats.boucleLinen);
+  benchCush.position.set(12.6, U + 0.435, -3.28);
+  benchCush.castShadow = true;
+  benchCush.receiveShadow = true;
+  root.add(benchCush);
+  for (const bx of [11.86, 13.34]) {
+    for (const bz of [-3.46, -3.10]) {
+      const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.016, 0.35, 10), mats.interiorWood);
+      leg.position.set(bx, U + 0.175, bz);
+      leg.castShadow = true;
+      root.add(leg);
+    }
+    const stretcher = new THREE.Mesh(new THREE.BoxGeometry(0.032, 0.032, 0.36), mats.interiorWood);
+    stretcher.position.set(bx, U + 0.14, -3.28);
+    root.add(stretcher);
   }
 
   // Curly-koa dresser along east partition wall (x = 15.36, z = -2.85)
@@ -4048,21 +4127,15 @@ export function buildFurniture(scene: THREE.Scene, mats: MaterialLibrary): Furni
   drVase.position.set(15.36, U + 0.855, -2.35);
   root.add(drVase);
   const primArt = createFramedArt(mats, 1, 1.24, 0.86);
-  primArt.position.set(15.69, U + 1.68, -2.85);
+  primArt.position.set(15.69, U + 1.66, -2.85);
   primArt.rotation.y = -Math.PI / 2;
   root.add(primArt);
 
-  const primFan = createCeilingFan(mats, 12.6, U + 2.75, -1.85);
+  // Flush-mounted below confirmed 8'-2" (U + 2.50 m) smooth white gypsum ceiling
+  const primFan = createCeilingFan(mats, 12.6, U + 2.49, -1.85);
   root.add(primFan);
   fans.push(primFan);
 
-  // Round 9: Primary Bedroom 33 bedside brass sconces, oceanfront lounge chairs & corner Areca palm
-  for (const sx of [11.06, 14.14]) {
-    const sc = createWallSconce(mats, acc);
-    sc.position.set(sx, U + 1.48, -0.42);
-    sc.rotation.y = Math.PI;
-    root.add(sc);
-  }
   const primCh1 = createLoungeChair(mats, mats.boucleLinen, mats.interiorWood);
   primCh1.position.set(11.15, U, -4.45);
   primCh1.rotation.y = Math.PI * 0.84;
@@ -4078,9 +4151,9 @@ export function buildFurniture(scene: THREE.Scene, mats: MaterialLibrary): Furni
   const primPlanter = createTropicalPlanter(acc, acc.ceramicIvory, 0.92);
   primPlanter.position.set(10.65, U, -4.95);
   root.add(primPlanter);
-  // Soft woven-linen drapery stacks flanking Primary Suite 33 oceanfront sliders (clear of open glass!)
+  // Soft woven-linen drapery stacks flanking Primary Suite 33 oceanfront sliders (trimmed to 2.46 m under 2.50 m GYP ceiling!)
   for (const pdx of [10.32, 15.22]) {
-    const pDrape = createLinenDraperyStack(mats, 2.66, 0.36);
+    const pDrape = createLinenDraperyStack(mats, 2.46, 0.36);
     pDrape.position.set(pdx, U, -5.84);
     root.add(pDrape);
   }
@@ -4105,38 +4178,112 @@ export function buildFurniture(scene: THREE.Scene, mats: MaterialLibrary): Furni
   wicCush.position.set(12.85, U + 0.49, 4.1);
   root.add(wicCush);
 
-  // --- UPPER STUDY 32 (West Oceanfront Bay on U, x = 6.6..9.8, z = -5.4..-0.6) ---
-  const st32Rug = new THREE.Mesh(new RoundedBoxGeometry(2.6, 0.02, 2.6, 2, 0.008), mats.seagrassRug);
-  st32Rug.position.set(8.2, U + 0.01, -3.1);
+  // --- UPPER STUDY 32 (West Oceanfront Bay on U, x = 6.6..9.8, z = -5.4..-0.6, ceiling U + 2.50 m) ---
+  // Round 30: Tailored seagrass rug with stitched dark-taupe border
+  const st32RugBorder = new THREE.Mesh(new RoundedBoxGeometry(2.76, 0.021, 2.76, 2, 0.006), rugBorderMat);
+  st32RugBorder.position.set(8.2, U + 0.0105, -3.1);
+  st32RugBorder.receiveShadow = true;
+  root.add(st32RugBorder);
+  const st32Rug = new THREE.Mesh(new RoundedBoxGeometry(2.60, 0.024, 2.60, 2, 0.007), mats.seagrassRug);
+  st32Rug.position.set(8.2, U + 0.012, -3.1);
   st32Rug.receiveShadow = true;
   root.add(st32Rug);
-  const st32Desk = new THREE.Mesh(new RoundedBoxGeometry(1.55, 0.06, 0.72, 2, 0.015), mats.curlyKoa);
+
+  // Mitered waterfall-edge curly-koa architectural desk with integrated pencil drawers & dark-bronze modesty rail
+  const st32Desk = new THREE.Mesh(new RoundedBoxGeometry(1.66, 0.065, 0.76, 2, 0.014), mats.curlyKoa);
   st32Desk.position.set(8.2, U + 0.74, -3.45);
   st32Desk.castShadow = true;
+  st32Desk.receiveShadow = true;
   root.add(st32Desk);
-  for (const dx of [7.54, 8.86]) {
-    const dl = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.72, 0.62), mats.bronzeMetal);
-    dl.position.set(dx, U + 0.36, -3.45);
+  const st32Apron = new THREE.Mesh(new RoundedBoxGeometry(1.48, 0.11, 0.62, 2, 0.01), mats.curlyKoa);
+  st32Apron.position.set(8.2, U + 0.655, -3.45);
+  st32Apron.castShadow = true;
+  root.add(st32Apron);
+  for (const px of [7.84, 8.56]) {
+    const pull = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.014, 0.02), mats.brushedBrass);
+    pull.position.set(px, U + 0.655, -3.13);
+    root.add(pull);
+  }
+  for (const dx of [7.41, 8.99]) {
+    const dl = new THREE.Mesh(new RoundedBoxGeometry(0.062, 0.73, 0.74, 2, 0.012), mats.curlyKoa);
+    dl.position.set(dx, U + 0.365, -3.45);
+    dl.castShadow = true;
     root.add(dl);
   }
-  const st32Lamp = createTableLamp(mats, acc, 0.85);
-  st32Lamp.position.set(7.65, U + 0.77, -3.55);
-  root.add(st32Lamp);
+  const st32Rail = new THREE.Mesh(new THREE.BoxGeometry(1.52, 0.04, 0.04), mats.bronzeMetal);
+  st32Rail.position.set(8.2, U + 0.24, -3.68);
+  root.add(st32Rail);
+
+  // Sleek matte-charcoal architectural laptop & warm brushed-brass articulated desk lamp
+  const st32LaptopBase = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.012, 0.24), mats.bronzeMetal);
+  st32LaptopBase.position.set(8.28, U + 0.778, -3.46);
+  root.add(st32LaptopBase);
+  const st32LaptopScreen = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.22, 0.01), mats.bronzeMetal);
+  st32LaptopScreen.position.set(8.28, U + 0.88, -3.575);
+  st32LaptopScreen.rotation.x = -0.18;
+  root.add(st32LaptopScreen);
+
+  const brassDeskLamp = new THREE.Group();
+  brassDeskLamp.position.set(7.62, U + 0.773, -3.56);
+  const dlBase = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.085, 0.024, 16), mats.brushedBrass);
+  dlBase.position.y = 0.012;
+  brassDeskLamp.add(dlBase);
+  const dlStem = new THREE.Mesh(new THREE.CylinderGeometry(0.010, 0.012, 0.36, 10), mats.brushedBrass);
+  dlStem.position.set(0, 0.19, 0);
+  brassDeskLamp.add(dlStem);
+  const dlArm = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.009, 0.20, 10), mats.brushedBrass);
+  dlArm.position.set(0.07, 0.39, 0.04);
+  dlArm.rotation.z = -0.82;
+  brassDeskLamp.add(dlArm);
+  const dlShade = new THREE.Mesh(new THREE.ConeGeometry(0.085, 0.11, 18), mats.brushedBrass);
+  dlShade.position.set(0.15, 0.39, 0.06);
+  dlShade.rotation.z = 0.28;
+  brassDeskLamp.add(dlShade);
+  const dlBulb = new THREE.Mesh(new THREE.SphereGeometry(0.028, 12, 10), mats.coveGlow);
+  dlBulb.position.set(0.16, 0.35, 0.06);
+  brassDeskLamp.add(dlBulb);
+  root.add(brassDeskLamp);
+
   const st32Chair = createSculptedChair(mats, 0.45, mats.interiorWood, acc.leather);
-  st32Chair.position.set(8.2, U, -2.8);
+  st32Chair.position.set(8.2, U, -2.76);
   st32Chair.rotation.y = Math.PI;
   root.add(st32Chair);
 
-  // Round 9: Upper Study 32 ceiling fan, curly-koa credenza, coastal art & reading corner
-  const st32Fan = createCeilingFan(mats, 8.2, U + 2.74, -2.85);
+  // Flush-mounted below confirmed 8'-2" (U + 2.50 m) smooth white gypsum ceiling
+  const st32Fan = createCeilingFan(mats, 8.2, U + 2.49, -2.85);
   root.add(st32Fan);
   fans.push(st32Fan);
-  const st32Cred = new THREE.Mesh(new RoundedBoxGeometry(0.46, 0.72, 1.48, 2, 0.015), mats.curlyKoa);
+
+  // Built-in curly-koa credenza + floating upper display shelves, architectural monographs & coastal artwork (east wall x = 9.48..9.74)
+  const st32Cred = new THREE.Mesh(new RoundedBoxGeometry(0.46, 0.72, 1.62, 2, 0.015), mats.curlyKoa);
   st32Cred.position.set(9.48, U + 0.36, -2.8);
   st32Cred.castShadow = true;
+  st32Cred.receiveShadow = true;
   root.add(st32Cred);
-  const st32Art = createFramedArt(mats, 3, 1.12, 0.76);
-  st32Art.position.set(9.74, U + 1.56, -2.8);
+  const st32CredTop = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.028, 1.64), mats.quartzite);
+  st32CredTop.position.set(9.48, U + 0.734, -2.8);
+  root.add(st32CredTop);
+  const st32Vase = createCeramicVase(acc.ceramicTeal, 0.56);
+  st32Vase.position.set(9.46, U + 0.748, -2.25);
+  root.add(st32Vase);
+  for (const shY of [U + 1.98, U + 2.26]) {
+    const shelf = new THREE.Mesh(new RoundedBoxGeometry(0.26, 0.032, 1.56, 2, 0.008), mats.curlyKoa);
+    shelf.position.set(9.59, shY, -2.8);
+    shelf.castShadow = true;
+    root.add(shelf);
+  }
+  const bookMats = [acc.ceramicTeal, acc.duvetCream, acc.throwAqua, mats.curlyKoa];
+  for (let bi = 0; bi < 6; bi++) {
+    const bh = 0.18 + (bi % 3) * 0.035;
+    const bk = new THREE.Mesh(new THREE.BoxGeometry(0.18, bh, 0.036), bookMats[bi % bookMats.length]);
+    bk.position.set(9.57, U + 1.996 + bh / 2, -3.32 + bi * 0.055);
+    root.add(bk);
+  }
+  const st32ShelfVessel = createCeramicVase(acc.ceramicIvory, 0.38);
+  st32ShelfVessel.position.set(9.57, U + 1.996, -2.28);
+  root.add(st32ShelfVessel);
+  const st32Art = createFramedArt(mats, 3, 1.06, 0.72);
+  st32Art.position.set(9.74, U + 1.38, -2.8);
   st32Art.rotation.y = -Math.PI / 2;
   root.add(st32Art);
   const st32Read = createLoungeChair(mats, mats.boucleLinen, mats.interiorWood);

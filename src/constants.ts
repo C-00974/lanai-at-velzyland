@@ -205,4 +205,17 @@ export const SHOWCASE_CAMERAS = {
     pos: [-16.2, LEVELS.GROUND + 3.5, 27.0] as [number, number, number],
     target: [-4.8, LEVELS.MAIN + 1.4, 5.2] as [number, number, number],
   },
+  // Round 30 verification & showcase cameras: True-North Velzyland sunset + Upper Primary 33 & Study 32
+  sunsetVelzyland: {
+    pos: [10.8, LEVELS.MAIN + 1.66, -9.1] as [number, number, number],
+    target: [2.4, LEVELS.MAIN + 1.35, -42.0] as [number, number, number],
+  },
+  primarySuite33: {
+    pos: [11.35, LEVELS.UPPER + 1.56, -4.65] as [number, number, number],
+    target: [12.95, LEVELS.UPPER + 0.95, -0.85] as [number, number, number],
+  },
+  study32: {
+    pos: [7.05, LEVELS.UPPER + 1.56, -1.05] as [number, number, number],
+    target: [8.85, LEVELS.UPPER + 1.05, -3.55] as [number, number, number],
+  },
 };
