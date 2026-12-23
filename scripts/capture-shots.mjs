@@ -141,6 +141,7 @@ for (const s of shots) {
 const compareShots = [
   { id: 'deck', mode: 'wipe', mix: 0.5, file: '07-compare-deck-wipe.png' },
   { id: 'hall', mode: 'fade', mix: 0.45, file: '08-compare-hall-fade.png' },
+  { id: 'kitchen-nov26', mode: 'wipe', mix: 0.5, file: '09-compare-kitchen-wipe.png' },
 ];
 for (const cs of compareShots) {
   await cdp('Runtime.evaluate', {

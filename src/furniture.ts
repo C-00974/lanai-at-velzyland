@@ -4849,7 +4849,7 @@ export function buildFurniture(scene: THREE.Scene, mats: MaterialLibrary): Furni
   // Round 27: All 4 Hero Lanai wheel-thrown stoneware planters (re-grounded for Lower Terrace +20.67' & open 2-column lanai!)
   const TERRACE_Y = 1.881;
   const heroPlanterAO: [number, number, number][] = [
-    [0.52, F, -9.12],
+    [-0.85, F, -6.95],
     [6.68, TERRACE_Y, -10.55],
     [12.78, F, -9.75],
     [17.65, F, -9.75],
@@ -4969,7 +4969,7 @@ export function buildFurniture(scene: THREE.Scene, mats: MaterialLibrary): Furni
 
   // Round 18: Architectural wheel-thrown ribbed stoneware planters with sculptural White Bird-of-Paradise & Monstera
   const planterPos: [number, number, number, 'terracotta' | 'charcoal' | 'sandstone'][] = [
-    [0.52, F, -9.12, 'terracotta'],
+    [-0.85, F, -6.95, 'terracotta'],
     [6.68, TERRACE_Y, -10.55, 'charcoal'],
     [12.78, F, -9.75, 'sandstone'],
     [17.65, F, -9.75, 'terracotta'],

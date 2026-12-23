@@ -2545,6 +2545,10 @@ export function buildHouse(scene: THREE.Scene, mats: MaterialLibrary): HouseSyst
     buildCoralColumn(root, x, F, mainCeilY, 0.0, 0.54, mats);
     buildCoralColumn(root, x, F, mainCeilY, 6.096, 0.54, mats);
   }
+  // Round 29: Crisp 2700K warm LED uplight cove collars atop the Kitchen 18 / Dining coral columns (Nov 23, 2026 IMG_5452.jpeg!)
+  for (const kx of [6.096, 12.192]) {
+    addBox(root, 0.585, 0.022, 0.585, kx, mainCeilY - 0.018, 0.0, mats.coveGlow, false, false);
+  }
   // Round 27: Permit A003 / A007 / 1.4.jpg / IMG_1354.jpeg Confirmed — EXACTLY 2 Oceanfront Line A.1 Columns at Grids 6 (x=6.096) & 8 (x=18.29)!
   // Grid 6 column extends cleanly down to the honed coral Lower Terrace (TERRACE_Y = 1.881); Grid 8 rests on the East Lanai teak deck (F = 2.4384)
   for (const [cx, baseY] of [[6.096, TERRACE_Y], [18.29, F]] as [number, number][]) {
