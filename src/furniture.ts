@@ -235,6 +235,137 @@ function getSeagrassTrayTexture(): THREE.CanvasTexture {
   return tex;
 }
 
+// Round 35: Procedural woven natural rattan/cane texture for Dining 12 cane-back teak chairs
+let cachedWovenCaneTex: THREE.CanvasTexture | null = null;
+function getWovenCaneTexture(): THREE.CanvasTexture {
+  if (cachedWovenCaneTex) return cachedWovenCaneTex;
+  const S = 256;
+  const cv = document.createElement('canvas');
+  cv.width = S;
+  cv.height = S;
+  const ctx = cv.getContext('2d')!;
+  ctx.fillStyle = '#3b2b18';
+  ctx.fillRect(0, 0, S, S);
+  const step = 16;
+  ctx.lineWidth = 3.2;
+  for (let y = 0; y <= S; y += step) {
+    ctx.strokeStyle = '#d8bc89';
+    ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(S, y); ctx.stroke();
+    ctx.strokeStyle = '#c5a570';
+    ctx.beginPath(); ctx.moveTo(0, y + step * 0.5); ctx.lineTo(S, y + step * 0.5); ctx.stroke();
+  }
+  for (let x = 0; x <= S; x += step) {
+    ctx.strokeStyle = '#d1b37d';
+    ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, S); ctx.stroke();
+    ctx.strokeStyle = '#b99762';
+    ctx.beginPath(); ctx.moveTo(x + step * 0.5, 0); ctx.lineTo(x + step * 0.5, S); ctx.stroke();
+  }
+  ctx.lineWidth = 2.0;
+  ctx.strokeStyle = 'rgba(222, 194, 146, 0.72)';
+  for (let d = -S; d <= S * 2; d += step) {
+    ctx.beginPath(); ctx.moveTo(d, 0); ctx.lineTo(d + S, S); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(d, S); ctx.lineTo(d + S, 0); ctx.stroke();
+  }
+  const tex = new THREE.CanvasTexture(cv);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(2.4, 1.5);
+  cachedWovenCaneTex = tex;
+  return tex;
+}
+
+function createCaneBackDiningChair(mats: MaterialLibrary): THREE.Group {
+  const g = new THREE.Group();
+  const seatH = 0.455;
+  const woodMat = mats.interiorWood;
+  const spread = 0.20;
+
+  // Tapered solid teak legs
+  const legGeo = new THREE.CylinderGeometry(0.017, 0.0125, seatH, 10);
+  for (const [lx, lz] of [
+    [-spread, -spread],
+    [spread, -spread],
+    [-spread, spread],
+    [spread, spread],
+  ]) {
+    const leg = new THREE.Mesh(legGeo, woodMat);
+    leg.position.set(lx, seatH * 0.5, lz);
+    leg.rotation.z = lx > 0 ? -0.045 : 0.045;
+    leg.rotation.x = lz > 0 ? 0.045 : -0.045;
+    leg.castShadow = true;
+    g.add(leg);
+  }
+  // Subtle H-stretcher rails for refined craft proportion
+  for (const sx of [-spread * 0.96, spread * 0.96]) {
+    const rail = new THREE.Mesh(new THREE.CylinderGeometry(0.0085, 0.0085, spread * 1.92, 8).rotateX(Math.PI / 2), woodMat);
+    rail.position.set(sx, 0.16, 0);
+    g.add(rail);
+  }
+  const crossRail = new THREE.Mesh(new THREE.CylinderGeometry(0.0085, 0.0085, spread * 1.92, 8).rotateZ(Math.PI / 2), woodMat);
+  crossRail.position.set(0, 0.16, -0.02);
+  g.add(crossRail);
+
+  // Sculpted teak seat apron + tailored warm bouclé-linen seat cushion with subtle welt trim
+  const apron = new THREE.Mesh(new RoundedBoxGeometry(0.44, 0.034, 0.43, 2, 0.01), woodMat);
+  apron.position.y = seatH - 0.006;
+  apron.castShadow = true;
+  g.add(apron);
+
+  const warmLinenMat = new THREE.MeshStandardMaterial({ color: 0xeee5d5, roughness: 0.9 });
+  const seat = new THREE.Mesh(new RoundedBoxGeometry(0.455, 0.068, 0.445, 3, 0.026), warmLinenMat);
+  seat.position.y = seatH + 0.034;
+  seat.castShadow = true;
+  seat.receiveShadow = true;
+  g.add(seat);
+
+  // Rear curved teak backrest uprights & steam-bent arched top crest rail
+  for (const sx of [-0.205, 0.205]) {
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.017, 0.38, 10), woodMat);
+    post.position.set(sx, seatH + 0.20, 0.205);
+    post.rotation.x = 0.09;
+    post.castShadow = true;
+    g.add(post);
+  }
+  const topCrest = new THREE.Mesh(new RoundedBoxGeometry(0.46, 0.042, 0.032, 3, 0.014), woodMat);
+  topCrest.position.set(0, seatH + 0.385, 0.222);
+  topCrest.rotation.x = 0.09;
+  topCrest.castShadow = true;
+  g.add(topCrest);
+
+  const lowBackRail = new THREE.Mesh(new RoundedBoxGeometry(0.42, 0.026, 0.024, 2, 0.008), woodMat);
+  lowBackRail.position.set(0, seatH + 0.10, 0.196);
+  lowBackRail.rotation.x = 0.09;
+  g.add(lowBackRail);
+
+  // Inset woven natural rattan/cane back panel
+  const caneMat = new THREE.MeshStandardMaterial({
+    map: getWovenCaneTexture(),
+    roughness: 0.78,
+    metalness: 0.02,
+    side: THREE.DoubleSide,
+  });
+  const canePanel = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.255, 0.012), caneMat);
+  canePanel.position.set(0, seatH + 0.242, 0.209);
+  canePanel.rotation.x = 0.09;
+  canePanel.castShadow = true;
+  g.add(canePanel);
+
+  // Sculpted wrap-around teak arm curves meeting the front seat rail
+  for (const sx of [-1, 1]) {
+    const armCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(sx * 0.21, seatH + 0.24, 0.21),
+      new THREE.Vector3(sx * 0.24, seatH + 0.22, 0.06),
+      new THREE.Vector3(sx * 0.23, seatH + 0.18, -0.10),
+      new THREE.Vector3(sx * 0.21, seatH + 0.03, -0.16),
+    ]);
+    const arm = new THREE.Mesh(new THREE.TubeGeometry(armCurve, 12, 0.015, 8, false), woodMat);
+    arm.castShadow = true;
+    g.add(arm);
+  }
+
+  return g;
+}
+
 // Procedural concentric soft ripple normal map for Bath 31 soaking tub bathwater
 function createBathWaterRippleNormal(): THREE.CanvasTexture {
   const S = 256;
@@ -2787,6 +2918,37 @@ export function buildFurniture(scene: THREE.Scene, mats: MaterialLibrary): Furni
   sofaThrowDrop.position.set(-1.22, 0.28, -1.46);
   sofa.add(sofaThrowDrop);
 
+  // Round 35: Secondary draped oatmeal-linen textured throw + sculpted cylindrical bolster pillows on Living 22 sectional
+  const oatThrowMat = new THREE.MeshStandardMaterial({ color: 0xddd2be, roughness: 0.94 });
+  const eastThrowTop = new THREE.Mesh(new RoundedBoxGeometry(0.62, 0.036, 0.88, 3, 0.014), oatThrowMat);
+  eastThrowTop.position.set(1.22, 0.455, 0.62);
+  eastThrowTop.rotation.y = -0.06;
+  eastThrowTop.castShadow = true;
+  sofa.add(eastThrowTop);
+  const eastThrowDrop = new THREE.Mesh(new RoundedBoxGeometry(0.58, 0.28, 0.036, 2, 0.012), oatThrowMat);
+  eastThrowDrop.position.set(1.24, 0.30, 0.16);
+  sofa.add(eastThrowDrop);
+
+  const bolsterSpecs: [number, number, number, number, number][] = [
+    [-0.58, 0.50, 0.56, 0.14, 0xb86e52], // terracotta woven linen bolster
+    [0.64, 0.50, 0.58, -0.18, 0x3b586c], // coastal indigo weave bolster
+  ];
+  for (const [bx, by, bz, bry, col] of bolsterSpecs) {
+    const bMat = new THREE.MeshStandardMaterial({ color: col, roughness: 0.9 });
+    const bg = new THREE.Group();
+    bg.position.set(bx, by, bz);
+    bg.rotation.y = bry;
+    const cyl = new THREE.Mesh(new THREE.CylinderGeometry(0.082, 0.082, 0.46, 16).rotateZ(Math.PI / 2), bMat);
+    cyl.castShadow = true;
+    bg.add(cyl);
+    for (const sx of [-0.228, 0.228]) {
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.080, 0.008, 8, 16).rotateY(Math.PI / 2), sofaWeltMat);
+      ring.position.x = sx;
+      bg.add(ring);
+    }
+    sofa.add(bg);
+  }
+
   const backFrame = new THREE.Mesh(new RoundedBoxGeometry(3.45, 0.56, 0.22, 3, 0.04), mats.boucleLinen);
   backFrame.position.set(0, 0.54, 1.06);
   backFrame.castShadow = true;
@@ -2959,6 +3121,29 @@ export function buildFurniture(scene: THREE.Scene, mats: MaterialLibrary): Furni
   };
   addMonograph(3.62, tableTopY + 0.020, -3.20, 0.39, 0.040, 0.29, 0.14, sandLinenBookMat);
   addMonograph(3.63, tableTopY + 0.056, -3.19, 0.33, 0.032, 0.25, 0.04, slateLinenBookMat);
+
+  // Round 35: Honed dark lava-stone coaster tray + two coastal ceramic tumblers & fluted travertine low bowl on Living 22 coffee table
+  {
+    const lavaMat = new THREE.MeshStandardMaterial({ color: 0x303338, roughness: 0.82, metalness: 0.04 });
+    const lavaTray = new THREE.Mesh(new RoundedBoxGeometry(0.28, 0.018, 0.18, 2, 0.006), lavaMat);
+    lavaTray.position.set(3.48, tableTopY + 0.009, -2.86);
+    lavaTray.rotation.y = -0.12;
+    lavaTray.castShadow = true;
+    root.add(lavaTray);
+    const tumblerMat = new THREE.MeshPhysicalMaterial({ color: 0xb7d9d8, roughness: 0.12, transmission: 0.65, transparent: true, opacity: 0.85 });
+    for (const [tx, tz] of [[3.42, -2.86], [3.54, -2.85]]) {
+      const glass = new THREE.Mesh(new THREE.CylinderGeometry(0.034, 0.028, 0.085, 14), tumblerMat);
+      glass.position.set(tx, tableTopY + 0.060, tz);
+      glass.castShadow = true;
+      root.add(glass);
+    }
+    const travMat = new THREE.MeshStandardMaterial({ color: 0xe6dcc9, roughness: 0.72 });
+    const travBowl = new THREE.Mesh(BOWL_GEO, travMat);
+    travBowl.scale.set(0.58, 0.42, 0.58);
+    travBowl.position.set(3.04, tableTopY + 0.004, -2.84);
+    travBowl.castShadow = true;
+    root.add(travBowl);
+  }
 
   // Sculpted leather & teak accent lounge chair on east side of Living 22
   const livChair = createLoungeChair(mats, acc.leather, mats.interiorWood);
@@ -3386,6 +3571,15 @@ export function buildFurniture(scene: THREE.Scene, mats: MaterialLibrary): Furni
   dinTop.castShadow = true;
   dinTop.receiveShadow = true;
   root.add(dinTop);
+  // Round 35: Recessed dark-bronze butterfly bowtie joinery inlays on monkeypod slab top + underside shadow apron
+  for (const bx of [8.18, 10.22]) {
+    const bowtieL = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.004, 0.036), mats.bronzeMetal);
+    bowtieL.position.set(bx, F + 0.809, -3.28);
+    root.add(bowtieL);
+    const bowtiePin = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.0045, 0.018), mats.brushedBrass);
+    bowtiePin.position.set(bx, F + 0.8095, -3.28);
+    root.add(bowtiePin);
+  }
 
   // Sculpted dark-bronze architectural A-frame trapezoid trestle legs with brass end-cap bolts
   for (const lx of [8.02, 10.38]) {
@@ -3524,24 +3718,28 @@ export function buildFurniture(scene: THREE.Scene, mats: MaterialLibrary): Furni
     const holder = new THREE.Mesh(new THREE.CylinderGeometry(0.030, 0.040, 0.135, 12), mats.brushedBrass);
     holder.position.set(cx, F + 0.875, -3.28);
     root.add(holder);
+    const flame = new THREE.Mesh(new THREE.SphereGeometry(0.015, 8, 8), mats.coveGlow);
+    flame.scale.set(0.8, 1.4, 0.8);
+    flame.position.set(cx, F + 0.955, -3.28);
+    root.add(flame);
   }
 
-  // 10 Sculpted curved-back dining chairs (4 north, 4 south, 2 heads)
+  // Round 35: 10 Woven cane-back teak dining chairs with warm linen seat cushions (4 north, 4 south, 2 heads)
   for (let i = 0; i < 4; i++) {
     const cx = 7.98 + i * 0.81;
-    const chN = createSculptedChair(mats, 0.45, mats.interiorWood);
+    const chN = createCaneBackDiningChair(mats);
     chN.position.set(cx, F, -4.12);
     chN.rotation.y = Math.PI;
     root.add(chN);
-    const chS = createSculptedChair(mats, 0.45, mats.interiorWood);
+    const chS = createCaneBackDiningChair(mats);
     chS.position.set(cx, F, -2.44);
     root.add(chS);
   }
-  const headW = createSculptedChair(mats, 0.45, mats.interiorWood);
+  const headW = createCaneBackDiningChair(mats);
   headW.position.set(7.16, F, -3.28);
   headW.rotation.y = -Math.PI / 2;
   root.add(headW);
-  const headE = createSculptedChair(mats, 0.45, mats.interiorWood);
+  const headE = createCaneBackDiningChair(mats);
   headE.position.set(11.24, F, -3.28);
   headE.rotation.y = Math.PI / 2;
   root.add(headE);
@@ -5560,6 +5758,58 @@ export function buildFurniture(scene: THREE.Scene, mats: MaterialLibrary): Furni
   tblTop.receiveShadow = true;
   lanTblGroup.add(tblTop);
   root.add(lanTblGroup);
+
+  // Round 35: Woven-rope & teak coastal accent lantern table beside east lanai lounge chair + low coral-stone terrace lantern plinth (clear of x=2.0 walk path & sightlines)
+  {
+    const ropeMat = new THREE.MeshStandardMaterial({ color: 0xbfb39d, roughness: 0.92 });
+    const accentTbl = new THREE.Group();
+    accentTbl.position.set(5.68, F, -8.35);
+    const baseRing = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.23, 0.028, 18), mats.teakDeck);
+    baseRing.position.y = 0.014;
+    accentTbl.add(baseRing);
+    const topDisk = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.24, 0.030, 20), mats.teakDeck);
+    topDisk.position.y = 0.44;
+    topDisk.castShadow = true;
+    accentTbl.add(topDisk);
+    for (let r = 0; r < 14; r++) {
+      const ang = (r / 14) * Math.PI * 2;
+      const cord = new THREE.Mesh(new THREE.CylinderGeometry(0.007, 0.007, 0.42, 6), ropeMat);
+      cord.position.set(Math.sin(ang) * 0.195, 0.225, Math.cos(ang) * 0.195);
+      cord.rotation.z = Math.cos(ang) * 0.18;
+      cord.rotation.x = -Math.sin(ang) * 0.18;
+      accentTbl.add(cord);
+    }
+    // Warm slatted-bronze coastal lantern atop the woven-rope side table
+    const lanCap = new THREE.Mesh(new THREE.CylinderGeometry(0.078, 0.082, 0.018, 14), mats.bronzeMetal);
+    lanCap.position.y = 0.464;
+    accentTbl.add(lanCap);
+    const lanCore = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.052, 0.16, 12), mats.coveGlow);
+    lanCore.position.y = 0.55;
+    accentTbl.add(lanCore);
+    const lanTop = new THREE.Mesh(new THREE.CylinderGeometry(0.072, 0.082, 0.022, 14), mats.bronzeMetal);
+    lanTop.position.y = 0.64;
+    accentTbl.add(lanTop);
+    root.add(accentTbl);
+
+    // Honed coral-stone & bronze low terrace lantern plinth tucked cleanly beside the charcoal planter on Lower Terrace (+20.67')
+    const terPlinth = new THREE.Group();
+    terPlinth.position.set(7.28, TERRACE_Y, -10.55);
+    const stonePed = new THREE.Mesh(new RoundedBoxGeometry(0.32, 0.34, 0.32, 2, 0.015), mats.coralStone);
+    stonePed.position.y = 0.17;
+    stonePed.castShadow = true;
+    stonePed.receiveShadow = true;
+    terPlinth.add(stonePed);
+    const terLanBase = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.092, 0.022, 14), mats.bronzeMetal);
+    terLanBase.position.y = 0.351;
+    terPlinth.add(terLanBase);
+    const terLanGlow = new THREE.Mesh(new THREE.CylinderGeometry(0.054, 0.058, 0.19, 12), mats.coveGlow);
+    terLanGlow.position.y = 0.455;
+    terPlinth.add(terLanGlow);
+    const terLanTop = new THREE.Mesh(new THREE.CylinderGeometry(0.080, 0.092, 0.024, 14), mats.bronzeMetal);
+    terLanTop.position.y = 0.56;
+    terPlinth.add(terLanTop);
+    root.add(terPlinth);
+  }
 
   // Round 18: Architectural wheel-thrown ribbed stoneware planters with sculptural White Bird-of-Paradise & Monstera
   const planterPos: [number, number, number, 'terracotta' | 'charcoal' | 'sandstone'][] = [

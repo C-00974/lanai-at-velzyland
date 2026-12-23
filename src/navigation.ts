@@ -302,25 +302,99 @@ export function createNavigation(
   const tipEl = document.getElementById('hotspot-tip')!;
   let hoveredHit: THREE.Mesh | null = null;
 
-  // Pointer drag look + tap-to-glide detection
+  // Multi-touch + Pointer drag look, pinch-to-zoom, two-finger pan & tap-to-glide detection
+  const activePointers = new Map<number, { x: number; y: number }>();
   let isDragging = false;
-  let downX = 0;
-  let downY = 0;
+  let primaryPointerId: number | null = null;
   let lastX = 0;
   let lastY = 0;
   let movedDist = 0;
+  let prevPinchDist = 0;
+  let prevMidX = 0;
+  let prevMidY = 0;
+  let wasMultiTouch = false;
+
+  const panForward = new THREE.Vector3();
+  const panRight = new THREE.Vector3();
+
+  function getTwoPointerMetrics() {
+    const pts = Array.from(activePointers.values());
+    const dx = pts[1].x - pts[0].x;
+    const dy = pts[1].y - pts[0].y;
+    return {
+      dist: Math.hypot(dx, dy),
+      midX: (pts[0].x + pts[1].x) * 0.5,
+      midY: (pts[0].y + pts[1].y) * 0.5,
+    };
+  }
 
   domElement.addEventListener('pointerdown', (e) => {
-    if (e.button !== 0) return;
-    isDragging = true;
-    downX = lastX = e.clientX;
-    downY = lastY = e.clientY;
-    movedDist = 0;
+    if (inputPaused) return;
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     glideActive = false;
+
+    if (activePointers.size === 1) {
+      isDragging = true;
+      primaryPointerId = e.pointerId;
+      lastX = e.clientX;
+      lastY = e.clientY;
+      movedDist = 0;
+      wasMultiTouch = false;
+    } else if (activePointers.size === 2) {
+      wasMultiTouch = true;
+      isDragging = false;
+      const m = getTwoPointerMetrics();
+      prevPinchDist = m.dist;
+      prevMidX = m.midX;
+      prevMidY = m.midY;
+    }
   });
 
   window.addEventListener('pointermove', (e) => {
-    if (isDragging) {
+    if (inputPaused) return;
+    if (activePointers.has(e.pointerId)) {
+      activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    }
+
+    // Two-finger pinch-to-zoom + two-finger pan
+    if (activePointers.size === 2) {
+      const m = getTwoPointerMetrics();
+      const dDist = m.dist - prevPinchDist;
+      const dMidX = m.midX - prevMidX;
+      const dMidY = m.midY - prevMidY;
+      prevPinchDist = m.dist;
+      prevMidX = m.midX;
+      prevMidY = m.midY;
+
+      camera.getWorldDirection(panForward);
+      panForward.y = 0;
+      if (panForward.lengthSq() > 1e-4) panForward.normalize();
+      panRight.crossVectors(panForward, camera.up).normalize();
+
+      if (mode === 'dollhouse') {
+        targetOrbitRadius = THREE.MathUtils.clamp(targetOrbitRadius - dDist * 0.085, 18, 82);
+        const panScale = orbitRadius * 0.0014;
+        orbitTarget.addScaledVector(panRight, -dMidX * panScale);
+        orbitTarget.addScaledVector(panForward, dMidY * panScale);
+        orbitTarget.x = THREE.MathUtils.clamp(orbitTarget.x, -24, 24);
+        orbitTarget.z = THREE.MathUtils.clamp(orbitTarget.z, -24, 24);
+      } else {
+        // Walk / Photo: pinch glides smoothly forward/backward; two-finger pan gently strafes
+        const dolly = dDist * 0.022;
+        const strafe = -dMidX * 0.012;
+        const nextX = THREE.MathUtils.clamp(camera.position.x + panForward.x * dolly + panRight.x * strafe, -32, 32);
+        const nextZ = THREE.MathUtils.clamp(camera.position.z + panForward.z * dolly + panRight.z * strafe, -32, 32);
+        camera.position.x = nextX;
+        camera.position.z = nextZ;
+        const curFloorY = camera.position.y - EYE.JOE;
+        const floorY = sampleWalkFloorY(nextX, nextZ, curFloorY);
+        camera.position.y = floorY + EYE.JOE;
+      }
+      return;
+    }
+
+    if (isDragging && e.pointerId === primaryPointerId) {
       const dx = e.clientX - lastX;
       const dy = e.clientY - lastY;
       lastX = e.clientX;
@@ -336,7 +410,13 @@ export function createNavigation(
         targetYaw -= dx * 0.0038 * dir;
         targetPitch = THREE.MathUtils.clamp(targetPitch - dy * 0.0034 * dir, -1.18, 1.18);
       }
-    } else if (mode !== 'dollhouse') {
+    } else if (!isDragging && activePointers.size === 0 && mode !== 'dollhouse') {
+      if (document.body.classList.contains('measure-active')) {
+        hoveredHit = null;
+        tipEl.classList.remove('show');
+        domElement.style.cursor = 'crosshair';
+        return;
+      }
       // Hover check on Matterport floor rings
       const rect = domElement.getBoundingClientRect();
       pointerNDC.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
@@ -360,23 +440,43 @@ export function createNavigation(
     }
   });
 
-  window.addEventListener('pointerup', (e) => {
-    if (!isDragging) return;
-    isDragging = false;
-    // Tap / Click on a Matterport floor hotspot ring!
-    if (movedDist < 8 && mode !== 'dollhouse') {
-      const rect = domElement.getBoundingClientRect();
-      pointerNDC.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
-      pointerNDC.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
-      raycaster.setFromCamera(pointerNDC, camera);
-      const hits = raycaster.intersectObjects(hotspotMeshes, false);
-      if (hits.length > 0) {
-        const vp = hits[0].object.userData.viewpoint as Viewpoint;
-        glideToViewpoint(vp);
-        onSelectViewpoint(vp);
+  const handlePointerEnd = (e: PointerEvent) => {
+    const wasPrimary = e.pointerId === primaryPointerId;
+    activePointers.delete(e.pointerId);
+
+    if (activePointers.size === 1) {
+      // Transition cleanly back to single-finger drag if one finger remains
+      const [[remId, remPt]] = Array.from(activePointers.entries());
+      primaryPointerId = remId;
+      lastX = remPt.x;
+      lastY = remPt.y;
+      isDragging = true;
+      return;
+    }
+
+    if (activePointers.size === 0) {
+      const allowTap = isDragging && wasPrimary && !wasMultiTouch && movedDist < 8;
+      isDragging = false;
+      primaryPointerId = null;
+      wasMultiTouch = false;
+      // Tap / Click on a Matterport floor hotspot ring (disabled while Tape Measure is active)
+      if (allowTap && mode !== 'dollhouse' && !document.body.classList.contains('measure-active')) {
+        const rect = domElement.getBoundingClientRect();
+        pointerNDC.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+        pointerNDC.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+        raycaster.setFromCamera(pointerNDC, camera);
+        const hits = raycaster.intersectObjects(hotspotMeshes, false);
+        if (hits.length > 0) {
+          const vp = hits[0].object.userData.viewpoint as Viewpoint;
+          glideToViewpoint(vp);
+          onSelectViewpoint(vp);
+        }
       }
     }
-  });
+  };
+
+  window.addEventListener('pointerup', handlePointerEnd);
+  window.addEventListener('pointercancel', handlePointerEnd);
 
   domElement.addEventListener('wheel', (e) => {
     if (mode === 'dollhouse') {

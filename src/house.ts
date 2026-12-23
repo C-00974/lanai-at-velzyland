@@ -916,12 +916,15 @@ function buildSlidingDoor(
   group.position.set(x, yBase, z);
   if (axis === 'z') group.rotation.y = Math.PI / 2;
 
-  // Recessed bronze multi-rail header track & flush sill threshold
+  // Recessed dark-bronze multi-rail header track & flush recessed floor sill channel w/ drainage groove & glide rails
   addBox(group, width + 0.24, 0.095, 0.24, 0, height + 0.048, 0, mats.bronzeMetal);
-  addBox(group, width + 0.24, 0.022, 0.24, 0, 0.011, 0, mats.bronzeMetal, false, true);
+  addBox(group, width + 0.26, 0.022, 0.26, 0, 0.011, 0, mats.darkSteel, false, true);
+  addBox(group, width + 0.20, 0.006, 0.21, 0, 0.022, 0, mats.bronzeMetal, false, true);
+  // Crisp flush drainage slot & brushed-stainless multi-slide roller rails
+  addBox(group, width + 0.16, 0.005, 0.014, 0, 0.025, -0.095, mats.darkSteel, false, false);
   for (let tr = 0; tr < leaves; tr++) {
     const tz = (tr - (leaves - 1) / 2) * 0.055;
-    addBox(group, width + 0.12, 0.008, 0.010, 0, 0.024, tz, mats.stainlessSteel, false, false);
+    addBox(group, width + 0.14, 0.009, 0.011, 0, 0.0265, tz, mats.stainlessSteel, false, false);
   }
   addBox(group, 0.08, height + 0.08, 0.24, -width / 2 - 0.04, height / 2, 0, mats.bronzeMetal);
   addBox(group, 0.08, height + 0.08, 0.24, width / 2 + 0.04, height / 2, 0, mats.bronzeMetal);
@@ -964,7 +967,11 @@ function buildSlidingDoor(
     addBox(leaf, frameT, height, 0.052, leafW / 2 - frameT / 2, height / 2, 0, mats.bronzeMetal);
     addBox(leaf, leafW, 0.075, 0.052, 0, height - 0.038, 0, mats.bronzeMetal);
     addBox(leaf, leafW, 0.095, 0.052, 0, 0.048, 0, mats.bronzeMetal);
-    addBox(leaf, 0.022, 0.34, 0.085, -openDir * (leafW / 2 - 0.11), 1.05, 0, mats.brushedBrass, false, false);
+    // Architectural recessed dark-bronze mortise pull plate + brushed-brass grip bar & thumb-turn escutcheon (both faces)
+    const pullX = -openDir * (leafW / 2 - 0.105);
+    addBox(leaf, 0.044, 0.38, 0.064, pullX, 1.05, 0, mats.darkSteel, false, false);
+    addBox(leaf, 0.016, 0.30, 0.088, pullX, 1.05, 0, mats.brushedBrass, false, false);
+    addBox(leaf, 0.018, 0.045, 0.072, pullX, 1.27, 0, mats.brushedBrass, false, false);
 
     const glass = new THREE.Mesh(
       new THREE.BoxGeometry(leafW - frameT * 2 + 0.01, height - 0.16, 0.018),
@@ -2529,13 +2536,29 @@ export function buildHouse(scene: THREE.Scene, mats: MaterialLibrary): HouseSyst
     // North (seaward) run along Living/Dining lanai (x = -2.10..8.40, z = -9.60..-10.21)
     addBox(root, 10.50, 0.068, stepRun + 0.02, 3.15, F - stepRise - 0.034, -9.60 - stepRun * 0.5, mats.teakDeck);
     addBox(root, 10.50, 0.068, stepRun + 0.02, 3.15, F - 2 * stepRise - 0.034, -9.60 - stepRun * 1.5, mats.teakDeck);
-    // Warm recessed cedar riser fascia & subtle 2700K step-edge LED glow behind open teak treads
+    // Warm recessed cedar riser fascia + Round 35 recessed dark-bronze 2700K step-riser LED strips under bullnose nosings
     addBox(root, 10.50, F - TERRACE_Y - 0.04, 0.08, 3.15, (F + TERRACE_Y) / 2 - 0.02, -9.62, mats.cedarTG);
-    addBox(root, 10.42, 0.014, 0.018, 3.15, F - stepRise - 0.072, -9.60 - stepRun + 0.02, mats.coveGlow, false, false);
+    // Recessed dark-bronze LED channels + warm 2700K coveGlow diffusers tucked under upper deck lip & both 12" teak step nosings
+    for (const [ry, rz] of [
+      [F - 0.078, -9.585],
+      [F - stepRise - 0.076, -9.60 - stepRun + 0.015],
+      [F - 2 * stepRise - 0.076, -9.60 - stepRun * 2 + 0.015],
+    ]) {
+      addBox(root, 10.46, 0.018, 0.024, 3.15, ry + 0.008, rz, mats.darkSteel, false, false);
+      addBox(root, 10.42, 0.011, 0.014, 3.15, ry, rz - 0.006, mats.coveGlow, false, false);
+    }
     // East return steps from Lower Terrace up to East Covered Lanai / Spa Deck (x = 7.79..8.40, z = -11.42..-9.60)
     addBox(root, stepRun + 0.02, 0.068, 1.82, 8.40 - stepRun * 0.5, F - stepRise - 0.034, -10.51, mats.teakDeck);
     addBox(root, stepRun + 0.02, 0.068, 1.82, 8.40 - stepRun * 1.5, F - 2 * stepRise - 0.034, -10.51, mats.teakDeck);
     addBox(root, 0.08, F - TERRACE_Y - 0.04, 1.82, 8.38, (F + TERRACE_Y) / 2 - 0.02, -10.51, mats.cedarTG);
+    for (const [ry, rx] of [
+      [F - 0.078, 8.385],
+      [F - stepRise - 0.076, 8.40 - stepRun + 0.015],
+      [F - 2 * stepRise - 0.076, 8.40 - stepRun * 2 + 0.015],
+    ]) {
+      addBox(root, 0.024, 0.018, 1.78, rx, ry + 0.008, -10.51, mats.darkSteel, false, false);
+      addBox(root, 0.014, 0.011, 1.74, rx - 0.006, ry, -10.51, mats.coveGlow, false, false);
+    }
   }
 
   // Honed Coral-Stone Tiled Lower Pool Terrace (+20.67', y = TERRACE_Y = 1.881) between the two 12" steps & the 75' multi-arm pool
@@ -2635,6 +2658,13 @@ export function buildHouse(scene: THREE.Scene, mats: MaterialLibrary): HouseSyst
   }
   // Crisp dark-bronze architectural reveal trim framing the Living 22 (OPEN TO STRUCTURE) -> Dining 12 (9'-10" GYP) transition at x = 6.096
   addBox(root, 0.036, 0.036, 6.2, 6.11, U - 0.268, -3.05, mats.bronzeMetal, false, false);
+  // Round 35: Living 22 subtle warm 2700K indirect architectural cove uplighting along glulam perimeter valance (tracks twilight ramp via mats.coveGlow)
+  addBox(root, 0.048, 0.036, 5.65, 5.96, mainCeilY - 0.16, -3.05, mats.bronzeMetal, false, false);
+  addBox(root, 0.022, 0.016, 5.58, 5.94, mainCeilY - 0.135, -3.05, mats.coveGlow, false, false);
+  addBox(root, 5.75, 0.036, 0.048, 3.05, mainCeilY - 0.16, -5.84, mats.bronzeMetal, false, false);
+  addBox(root, 5.68, 0.016, 0.022, 3.05, mainCeilY - 0.135, -5.82, mats.coveGlow, false, false);
+  addBox(root, 5.75, 0.036, 0.048, 3.05, mainCeilY - 0.16, -0.24, mats.bronzeMetal, false, false);
+  addBox(root, 5.68, 0.016, 0.022, 3.05, mainCeilY - 0.135, -0.26, mats.coveGlow, false, false);
 
   // Tongue-and-groove cedar lanai soffit & twin rows of trimless dark-bronze recessed downlight baffles in beam bays
   addBox(root, 21.6, 0.14, 6.2, 9.0, mainCeilY + 0.44, -8.8, mats.cedarCeiling);

@@ -9,6 +9,7 @@ import { buildHouse } from './house';
 import { buildFurniture } from './furniture';
 import { createNavigation, sampleWalkFloorY } from './navigation';
 import { initCompare, type CompareMode } from './compare';
+import { initMeasure } from './measure';
 import { initUI } from './ui';
 import { createSoundscape } from './audio';
 import { SHOWCASE_CAMERAS, TimePreset, ViewMode } from './constants';
@@ -121,9 +122,19 @@ const nav = createNavigation(camera, scene, renderer.domElement, (vp) => {
   uiRef?.highlightViewpoint(vp);
 });
 uiRef = initUI(nav, envController, house, sound);
+let measureCtrl: ReturnType<typeof initMeasure> | null = null;
 const compareCtrl = initCompare(camera, nav, renderFrame, (isOpen) => {
-  if (isOpen) uiRef?.stopTour();
+  if (isOpen) {
+    uiRef?.stopTour();
+    measureCtrl?.setActive(false);
+  }
   document.body.classList.toggle('compare-active', isOpen);
+});
+measureCtrl = initMeasure(camera, scene, renderer.domElement, (isActive) => {
+  if (isActive) {
+    uiRef?.stopTour();
+    if (compareCtrl.isActive()) compareCtrl.close();
+  }
 });
 
 window.addEventListener('resize', () => {
@@ -222,7 +233,7 @@ window.__LANAI__ = {
       let o: THREE.Object3D | null = h.object;
       while (o) { if (!o.visible) return false; o = o.parent; }
       if (!(h.object instanceof THREE.Mesh)) return false;
-      if (h.object.userData && h.object.userData.isHotspot) return false;
+      if (h.object.userData && (h.object.userData.isHotspot || h.object.userData.isMeasure)) return false;
       return true;
     });
     if (hits.length === 0) return { hit: false, dist: maxDist, name: '', transparent: false, opacity: 1 };

@@ -175,6 +175,7 @@ export function initCompare(
   const dividerEl = document.getElementById('compare-divider') as HTMLDivElement;
   const selectEl = document.getElementById('compare-select') as HTMLSelectElement;
   const badgeEl = document.getElementById('compare-badge') as HTMLDivElement;
+  const tierBadgeEl = document.getElementById('compare-tier-badge') as HTMLSpanElement | null;
   const noteEl = document.getElementById('compare-note') as HTMLDivElement;
   const sliderEl = document.getElementById('compare-slider') as HTMLInputElement;
   const sliderWrapEl = document.getElementById('compare-slider-wrap') as HTMLDivElement;
@@ -289,6 +290,11 @@ export function initCompare(
     const v = COMPARE_VIEWS[currentIdx];
     selectEl.value = v.id;
     badgeEl.textContent = v.authorityTier + ' · ' + v.sourceDate + ' · ' + v.fit;
+    if (tierBadgeEl) {
+      const isTier1 = v.authorityTier.startsWith('Tier 1');
+      tierBadgeEl.className = isTier1 ? 'tier-1' : 'tier-3';
+      tierBadgeEl.textContent = (isTier1 ? 'Tier 1 · Site Photo' : 'Tier 3 · Joe Rendering') + ' (' + v.sourceDate + ')';
+    }
     if (v.note) {
       noteEl.textContent = v.note;
       noteEl.style.display = 'block';
