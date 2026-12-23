@@ -4482,6 +4482,145 @@ export function buildFurniture(scene: THREE.Scene, mats: MaterialLibrary): Furni
   wicCush.position.set(12.85, U + 0.49, 4.1);
   root.add(wicCush);
 
+  // Round 34 (A004): Upper-Level WIC/Laundry 34 Custom Curly-Koa Millwork, HLWY 29 Gallery Art/Console & Ground-Level Garage 03 Service Rack
+  // 1. WIC/Laundry 34 South Built-In Curly-Koa Folding Credenza & Linen Counter (east of x = 12.192 partition, z = 5.66)
+  {
+    const launBody = new THREE.Mesh(new RoundedBoxGeometry(2.55, 0.84, 0.56, 2, 0.014), mats.curlyKoa);
+    launBody.position.set(13.85, U + 0.44, 5.66);
+    launBody.castShadow = true;
+    launBody.receiveShadow = true;
+    root.add(launBody);
+    const launTop = new THREE.Mesh(new RoundedBoxGeometry(2.60, 0.042, 0.60, 2, 0.008), mats.quartzite);
+    launTop.position.set(13.85, U + 0.881, 5.66);
+    launTop.receiveShadow = true;
+    root.add(launTop);
+    // Warm 2700K recessed toe-kick LED glow & brushed-brass drawer pulls
+    const launLed = new THREE.Mesh(new THREE.BoxGeometry(2.42, 0.016, 0.022), mats.coveGlow);
+    launLed.position.set(13.85, U + 0.032, 5.38);
+    root.add(launLed);
+    for (let i = 0; i < 4; i++) {
+      const px = 12.92 + i * 0.62;
+      const pull = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.014, 0.022), mats.brushedBrass);
+      pull.position.set(px, U + 0.72, 5.365);
+      root.add(pull);
+    }
+    // Folded resort spa towels & woven seagrass linen basket on quartzite folding counter
+    for (let t = 0; t < 3; t++) {
+      const towel = new THREE.Mesh(
+        new RoundedBoxGeometry(0.36, 0.055, 0.28, 2, 0.016),
+        t === 1 ? acc.throwAqua : acc.duvetCream
+      );
+      towel.position.set(13.15, U + 0.93 + t * 0.054, 5.64);
+      root.add(towel);
+    }
+    const basket = new THREE.Mesh(new THREE.CylinderGeometry(0.20, 0.16, 0.34, 16), mats.seagrassRug);
+    basket.position.set(14.65, U + 1.07, 5.64);
+    root.add(basket);
+
+    // Integrated 2700K wardrobe crown LED strips along wicEast & wicWest built-ins
+    for (const [lx] of [[15.14], [10.63]] as const) {
+      const wLed = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.016, 2.42), mats.coveGlow);
+      wLed.position.set(lx, U + 2.44, 4.1);
+      root.add(wLed);
+    }
+
+    // 2. Upper Gallery South Built-In Curly-Koa Linen & Wardrobe Credenza (west of x = 12.192 wall, x = 9.05..11.75, z = 5.66)
+    const galCred = new THREE.Mesh(new RoundedBoxGeometry(2.65, 0.82, 0.52, 2, 0.014), mats.curlyKoa);
+    galCred.position.set(10.4, U + 0.43, 5.66);
+    galCred.castShadow = true;
+    galCred.receiveShadow = true;
+    root.add(galCred);
+    const galCredTop = new THREE.Mesh(new RoundedBoxGeometry(2.70, 0.038, 0.56, 2, 0.008), mats.quartzite);
+    galCredTop.position.set(10.4, U + 0.859, 5.66);
+    root.add(galCredTop);
+    for (let i = 0; i < 4; i++) {
+      const px = 9.45 + i * 0.63;
+      const pull = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.014, 0.022), mats.brushedBrass);
+      pull.position.set(px, U + 0.70, 5.385);
+      root.add(pull);
+    }
+    const galVase = createCeramicVase(acc.ceramicTeal, 0.62);
+    galVase.position.set(9.65, U + 0.878, 5.62);
+    root.add(galVase);
+
+    // 3. Upper Y-Stair Gallery Overlook (HLWY 29): Framed Hawaiian Coastal Art, Brass Picture Light, Floating Console & Seagrass Runner
+    // Mounted on west face of x = 12.192 partition wall (z = 3.15, cleanly between D31 @ z=1.4 and D33 @ z=4.8)
+    const galArt = createFramedArt(mats, 1, 1.18, 0.82, true);
+    galArt.position.set(12.065, U + 1.56, 3.15);
+    galArt.rotation.y = -Math.PI / 2;
+    root.add(galArt);
+    // Slim brushed-brass architectural picture light above gallery artwork
+    const picArm = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.018, 0.024), mats.brushedBrass);
+    picArm.position.set(11.98, U + 2.04, 3.15);
+    root.add(picArm);
+    const picBar = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.56, 10).rotateX(Math.PI / 2), mats.brushedBrass);
+    picBar.position.set(11.88, U + 2.04, 3.15);
+    root.add(picBar);
+    const picGlow = new THREE.Mesh(new THREE.BoxGeometry(0.016, 0.010, 0.50), mats.coveGlow);
+    picGlow.position.set(11.88, U + 2.025, 3.15);
+    root.add(picGlow);
+    // Sleek floating curly-koa gallery console beneath artwork (depth 0.30 m, clear of walkability)
+    const galCons = new THREE.Mesh(new RoundedBoxGeometry(0.30, 0.14, 1.28, 2, 0.012), mats.curlyKoa);
+    galCons.position.set(11.91, U + 0.78, 3.15);
+    galCons.castShadow = true;
+    root.add(galCons);
+    const galConsLed = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.012, 1.16), mats.coveGlow);
+    galConsLed.position.set(12.03, U + 0.70, 3.15);
+    root.add(galConsLed);
+    const galBowl = createCeramicVase(acc.ceramicIvory, 0.42);
+    galBowl.position.set(11.90, U + 0.85, 2.82);
+    root.add(galBowl);
+
+    // Woven seagrass Upper Hallway runner rug guiding the eye from Y-Stair Gallery toward Primary Suite 33 (clear of all doors)
+    const hallRunner = new THREE.Mesh(new RoundedBoxGeometry(3.85, 0.016, 1.18, 2, 0.006), mats.seagrassRug);
+    hallRunner.position.set(9.35, U + 0.008, 1.18);
+    hallRunner.receiveShadow = true;
+    root.add(hallRunner);
+
+    // 4. Ground-Level Garage 03 Architectural EV Wall Charger (south service wall x = -8.0, z = 6.13, cleanly between D2 doors @ -9.2 & -6.8)
+    const evBox = new THREE.Mesh(new RoundedBoxGeometry(0.24, 0.38, 0.11, 2, 0.018), mats.bronzeMetal);
+    evBox.position.set(-8.0, 1.24, 6.16);
+    evBox.castShadow = true;
+    root.add(evBox);
+    const evFace = new THREE.Mesh(new RoundedBoxGeometry(0.18, 0.30, 0.018, 2, 0.01), mats.darkSteel);
+    evFace.position.set(-8.0, 1.24, 6.215);
+    root.add(evFace);
+    const evLed = new THREE.Mesh(new THREE.BoxGeometry(0.014, 0.12, 0.012), mats.coveGlow);
+    evLed.position.set(-8.0, 1.26, 6.228);
+    root.add(evLed);
+    const evCoil = new THREE.Mesh(new THREE.TorusGeometry(0.14, 0.016, 8, 20), mats.darkSteel);
+    evCoil.position.set(-8.0, 0.96, 6.16);
+    root.add(evCoil);
+
+    // 5. Ground-Level Garage 03 Sheltered East Breezeway Surfboard Wall Rack (x = -5.30, z = 1.6..4.4, completely clear of all walkways)
+    for (const rz of [2.15, 3.65]) {
+      const post = new THREE.Mesh(new THREE.BoxGeometry(0.045, 1.35, 0.055), mats.bronzeMetal);
+      post.position.set(-5.31, 1.32, rz);
+      root.add(post);
+      for (const ry of [1.02, 1.56]) {
+        const arm = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.036, 0.042), mats.cedarTG);
+        arm.position.set(-5.16, ry, rz);
+        root.add(arm);
+      }
+    }
+    const boardConfigs = [
+      { y: 1.08, mat: acc.duvetCream, len: 2.68, w: 0.52 },
+      { y: 1.62, mat: acc.ceramicTeal, len: 2.42, w: 0.48 },
+    ];
+    for (const b of boardConfigs) {
+      const board = new THREE.Mesh(new THREE.SphereGeometry(0.5, 20, 12), b.mat);
+      board.scale.set(0.068, b.w, b.len);
+      board.position.set(-5.12, b.y, 2.90);
+      board.rotation.z = -0.18;
+      board.castShadow = true;
+      root.add(board);
+      // Crisp cedar stringer accent stripe
+      const stringer = new THREE.Mesh(new THREE.BoxGeometry(0.072, 0.016, b.len * 0.92), mats.curlyKoa);
+      stringer.position.set(-5.12, b.y, 2.90);
+      root.add(stringer);
+    }
+  }
+
   // --- UPPER STUDY 32 (West Oceanfront Bay on U, x = 6.6..9.8, z = -5.4..-0.6, ceiling U + 2.50 m) ---
   // Round 30: Tailored seagrass rug with stitched dark-taupe border
   const st32RugBorder = new THREE.Mesh(new RoundedBoxGeometry(2.76, 0.021, 2.76, 2, 0.006), rugBorderMat);

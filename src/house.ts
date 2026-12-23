@@ -1844,6 +1844,18 @@ export function buildHouse(scene: THREE.Scene, mats: MaterialLibrary): HouseSyst
   addBox(root, 0.52, 1.84, 0.52, 6.096, 0.92, -10.35, mats.concrete);
   addBox(root, 0.52, F - 0.22, 0.52, 12.192, (F - 0.22) / 2, -10.35, mats.concrete);
   addBox(root, 0.52, F - 0.22, 0.52, 18.29, (F - 0.22) / 2, -10.35, mats.concrete);
+  // Round 34 (A002): Board-formed concrete pier chamfered base plinths, bronze bearing collars & under-deck 2700K breezeway downlights
+  for (const [px, ph] of [[6.096, 1.84], [12.192, F - 0.22], [18.29, F - 0.22]] as const) {
+    addBox(root, 0.64, 0.16, 0.64, px, 0.08, -10.35, mats.concrete, true, true);
+    addBox(root, 0.58, 0.045, 0.58, px, 0.182, -10.35, mats.concrete, false, true);
+    addBox(root, 0.58, 0.055, 0.58, px, ph - 0.028, -10.35, mats.bronzeMetal, false, true);
+  }
+  for (const [bx, bz] of [
+    [3.05, -8.2], [9.14, -8.2], [15.24, -8.2],
+    [18.28, -7.8], [18.28, -3.05], [18.28, 3.05],
+  ] as const) {
+    addSoffitDownlight(root, bx, F - 0.23, bz, mats);
+  }
 
   // Garage (x: -22.411..-5.352, z: -0.177..6.092)
   const garW = 17.06;
@@ -1956,6 +1968,23 @@ export function buildHouse(scene: THREE.Scene, mats: MaterialLibrary): HouseSyst
   addCedarScreenBay(3.05, -6.12, 4.9, F - 0.24, 'x');
   addCedarScreenBay(9.14, -6.12, 4.9, F - 0.24, 'x');
   addCedarScreenBay(18.28, -3.05, 5.1, F - 0.24, 'z');
+  // Round 34 (A002/A009): Additional horizontal Western Red Cedar breakaway ventilation screen bays + Garage 03 service sconces & apron
+  addCedarScreenBay(15.24, -6.12, 4.9, F - 0.24, 'x');
+  addCedarScreenBay(18.28, 3.05, 4.9, F - 0.24, 'z');
+  addCedarScreenBay(-9.0, -0.22, 5.4, G - 0.26, 'x');
+  // Exterior bronze sconces flanking Garage 03 D2 pedestrian service doors
+  addExteriorSconce(-8.0, 1.88, 6.10, 0);
+  addExteriorSconce(-5.65, 1.88, 6.10, 0);
+  // Finished troweled-concrete motor court apron slab cleanly beneath the linear trench drain curb (y = 0.004)
+  {
+    const apronMat = new THREE.MeshStandardMaterial({ color: 0xc2b9ab, roughness: 0.92, metalness: 0.02 });
+    addBox(root, 17.2, 0.008, 2.55, -13.9, 0.004, 7.38, apronMat, false, true);
+  }
+  // Warm 2700K recessed linear LED strip tucked beneath Guest Wing deck fascia illuminating the 3 cedar garage doors at twilight
+  addBox(root, 16.4, 0.018, 0.026, -13.9, G - 0.258, 6.26, mats.coveGlow, false, false);
+  // Honed coral-stone ground-entry plinth trim along exposed undercroft east & ocean base (proud 2.5 cm, zero z-fighting)
+  addBox(root, 20.06, 0.14, 0.05, 9.0, 0.07, -6.525, mats.coralStone, false, true);
+  addBox(root, 0.05, 0.14, 13.46, 19.025, 0.07, 0.2, mats.coralStone, false, true);
 
   // Hawaiian moss-rock fieldstone garden planter retaining walls flanking the Garden Stair (entry4.jpg & A009)
   addBox(root, 9.6, 1.02, 1.55, -8.1, 0.51, 10.6, mats.mossRock);
@@ -3004,6 +3033,20 @@ export function buildHouse(scene: THREE.Scene, mats: MaterialLibrary): HouseSyst
   addBox(root, 0.042, 0.032, 12.4, 6.095, U - 0.016, 0.0, mats.bronzeMetal, false, true);
   addBox(root, 0.042, 0.034, 12.4, 6.095, U - 0.236, 0.0, mats.bronzeMetal, false, true);
   addBox(root, 0.05, 0.028, 6.0, 6.12, U - 0.14, 3.0, mats.coveGlow, false, false);
+  // Round 34 (A004): Upper Y-Stair Gallery overlook dark-bronze glass base shoe channels, brushed-brass end-cap stanchions,
+  // flush curly-koa landing threshold nosing & twilight-ramped 2700K architectural gallery ceiling cove
+  addBox(root, 0.076, 0.088, 3.54, 6.18, U + 0.044, 1.76, mats.bronzeMetal, false, true);
+  addBox(root, 0.076, 0.088, 1.12, 6.18, U + 0.044, 5.50, mats.bronzeMetal, false, true);
+  for (const sz of [0.02, 3.50, 4.97, 6.03]) {
+    const stanchion = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.026, 0.96, 12), mats.brushedBrass);
+    stanchion.position.set(6.18, U + 0.48, sz);
+    root.add(stanchion);
+  }
+  // Flush curly-koa landing threshold nosing across Y-stair opening (z = 3.52..4.95, y = U + 0.004 — zero raycast obstruction)
+  addBox(root, 0.18, 0.008, 1.43, 6.18, U + 0.004, 4.235, mats.curlyKoa, false, true);
+  // Warm 2700K architectural ceiling cove light strip inside slim dark-bronze shadow-gap valance along Upper Gallery edge
+  addBox(root, 0.065, 0.045, 5.88, 6.26, U + 2.478, 3.02, mats.bronzeMetal, false, true);
+  addBox(root, 0.022, 0.016, 5.82, 6.30, U + 2.482, 3.02, mats.coveGlow, false, false);
 
   const upperCeilY = U + 2.95;
   for (const x of [6.096, 12.192, 18.29]) {
@@ -3036,10 +3079,12 @@ export function buildHouse(scene: THREE.Scene, mats: MaterialLibrary): HouseSyst
   // Crisp white gypsum vertical drop header above Bath 31 D27 slider (x = 17.92, y = U + 2.235..2.52) & Gallery void fascia (x = 6.18)
   addBox(root, 0.14, 0.30, 6.08, 17.92, U + 2.385, 3.04, mats.plasterWhite, false, true);
   addBox(root, 0.18, 0.48, 12.06, 6.18, U + 2.74, 0.02, mats.plasterWhite, false, true);
-  // Trimless recessed downlights in Primary Bath 31 & Primary Suite 33 flush in the 8'-0" white gypsum ceiling
+  // Trimless recessed downlights in Primary Bath 31, Primary Suite 33, HLWY 29 Gallery & WIC/Laundry 34 flush in 8'-2" white gypsum ceiling
   for (const [ux, uz] of [
     [16.55, 4.65], [17.45, 4.65], [16.95, 2.15],
     [14.2, -2.5], [16.6, -2.5], [9.2, -2.5],
+    [7.15, 1.2], [7.15, 3.8], [9.6, 1.2], [11.0, 1.2],
+    [11.6, 4.1], [14.1, 4.1],
   ]) {
     addSoffitDownlight(root, ux, U + 2.495, uz, mats);
   }
