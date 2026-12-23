@@ -2983,7 +2983,7 @@ export function buildHouse(scene: THREE.Scene, mats: MaterialLibrary): HouseSyst
   // =========================================================================
   // 4. SECOND LEVEL (U = 5.6388 m, +33.0 ft) — A004 Gallery, Study 32, Master 33, Bath 31 (Exact D27 & W18!)
   // =========================================================================
-  addWorldScaledHardwoodSlab(12.6, 0.24, 12.4, 12.4, U - 0.12, 0.0, 1.60);
+  addWorldScaledHardwoodSlab(12.14, 0.24, 12.4, 12.17, U - 0.12, 0.0, 1.60);
   // Oceanfront balcony for Study 32 & Master Bedroom 33
   addBox(root, 12.6, 0.22, 3.0, 12.4, U - 0.11, -7.6, mats.teakDeck);
   buildCableRailing(root, 6.2, -9.05, 18.6, -9.05, U, mats);
@@ -3048,7 +3048,7 @@ export function buildHouse(scene: THREE.Scene, mats: MaterialLibrary): HouseSyst
   // EXACT A004 PRIMARY BATH 31 EAST WALL (x = 17.961):
   // 3-Leaf Slider D27 (186" x 88" = 4.724 x 2.235 m) centered at (17.961, 3.6562) running along Z!
   buildSlidingDoor(root, sliders, 17.961, U, 3.6562, 4.724, 2.235, 3, 'z', -1, mats, false, 0.48);
-  addBox(root, 1.38, 0.24, 6.2, 18.72, U - 0.12, 3.0, mats.coralStone);
+  addBox(root, 1.16, 0.24, 6.2, 18.83, U - 0.12, 3.0, mats.coralStone);
   // Crisp flush dark-bronze recessed multi-rail slider sill pan, drainage channels & teak-to-coral balcony threshold trim
   addBox(root, 0.036, 0.020, 4.96, 17.822, U + 0.008, 3.6562, mats.bronzeMetal, false, true); // interior hardwood-to-track transition nosing
   addBox(root, 0.255, 0.018, 4.96, 17.961, U + 0.009, 3.6562, mats.bronzeMetal, false, true); // recessed bronze sill pan

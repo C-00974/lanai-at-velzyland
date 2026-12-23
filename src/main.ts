@@ -7,7 +7,8 @@ import { createMaterialLibrary } from './textures';
 import { buildEnvironment } from './environment';
 import { buildHouse } from './house';
 import { buildFurniture } from './furniture';
-import { createNavigation } from './navigation';
+import { createNavigation, sampleWalkFloorY } from './navigation';
+import { initCompare, type CompareMode } from './compare';
 import { initUI } from './ui';
 import { SHOWCASE_CAMERAS, TimePreset, ViewMode } from './constants';
 
@@ -109,6 +110,9 @@ const nav = createNavigation(camera, scene, renderer.domElement, (vp) => {
   uiRef?.highlightViewpoint(vp);
 });
 uiRef = initUI(nav, envController, house);
+const compareCtrl = initCompare(camera, nav, renderFrame, (isOpen) => {
+  document.body.classList.toggle('compare-active', isOpen);
+});
 
 window.addEventListener('resize', () => {
   const w = window.innerWidth;
@@ -135,6 +139,10 @@ declare global {
       setHud: (visible: boolean) => void;
       setHotspots: (visible: boolean) => void;
       pauseLoop: (paused: boolean) => void;
+      setCompare: (id: string | null, mode?: CompareMode, mix?: number) => Promise<void>;
+      nudgeCamera: (dx: number, dy: number, dz: number) => void;
+      sampleWalkFloorY: (x: number, z: number, curY: number) => number;
+      raycast: (origin: [number, number, number], dir: [number, number, number], maxDist: number) => { hit: boolean; dist: number; name: string; transparent: boolean; opacity: number };
     };
   }
 }
@@ -171,6 +179,52 @@ window.__LANAI__ = {
   setHotspots(visible) {
     nav.setHotspotsVisible(visible);
     renderFrame();
+  },
+  async setCompare(id, mode, mix) {
+    if (!id) {
+      compareCtrl.close();
+      renderFrame();
+      return;
+    }
+    await compareCtrl.open(id, mode, mix);
+    renderFrame();
+  },
+  nudgeCamera(dx, dy, dz) {
+    camera.position.x += dx;
+    camera.position.y += dy;
+    camera.position.z += dz;
+    camera.updateMatrixWorld(true);
+    renderFrame();
+  },
+  sampleWalkFloorY(x, z, curY) {
+    return sampleWalkFloorY(x, z, curY);
+  },
+  raycast(origin, dir, maxDist) {
+    const rc = new THREE.Raycaster(
+      new THREE.Vector3(origin[0], origin[1], origin[2]),
+      new THREE.Vector3(dir[0], dir[1], dir[2]).normalize(),
+      0.01,
+      maxDist
+    );
+    const hits = rc.intersectObjects(scene.children, true).filter((h) => {
+      let o: THREE.Object3D | null = h.object;
+      while (o) { if (!o.visible) return false; o = o.parent; }
+      if (!(h.object instanceof THREE.Mesh)) return false;
+      if (h.object.userData && h.object.userData.isHotspot) return false;
+      return true;
+    });
+    if (hits.length === 0) return { hit: false, dist: maxDist, name: '', transparent: false, opacity: 1 };
+    const h = hits[0];
+    const rawMat = (h.object as THREE.Mesh).material;
+    const m = Array.isArray(rawMat) ? rawMat[0] : rawMat;
+    const mat = m as THREE.MeshStandardMaterial;
+    return {
+      hit: true,
+      dist: Number(h.distance.toFixed(4)),
+      name: h.object.name || (h.object.parent ? h.object.parent.name : '') || 'mesh',
+      transparent: Boolean(mat && mat.transparent),
+      opacity: mat && typeof mat.opacity === 'number' ? Number(mat.opacity.toFixed(2)) : 1,
+    };
   },
 };
 

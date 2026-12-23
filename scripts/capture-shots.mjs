@@ -18,7 +18,9 @@ const MIME = {
 };
 
 const server = http.createServer((req, res) => {
-  const urlPath = (req.url || '/').split('?')[0];
+  let urlPath = (req.url || '/').split('?')[0];
+  if (urlPath.startsWith('/lanai-at-velzyland/')) urlPath = urlPath.slice('/lanai-at-velzyland'.length);
+  else if (urlPath === '/lanai-at-velzyland') urlPath = '/';
   let filePath = path.join(DIST_DIR, urlPath === '/' ? 'index.html' : urlPath);
   if (!fs.existsSync(filePath) || fs.statSync(filePath).isDirectory()) {
     filePath = path.join(DIST_DIR, 'index.html');
@@ -134,6 +136,24 @@ for (const s of shots) {
   fs.writeFileSync(outPath, Buffer.from(data, 'base64'));
   console.log('Captured', outPath);
 }
+
+// Capture Compare Overlay verification shots (Wipe & Fade) then close cleanly
+const compareShots = [
+  { id: 'deck', mode: 'wipe', mix: 0.5, file: '07-compare-deck-wipe.png' },
+  { id: 'hall', mode: 'fade', mix: 0.45, file: '08-compare-hall-fade.png' },
+];
+for (const cs of compareShots) {
+  await cdp('Runtime.evaluate', {
+    expression: 'window.__LANAI__.setCompare(' + JSON.stringify(cs.id) + ', ' + JSON.stringify(cs.mode) + ', ' + cs.mix + ');',
+    awaitPromise: true,
+  });
+  await new Promise((r) => setTimeout(r, 250));
+  const { data } = await cdp('Page.captureScreenshot', { format: 'png' });
+  const outPath = path.join(SHOTS_DIR, cs.file);
+  fs.writeFileSync(outPath, Buffer.from(data, 'base64'));
+  console.log('Captured', outPath);
+}
+await cdp('Runtime.evaluate', { expression: 'window.__LANAI__.setCompare(null);', awaitPromise: true });
 
 console.log('TOTAL_ERRORS:', errors.length);
 if (errors.length > 0) console.log(errors.join('\n'));

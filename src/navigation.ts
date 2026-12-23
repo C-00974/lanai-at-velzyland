@@ -10,6 +10,7 @@ export interface NavigationSystem {
   getMode: () => ViewMode;
   getCameraState: () => { x: number; y: number; z: number; yaw: number };
   setHotspotsVisible: (visible: boolean) => void;
+  setInputPaused: (paused: boolean) => void;
   update: (dt: number, elapsed: number) => void;
 }
 
@@ -51,13 +52,13 @@ function pointInPoly2D(px: number, pz: number, poly: [number, number][]): boolea
   return inside;
 }
 
-function sampleWalkFloorY(x: number, z: number, currentFloorY: number): number {
+export function sampleWalkFloorY(x: number, z: number, currentFloorY: number): number {
   // 1. Traced Y-Staircase (Branch A, Branch B, T6 merge, Upper flight -> U = 5.6388 m)
   if (x >= -1.05 && x <= 6.28 && z >= 0.05 && z <= 5.35 && currentFloorY >= LEVELS.MAIN - 0.6) {
     for (const tread of Y_STAIR_TREADS) {
       if (pointInPoly2D(x, z, tread.poly)) {
         // Avoid snapping up/down across more than ~1.1 m if walking beside the stair
-        if (Math.abs(tread.y - currentFloorY) < 1.15) {
+        if (Math.abs(tread.y - currentFloorY) < 0.42) {
           return tread.y;
         }
       }
@@ -65,6 +66,22 @@ function sampleWalkFloorY(x: number, z: number, currentFloorY: number): number {
     // Smooth top landing transition onto Upper Gallery (U)
     if (x > 5.75 && z >= 3.3 && z <= 5.4 && currentFloorY > LEVELS.MAIN + 2.2) {
       return LEVELS.UPPER;
+    }
+  }
+
+  // 1b. Exterior Matte Dark-Steel Spiral Stair (center x=19.65, z=-4.5, radius ~1.07 m, 18 risers MAIN -> UPPER)
+  {
+    const sdx = x - 19.65;
+    const sdz = z - -4.5;
+    const sDist = Math.hypot(sdx, sdz);
+    if (sDist >= 0.14 && sDist <= 1.28 && currentFloorY >= LEVELS.MAIN - 0.35) {
+      let ang = Math.atan2(sdz, sdx);
+      if (ang < 0) ang += Math.PI * 2;
+      const t = THREE.MathUtils.clamp(ang / (Math.PI * 1.85), 0, 1);
+      const spiralY = THREE.MathUtils.lerp(LEVELS.MAIN, LEVELS.UPPER, t);
+      if (Math.abs(spiralY - currentFloorY) < 1.25) {
+        return spiralY;
+      }
     }
   }
 
@@ -140,6 +157,7 @@ export function createNavigation(
   onSelectViewpoint: (vp: Viewpoint) => void
 ): NavigationSystem {
   let mode: ViewMode = 'walk';
+  let inputPaused = false;
   let directLook = true; // Direct Look (Non-Inverted) Default!
 
   // First-person Euler state with smooth inertia
@@ -447,6 +465,7 @@ export function createNavigation(
   const right = new THREE.Vector3();
 
   function update(dt: number, elapsed: number) {
+    if (inputPaused) return;
     const safeDt = Math.min(dt, 0.05);
 
     if (mode === 'dollhouse') {
@@ -537,6 +556,7 @@ export function createNavigation(
     getMode: () => mode,
     getCameraState: () => ({ x: camera.position.x, y: camera.position.y, z: camera.position.z, yaw }),
     setHotspotsVisible,
+    setInputPaused: (paused: boolean) => { inputPaused = paused; if (paused) keys.clear(); },
     update,
   };
 }
