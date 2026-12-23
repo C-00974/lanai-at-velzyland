@@ -86,30 +86,30 @@ const TIME_CONFIGS: Record<
     cloudOpacity: 0.86,
     neighborGlow: 1.45,
   },
-  twilight: {
-    solarHour: 18.80,
-    elevation: 1.2,
-    azimuth: -102,
-    sunColor: 0xff7b4b,
-    sunIntensity: 1.08,
-    hemiSky: 0x5c6f9c,
-    hemiGround: 0x3b2d26,
-    hemiIntensity: 0.48,
-    fogColor: 0x414666,
-    fogDensity: 0.0027,
-    exposure: 0.99,
-    interiorGlow: 2.88,
-    oceanDeep: [0.015, 0.07, 0.18],
-    oceanShallow: [0.05, 0.25, 0.35],
-    oceanReef: [0.02, 0.11, 0.18],
-    skyZenith: [0.08, 0.13, 0.28],
-    skyHorizon: [0.52, 0.35, 0.47],
-    skyGround: [0.20, 0.18, 0.25],
-    cloudLit: 0xd49690,
-    cloudRim: 0xff9466,
-    cloudShadow: 0x463d5e,
-    cloudOpacity: 0.62,
-    neighborGlow: 2.35,
+  bluehour: {
+    solarHour: 18.92, // 18:55 tropical Blue Hour over Velzyland (WNW residual amber-coral horizon + cobalt-indigo zenith)
+    elevation: -0.4,
+    azimuth: -101,
+    sunColor: 0xff7c54,
+    sunIntensity: 0.72,
+    hemiSky: 0x48629e,
+    hemiGround: 0x332622,
+    hemiIntensity: 0.50,
+    fogColor: 0x2a3356,
+    fogDensity: 0.00255,
+    exposure: 1.02,
+    interiorGlow: 3.18,
+    oceanDeep: [0.010, 0.055, 0.165],
+    oceanShallow: [0.035, 0.20, 0.32],
+    oceanReef: [0.015, 0.09, 0.165],
+    skyZenith: [0.038, 0.082, 0.235],
+    skyHorizon: [0.58, 0.31, 0.39],
+    skyGround: [0.13, 0.14, 0.23],
+    cloudLit: 0xc2898e,
+    cloudRim: 0xff8b5a,
+    cloudShadow: 0x2f2f52,
+    cloudOpacity: 0.68,
+    neighborGlow: 2.45,
   },
 };
 
@@ -2800,7 +2800,7 @@ const POOL_SURF_FRAG = [
   '  vec3 deepEmerald = mix(vec3(0.02, 0.44, 0.54), vec3(0.02, 0.36, 0.52), uPoolGlow);',
   '  vec3 turquoise = mix(shallowAqua, deepEmerald, weirDepth * 0.68);',
   '  vec3 col = mix(turquoise, skyRefl, clamp(fresnel * mix(0.68, 0.52, uPoolGlow), 0.0, 0.78));',
-  '  col += vec3(0.08, 0.76, 0.86) * uPoolGlow * (0.22 + 0.10 * sin(vUv.x * 18.0 + uTime * 1.4));',
+  '  col += vec3(0.09, 0.84, 0.94) * uPoolGlow * (0.34 + 0.14 * sin(vUv.x * 18.0 + uTime * 1.4));',
   '  vec3 H = normalize(L + V);',
   '  float poolGlint = 0.55 + 0.45 * sin(vWorldPos.x * 11.0 + uTime * 3.1) * cos(vWorldPos.z * 13.0 - uTime * 2.6);',
   '  float spec = pow(max(dot(N, H), 0.0), 190.0) * 2.35 + pow(max(dot(N, H), 0.0), 38.0) * mix(0.24, 0.52, uSunsetFactor);',
@@ -2808,7 +2808,7 @@ const POOL_SURF_FRAG = [
   '  col += uSunColor * (spec + sunsetShimmer * 0.85);',
   '  // Gleaming spillover highlight along oceanfront negative-edge weir',
   '  float weirEdge = smoothstep(0.09, 0.0, vUv.y);',
-  '  col += vec3(0.55, 0.92, 0.98) * weirEdge * (0.30 + 0.14 * sin(vUv.x * 48.0 + uTime * 3.5));',
+  '  col += vec3(0.45, 0.94, 1.0) * weirEdge * (0.30 + uPoolGlow * 0.48 + 0.14 * sin(vUv.x * 48.0 + uTime * 3.5));',
   '  gl_FragColor = vec4(col, 0.36 + fresnel * 0.36 + weirEdge * 0.20);',
   '}',
 ].join('\n');
@@ -2817,6 +2817,7 @@ const WEIR_FRAG = [
   'uniform float uTime;',
   'uniform vec3 uSkyHorizon;',
   'uniform vec3 uSunColor;',
+  'uniform float uPoolGlow;',
   'varying vec2 vUv;',
   'void main() {',
   '  float streak1 = sin(vUv.x * 72.0 + sin(vUv.y * 8.0 + uTime * 4.5)) * 0.5 + 0.5;',
@@ -2826,6 +2827,7 @@ const WEIR_FRAG = [
   '  float baseFoam = smoothstep(0.18, 0.0, vUv.y) * (0.55 + 0.45 * streak2);',
   '  vec3 col = mix(vec3(0.14, 0.68, 0.76), uSkyHorizon, 0.36);',
   '  col += uSunColor * (flow * 0.22 + topGleam * 0.55);',
+  '  col += vec3(0.14, 0.88, 0.98) * uPoolGlow * (0.34 + topGleam * 0.58 + flow * 0.24);',
   '  col = mix(col, vec3(0.92, 0.98, 1.0), baseFoam * 0.68);',
   '  gl_FragColor = vec4(col, 0.44 + flow * 0.18 + topGleam * 0.24 + baseFoam * 0.22);',
   '}',
@@ -2961,6 +2963,33 @@ export function buildEnvironment(
   });
   const sky = new THREE.Mesh(new THREE.SphereGeometry(960, 36, 22), skyMat);
   scene.add(sky);
+
+  // Round 36: Subtle high-twilight tropical starfield dome (0 opacity in Midday/Golden Hour, softly emerges in Blue Hour)
+  const starCount = 340;
+  const starPositions = new Float32Array(starCount * 3);
+  for (let i = 0; i < starCount; i++) {
+    const theta = ((i * 137.508) % 360) * (Math.PI / 180);
+    const u = Math.abs(Math.sin(i * 12.9898 + 4.1414) * 43758.5453) % 1;
+    const phi = Math.acos(0.16 + 0.82 * u);
+    const r = 560;
+    starPositions[i * 3] = r * Math.sin(phi) * Math.cos(theta);
+    starPositions[i * 3 + 1] = Math.abs(r * Math.cos(phi)) + 48;
+    starPositions[i * 3 + 2] = r * Math.sin(phi) * Math.sin(theta);
+  }
+  const starGeo = new THREE.BufferGeometry();
+  starGeo.setAttribute('position', new THREE.BufferAttribute(starPositions, 3));
+  const starMat = new THREE.PointsMaterial({
+    color: 0xdbe9ff,
+    size: 2.2,
+    sizeAttenuation: false,
+    transparent: true,
+    opacity: 0.0,
+    depthWrite: false,
+    fog: false,
+  });
+  const starField = new THREE.Points(starGeo, starMat);
+  starField.visible = false;
+  scene.add(starField);
 
   const sunVec = new THREE.Vector3();
   let envRT: THREE.WebGLRenderTarget | null = null;
@@ -4071,6 +4100,7 @@ export function buildEnvironment(
       uTime: poolUniforms.uTime,
       uSkyHorizon: oceanUniforms.uSkyHorizon,
       uSunColor: oceanUniforms.uSunColor,
+      uPoolGlow: poolUniforms.uPoolGlow,
     },
     transparent: true,
     depthWrite: false,
@@ -4367,6 +4397,68 @@ export function buildEnvironment(
     spaSpill.rotation.y = -Math.PI / 2;
     spaSpill.position.set(sx0 - 0.02, poolWaterY + spaDropH / 2 - 0.03, scz);
     poolGroup.add(spaSpill);
+  }
+
+  // Round 36: Recessed Underwater Pool Niche LEDs along interior vertical walls of the 75' multi-arm infinity pool + NW Waterfall Basin
+  const poolLedLensMat = new THREE.MeshStandardMaterial({
+    color: 0xcffaff,
+    emissive: 0x22ebff,
+    emissiveIntensity: 0.0,
+    roughness: 0.12,
+    metalness: 0.08,
+  });
+  const poolLedHaloMat = new THREE.MeshBasicMaterial({
+    color: 0x3ef2ff,
+    transparent: true,
+    opacity: 0.0,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+  });
+  const nicheBezelGeo = new THREE.CylinderGeometry(0.092, 0.098, 0.018, 18);
+  nicheBezelGeo.rotateX(Math.PI / 2);
+  const nicheLensGeo = new THREE.CylinderGeometry(0.068, 0.068, 0.014, 18);
+  nicheLensGeo.rotateX(Math.PI / 2);
+  const nicheHaloGeo = new THREE.CircleGeometry(0.36, 18);
+
+  const addPoolNicheLED = (x: number, y: number, z: number, rotY: number) => {
+    const g = new THREE.Group();
+    g.position.set(x, y, z);
+    g.rotation.y = rotY;
+    const bezel = new THREE.Mesh(nicheBezelGeo, mats.stainlessSteel);
+    g.add(bezel);
+    const lens = new THREE.Mesh(nicheLensGeo, poolLedLensMat);
+    lens.position.z = 0.008;
+    g.add(lens);
+    const halo = new THREE.Mesh(nicheHaloGeo, poolLedHaloMat);
+    halo.position.z = 0.022;
+    g.add(halo);
+    poolGroup.add(g);
+  };
+
+  const nicheY = poolWaterY - 0.56;
+  // East Arm (south terrace-side interior wall facing -Z, rotY = PI)
+  for (const nx of [-0.85, 1.75, 4.35, 6.85]) addPoolNicheLED(nx, nicheY, -11.456, Math.PI);
+  // Main Oceanfront Basin (south inner wall facing -Z + west inner wall facing +X)
+  addPoolNicheLED(-3.85, nicheY, -11.456, Math.PI);
+  for (const nz of [-17.65, -15.20, -12.80]) addPoolNicheLED(-16.084, nicheY, nz, Math.PI / 2);
+  // South Arm (inland south wall facing -Z)
+  for (const nx of [-13.65, -10.45, -7.35]) addPoolNicheLED(nx, nicheY, -7.196, Math.PI);
+  // Raised NW Waterfall Basin (south inner wall facing -Z)
+  for (const nx of [-18.45, -17.10]) addPoolNicheLED(nx, LEVELS.MAIN - 0.24, -17.81, Math.PI);
+
+  // 4 Underwater Turquoise-Aqua Pool PointLights (0.0 at Midday -> luminous tropical aqua glow at Golden Hour & Blue Hour)
+  const poolUnderLights: { light: THREE.PointLight; baseIntensity: number }[] = [];
+  const poolLightSpecs: [number, number, number, number, number][] = [
+    [2.8, poolWaterY - 0.28, -13.15, 3.8, 13.5],     // East Arm (front of Living 22 & Dining 12)
+    [-9.8, poolWaterY - 0.28, -15.35, 4.2, 15.0],    // Main Oceanfront Basin
+    [-10.6, poolWaterY - 0.28, -9.25, 3.2, 11.5],    // South Arm (toward Guest Suite 14)
+    [-17.8, LEVELS.MAIN - 0.14, -19.20, 3.0, 9.5],   // Raised NW Waterfall Basin
+  ];
+  for (const [lx, ly, lz, baseI, dist] of poolLightSpecs) {
+    const pl = new THREE.PointLight(0x28ecff, 0.0, dist, 1.65);
+    pl.position.set(lx, ly, lz);
+    poolGroup.add(pl);
+    poolUnderLights.push({ light: pl, baseIntensity: baseI });
   }
 
   scene.add(poolGroup);
@@ -4711,14 +4803,24 @@ export function buildEnvironment(
     neighborWindowMat.emissiveIntensity = cfg.neighborGlow;
 
     // Round 30: Smooth sun-altitude-driven 2700K architectural lighting ramp (0.0 ramp = exact crisp midday baseline)
-    const archMult = THREE.MathUtils.lerp(0.22, 2.35, twilightRamp);
-    const bounceMult = THREE.MathUtils.lerp(1.0, 0.20, twilightRamp);
+    const blueHourFactor = THREE.MathUtils.smoothstep(5.5 - sunAltDeg, 0.0, 5.5);
+    const archMult = THREE.MathUtils.lerp(0.22, 2.65, twilightRamp);
+    const bounceMult = THREE.MathUtils.lerp(1.0, 0.18, twilightRamp);
     const coveCol = new THREE.Color(0xffdfaa).lerp(new THREE.Color(0xffb454), twilightRamp);
     mats.coveGlow.emissive.copy(coveCol);
-    mats.coveGlow.emissiveIntensity = THREE.MathUtils.lerp(1.25, 3.15, twilightRamp);
-    poolUniforms.uPoolGlow.value = THREE.MathUtils.lerp(0.0, 0.95, twilightRamp);
-    mats.aquaBacksplash.emissiveIntensity = THREE.MathUtils.lerp(0.40, 1.25, twilightRamp);
-    uplightLensMat.emissiveIntensity = THREE.MathUtils.lerp(0.45, 2.65, twilightRamp);
+    mats.coveGlow.emissiveIntensity = THREE.MathUtils.lerp(1.25, 3.45, twilightRamp);
+    const poolGlowVal = THREE.MathUtils.lerp(0.0, 1.0, twilightRamp) + blueHourFactor * 0.25;
+    poolUniforms.uPoolGlow.value = poolGlowVal;
+    poolLedLensMat.emissiveIntensity = THREE.MathUtils.lerp(0.0, 4.4, Math.min(1, twilightRamp * 0.72 + blueHourFactor * 0.45));
+    poolLedHaloMat.opacity = THREE.MathUtils.lerp(0.0, 0.42, Math.min(1, twilightRamp * 0.65 + blueHourFactor * 0.50));
+    const poolLightMult = Math.min(1.25, twilightRamp * 0.60 + blueHourFactor * 0.65);
+    for (const pl of poolUnderLights) {
+      pl.light.intensity = pl.baseIntensity * poolLightMult;
+    }
+    starMat.opacity = blueHourFactor * 0.78;
+    starField.visible = starMat.opacity > 0.01;
+    mats.aquaBacksplash.emissiveIntensity = THREE.MathUtils.lerp(0.40, 1.35, twilightRamp);
+    uplightLensMat.emissiveIntensity = THREE.MathUtils.lerp(0.45, 2.85, twilightRamp);
     for (const item of interiorLights) {
       item.light.intensity = item.baseIntensity * cfg.interiorGlow;
     }
@@ -4866,14 +4968,24 @@ export function buildEnvironment(
 
     neighborWindowMat.emissiveIntensity = THREE.MathUtils.lerp(a.neighborGlow, b.neighborGlow, t);
 
-    const archMult = THREE.MathUtils.lerp(0.22, 2.35, twilightRamp);
-    const bounceMult = THREE.MathUtils.lerp(1.0, 0.20, twilightRamp);
+    const blueHourFactor = THREE.MathUtils.smoothstep(5.5 - sunAltDeg, 0.0, 5.5);
+    const archMult = THREE.MathUtils.lerp(0.22, 2.65, twilightRamp);
+    const bounceMult = THREE.MathUtils.lerp(1.0, 0.18, twilightRamp);
     const coveCol = new THREE.Color(0xffdfaa).lerp(new THREE.Color(0xffb454), twilightRamp);
     mats.coveGlow.emissive.copy(coveCol);
-    mats.coveGlow.emissiveIntensity = THREE.MathUtils.lerp(1.25, 3.15, twilightRamp);
-    poolUniforms.uPoolGlow.value = THREE.MathUtils.lerp(0.0, 0.95, twilightRamp);
-    mats.aquaBacksplash.emissiveIntensity = THREE.MathUtils.lerp(0.40, 1.25, twilightRamp);
-    uplightLensMat.emissiveIntensity = THREE.MathUtils.lerp(0.45, 2.65, twilightRamp);
+    mats.coveGlow.emissiveIntensity = THREE.MathUtils.lerp(1.25, 3.45, twilightRamp);
+    const poolGlowVal = THREE.MathUtils.lerp(0.0, 1.0, twilightRamp) + blueHourFactor * 0.25;
+    poolUniforms.uPoolGlow.value = poolGlowVal;
+    poolLedLensMat.emissiveIntensity = THREE.MathUtils.lerp(0.0, 4.4, Math.min(1, twilightRamp * 0.72 + blueHourFactor * 0.45));
+    poolLedHaloMat.opacity = THREE.MathUtils.lerp(0.0, 0.42, Math.min(1, twilightRamp * 0.65 + blueHourFactor * 0.50));
+    const poolLightMult = Math.min(1.25, twilightRamp * 0.60 + blueHourFactor * 0.65);
+    for (const pl of poolUnderLights) {
+      pl.light.intensity = pl.baseIntensity * poolLightMult;
+    }
+    starMat.opacity = blueHourFactor * 0.78;
+    starField.visible = starMat.opacity > 0.01;
+    mats.aquaBacksplash.emissiveIntensity = THREE.MathUtils.lerp(0.40, 1.35, twilightRamp);
+    uplightLensMat.emissiveIntensity = THREE.MathUtils.lerp(0.45, 2.85, twilightRamp);
     const interiorGlow = THREE.MathUtils.lerp(a.interiorGlow, b.interiorGlow, t);
     for (const item of interiorLights) {
       item.light.intensity = item.baseIntensity * interiorGlow;

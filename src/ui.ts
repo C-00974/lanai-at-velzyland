@@ -10,6 +10,8 @@ export interface UISystem {
   setHudVisible: (visible: boolean) => void;
   stopTour: () => void;
   update: (dt: number) => void;
+  setActiveTimeBtn: (t: TimePreset) => void;
+  showToast: (msg: string) => void;
 }
 
 interface TourStop {
@@ -588,5 +590,5 @@ export function initUI(
   renderFloorPlan();
   highlightViewpoint(VIEWPOINTS[0]);
 
-  return { highlightViewpoint, updateFloorPlanCursor, setHudVisible, stopTour, update };
+  return { highlightViewpoint, updateFloorPlanCursor, setHudVisible, stopTour, update, setActiveTimeBtn, showToast };
 }

@@ -8,7 +8,7 @@ import { buildEnvironment } from './environment';
 import { buildHouse } from './house';
 import { buildFurniture } from './furniture';
 import { createNavigation, sampleWalkFloorY } from './navigation';
-import { initCompare, type CompareMode } from './compare';
+import { initCompare, COMPARE_VIEWS, type CompareMode } from './compare';
 import { initMeasure } from './measure';
 import { initUI } from './ui';
 import { createSoundscape } from './audio';
@@ -83,7 +83,7 @@ composer.addPass(outputPass);
 const BLOOM_PRESETS: Record<TimePreset, { threshold: number; strength: number; radius: number }> = {
   midday: { threshold: 0.96, strength: 0.16, radius: 0.35 },
   golden: { threshold: 0.90, strength: 0.26, radius: 0.48 },
-  twilight: { threshold: 0.85, strength: 0.34, radius: 0.56 },
+  bluehour: { threshold: 0.82, strength: 0.38, radius: 0.58 },
 };
 
 function applyBloomPreset(preset: TimePreset) {
@@ -93,14 +93,26 @@ function applyBloomPreset(preset: TimePreset) {
   bloomPass.radius = cfg.radius;
 }
 
+let activeTimePreset: TimePreset = 'midday';
+function normalizeTimePreset(raw: string): TimePreset | null {
+  const s = raw.trim().toLowerCase();
+  if (s === 'midday') return 'midday';
+  if (s === 'golden' || s === 'sunset') return 'golden';
+  if (s === 'bluehour' || s === 'twilight') return 'bluehour';
+  return null;
+}
+
 // Wrap environment controller so UI buttons & programmatic time switches keep bloom synced
 const envController = {
   ...env,
   applyTimePreset(preset: TimePreset) {
+    activeTimePreset = preset;
     env.applyTimePreset(preset);
     applyBloomPreset(preset);
   },
   setTimeBlend(from: TimePreset, to: TimePreset, t: number) {
+    if (t >= 0.999) activeTimePreset = to;
+    else if (t <= 0.001) activeTimePreset = from;
     env.setTimeBlend(from, to, t);
     const a = BLOOM_PRESETS[from];
     const b = BLOOM_PRESETS[to];
@@ -136,6 +148,108 @@ measureCtrl = initMeasure(camera, scene, renderer.domElement, (isActive) => {
     if (compareCtrl.isActive()) compareCtrl.close();
   }
 });
+
+// Round 36: One-Click Shareable Camera Deep-Links (#cam=px,py,pz,tx,ty,tz,fov,tod[,compareId])
+function encodeCameraHash(): string {
+  const pos = camera.position;
+  const tgt = nav.getLookTarget();
+  const fov = Math.round(THREE.MathUtils.clamp(camera.fov, 25, 95));
+  const tod = activeTimePreset === 'golden' ? 'sunset' : activeTimePreset;
+  const parts = [
+    pos.x.toFixed(2), pos.y.toFixed(2), pos.z.toFixed(2),
+    tgt[0].toFixed(2), tgt[1].toFixed(2), tgt[2].toFixed(2),
+    String(fov),
+    tod,
+  ];
+  const cmpId = compareCtrl.getActiveViewId();
+  if (cmpId) parts.push(encodeURIComponent(cmpId));
+  return '#cam=' + parts.join(',');
+}
+
+async function copyTextSafe(text: string): Promise<boolean> {
+  try {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      await navigator.clipboard.writeText(text);
+      return true;
+    }
+  } catch {}
+  try {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.setAttribute('readonly', '');
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    const ok = document.execCommand('copy');
+    document.body.removeChild(ta);
+    return ok;
+  } catch {
+    return false;
+  }
+}
+
+const btnShare = document.getElementById('btn-share');
+let shareResetTimer: number | null = null;
+btnShare?.addEventListener('click', () => {
+  const hash = encodeCameraHash();
+  try {
+    window.history.replaceState(null, '', hash);
+  } catch {}
+  const fullUrl = window.location.href;
+  void copyTextSafe(fullUrl);
+  if (btnShare) {
+    btnShare.textContent = 'Link Copied';
+    btnShare.classList.add('active');
+    if (shareResetTimer) window.clearTimeout(shareResetTimer);
+    shareResetTimer = window.setTimeout(() => {
+      btnShare.textContent = 'Share';
+      btnShare.classList.remove('active');
+    }, 2000);
+  }
+  uiRef?.showToast('Camera link copied to clipboard');
+});
+
+function restoreFromCameraHash() {
+  const params = new URLSearchParams(window.location.search);
+  if (params.has('shot')) return;
+  const rawHash = window.location.hash || '';
+  if (!rawHash.startsWith('#cam=')) return;
+  const parts = rawHash.slice(5).split(',').map((s) => s.trim());
+  if (parts.length < 7 || parts.length > 9) return;
+  const nums = parts.slice(0, 6).map(Number);
+  if (nums.some((n) => !Number.isFinite(n))) return;
+  const [px, py, pz, tx, ty, tz] = nums;
+  if (
+    Math.abs(px) > 400 || Math.abs(pz) > 400 || py < -20 || py > 250 ||
+    Math.abs(tx) > 500 || Math.abs(tz) > 500 || ty < -40 || ty > 250
+  ) return;
+  if (Math.hypot(tx - px, ty - py, tz - pz) < 0.05) return;
+
+  // Support both 7-part (px,py,pz,tx,ty,tz,tod[,compareId]) and 8-part (px,py,pz,tx,ty,tz,fov,tod[,compareId])
+  let fov = camera.fov;
+  let todIdx = 6;
+  const maybeFov = Number(parts[6]);
+  if (Number.isFinite(maybeFov) && maybeFov >= 25 && maybeFov <= 95 && parts.length >= 8) {
+    fov = maybeFov;
+    todIdx = 7;
+  }
+  const tod = normalizeTimePreset(parts[todIdx] || '');
+  if (!tod) return;
+  const compareRaw = parts[todIdx + 1] ? decodeURIComponent(parts[todIdx + 1]) : null;
+
+  envController.applyTimePreset(tod);
+  uiRef?.setActiveTimeBtn(tod);
+  camera.fov = fov;
+  camera.updateProjectionMatrix();
+  nav.setMode('walk');
+  nav.setCameraImmediate([px, py, pz], [tx, ty, tz]);
+  if (compareRaw && COMPARE_VIEWS.some((v) => v.id === compareRaw)) {
+    void compareCtrl.open(compareRaw);
+  }
+  renderFrame();
+}
+restoreFromCameraHash();
 
 window.addEventListener('resize', () => {
   const w = window.innerWidth;
@@ -186,7 +300,9 @@ window.__LANAI__ = {
     renderFrame();
   },
   setTime(t) {
-    envController.applyTimePreset(t);
+    const norm = normalizeTimePreset(String(t)) ?? 'midday';
+    envController.applyTimePreset(norm);
+    uiRef?.setActiveTimeBtn(norm);
     renderFrame();
   },
   setMode(m) {

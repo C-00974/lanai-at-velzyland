@@ -15,7 +15,7 @@ export const EYE = {
   NANCY: 1.607,
 } as const;
 
-export type TimePreset = 'midday' | 'golden' | 'twilight';
+export type TimePreset = 'midday' | 'golden' | 'bluehour';
 export type ViewMode = 'walk' | 'dollhouse' | 'photo';
 export type FloorLevel = 'main' | 'upper' | 'ground';
 
@@ -227,5 +227,10 @@ export const SHOWCASE_CAMERAS = {
   libraryFamilyBay: {
     pos: [14.15, LEVELS.MAIN + 1.56, -4.35] as [number, number, number],
     target: [16.72, LEVELS.MAIN + 1.06, 1.95] as [number, number, number],
+  },
+  // Round 36 verification camera: Blue Hour twilight showcase over glowing 75' multi-arm infinity pool, Lower Terrace LEDs & warm 2700K oceanfront pavilion
+  blueHourPool: {
+    pos: [13.2, LEVELS.MAIN + 2.15, -17.6] as [number, number, number],
+    target: [-3.8, LEVELS.MAIN + 1.05, -8.2] as [number, number, number],
   },
 };

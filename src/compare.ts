@@ -156,6 +156,7 @@ export const COMPARE_VIEWS: CompareView[] = [
 
 export interface CompareController {
   isActive: () => boolean;
+  getActiveViewId: () => string | null;
   open: (viewId?: string, mode?: CompareMode, mix?: number) => Promise<void>;
   close: () => void;
   toggle: () => void;
@@ -458,6 +459,7 @@ export function initCompare(
 
   return {
     isActive: () => active,
+    getActiveViewId: () => (active ? COMPARE_VIEWS[currentIdx].id : null),
     open,
     close,
     toggle,

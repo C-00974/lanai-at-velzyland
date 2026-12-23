@@ -163,6 +163,7 @@ const r30Shots = [
   { key: 'guestSuite14', file: '13-guest-suite-14.png', time: 'midday' },
   { key: 'libraryFamilyBay', file: '14-library-family-bay.png', time: 'midday' },
   { key: 'sunsetVelzyland', file: '10-sunset-velzyland.png', time: 'golden' },
+  { key: 'blueHourPool', file: '15-blue-hour-pool.png', time: 'bluehour' },
 ];
 for (const rs of r30Shots) {
   await cdp('Runtime.evaluate', {

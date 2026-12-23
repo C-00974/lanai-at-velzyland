@@ -257,6 +257,16 @@ function buildHippedRoof(
     tailInst.castShadow = true;
     tailInst.receiveShadow = true;
     group.add(tailInst);
+    // Round 36 (A014 Detail 1): Exposed glulam eave ledger trim backing the tapered rafter tails
+    const ledgerOff = 0.09 + tailLen + 0.045;
+    if (d > ledgerOff * 2 + 0.4) {
+      addBox(group, Math.max(0.4, w - 0.18), 0.095, 0.075, 0, -0.195, -hd + ledgerOff, mats.glulam, false, true);
+      addBox(group, Math.max(0.4, w - 0.18), 0.095, 0.075, 0, -0.195, hd - ledgerOff, mats.glulam, false, true);
+    }
+    if (w > ledgerOff * 2 + 0.4) {
+      addBox(group, 0.075, 0.095, Math.max(0.4, d - 0.18), -hw + ledgerOff, -0.195, 0, mats.glulam, false, true);
+      addBox(group, 0.075, 0.095, Math.max(0.4, d - 0.18), hw - ledgerOff, -0.195, 0, mats.glulam, false, true);
+    }
   }
 
   // Architectural 16 oz Patinated-Copper Stepped Ridge & 4 Hip Cap Flashings (A005, proud of ribs with zero z-fighting)
@@ -281,10 +291,16 @@ function buildHippedRoof(
     crest.position.y = r * 0.14;
     crest.castShadow = true;
     capGroup.add(crest);
-    // Fine dark-bronze center batten seam along top of ridge/hip cap
-    const seam = new THREE.Mesh(new THREE.BoxGeometry(r * 0.34, r * 0.32, len + 0.02), mats.bronzeMetal);
+    // Round 36 (A005): Crisp 16 oz patinated-copper rolled crest bead & hemmed side flashing beads
+    const patCopperCapMat = new THREE.MeshStandardMaterial({ color: 0x5d7a6c, roughness: 0.34, metalness: 0.76 });
+    const seam = new THREE.Mesh(new THREE.BoxGeometry(r * 0.36, r * 0.34, len + 0.025), patCopperCapMat);
     seam.position.y = r * 0.56;
     capGroup.add(seam);
+    for (const side of [-1, 1]) {
+      const sideBead = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.018, len + 0.03), patCopperCapMat);
+      sideBead.position.set(side * r * 1.44, -r * 0.34, 0);
+      capGroup.add(sideBead);
+    }
     group.add(capGroup);
   };
   const c0 = new THREE.Vector3(-hw, 0, -hd);
@@ -382,40 +398,51 @@ function buildHippedRoof(
     group.add(ribInst);
   }
 
-  // 5" Half-Round 16 oz Patinated-Copper / Dark-Bronze Eave Gutters w/ Fascia Hanger Straps along all 4 eaves (A009 / A010)
-  const gR = 0.072;
-  const gutterMat = mats.bronzeMetal;
-  const gGeoX = new THREE.CylinderGeometry(gR, gR, w + 0.18, 12, 1, true, 0, Math.PI);
+  // Round 36: Permit A005/A009/A010 — 5" Half-Round 16 oz Patinated-Copper Eave Gutters w/ Rolled Bead & Bronze Fascia Hangers (cleanly offset from fascia)
+  const gR = 0.074;
+  const gutterOff = 0.096;
+  const gutterMat = new THREE.MeshStandardMaterial({
+    color: 0x567264,
+    roughness: 0.34,
+    metalness: 0.76,
+    side: THREE.DoubleSide,
+  });
+  const gutterBeadMat = new THREE.MeshStandardMaterial({
+    color: 0x6f8c7d,
+    roughness: 0.30,
+    metalness: 0.80,
+  });
+  const gGeoX = new THREE.CylinderGeometry(gR, gR, w + 0.20, 14, 1, true, 0, Math.PI);
   gGeoX.rotateZ(Math.PI / 2);
-  for (const gz of [-hd - 0.078, hd + 0.078]) {
+  for (const gz of [-hd - gutterOff, hd + gutterOff]) {
     const gut = new THREE.Mesh(gGeoX, gutterMat);
     gut.position.set(0, -0.095, gz);
     gut.rotation.x = Math.PI;
     gut.castShadow = true;
     group.add(gut);
-    // Crisp rolled outer lip bead + dark-bronze fascia hanger brackets every 1.4 m
-    addBox(group, w + 0.18, 0.018, 0.022, 0, -0.095, gz + (gz > 0 ? gR : -gR), mats.copperRoof, false, false);
+    // Crisp rolled outer patinated-copper lip bead + dark-bronze fascia stand-off hanger straps every 1.4 m
+    addBox(group, w + 0.20, 0.020, 0.024, 0, -0.092, gz + (gz > 0 ? gR : -gR), gutterBeadMat, false, false);
     for (let hx = -hw + 0.65; hx <= hw - 0.65; hx += 1.4) {
-      addBox(group, 0.024, 0.078, 0.085, hx, -0.078, gz - (gz > 0 ? 0.035 : -0.035), mats.bronzeMetal, false, false);
+      addBox(group, 0.024, 0.078, 0.095, hx, -0.078, gz - (gz > 0 ? 0.042 : -0.042), mats.bronzeMetal, false, false);
     }
   }
-  const gGeoZ = new THREE.CylinderGeometry(gR, gR, d + 0.18, 12, 1, true, 0, Math.PI);
+  const gGeoZ = new THREE.CylinderGeometry(gR, gR, d + 0.20, 14, 1, true, 0, Math.PI);
   gGeoZ.rotateX(Math.PI / 2);
-  for (const gx of [-hw - 0.078, hw + 0.078]) {
+  for (const gx of [-hw - gutterOff, hw + gutterOff]) {
     const gut = new THREE.Mesh(gGeoZ, gutterMat);
     gut.position.set(gx, -0.095, 0);
     gut.rotation.z = Math.PI;
     gut.castShadow = true;
     group.add(gut);
-    addBox(group, 0.022, 0.018, d + 0.18, gx + (gx > 0 ? gR : -gR), -0.095, 0, mats.copperRoof, false, false);
+    addBox(group, 0.024, 0.020, d + 0.20, gx + (gx > 0 ? gR : -gR), -0.092, 0, gutterBeadMat, false, false);
     for (let hz = -hd + 0.65; hz <= hd - 0.65; hz += 1.4) {
-      addBox(group, 0.085, 0.078, 0.024, gx - (gx > 0 ? 0.035 : -0.035), -0.078, hz, mats.bronzeMetal, false, false);
+      addBox(group, 0.095, 0.078, 0.024, gx - (gx > 0 ? 0.042 : -0.042), -0.078, hz, mats.bronzeMetal, false, false);
     }
   }
-  // Mitered dark-bronze corner gutter caps
-  for (const cx2 of [-hw - 0.078, hw + 0.078]) {
-    for (const cz2 of [-hd - 0.078, hd + 0.078]) {
-      addBox(group, 0.15, 0.085, 0.15, cx2, -0.11, cz2, mats.bronzeMetal, false, false);
+  // Mitered 16 oz patinated-copper corner gutter miters
+  for (const cx2 of [-hw - gutterOff, hw + gutterOff]) {
+    for (const cz2 of [-hd - gutterOff, hd + gutterOff]) {
+      addBox(group, 0.16, 0.086, 0.16, cx2, -0.112, cz2, gutterMat, false, false);
     }
   }
 
@@ -3284,10 +3311,12 @@ export function buildHouse(scene: THREE.Scene, mats: MaterialLibrary): HouseSyst
   }
   buildHippedRoof(root, 3.05, skyCollarY + 0.88, 3.05, 9.2, 9.2, 1.32, mats.copperRoof, mats.cedarTG, mats.bronzeMetal, mats, 0);
 
-  // Round 20: Sculpted patinated-copper lotus-cup rain chains dropping cleanly from oceanfront half-round eave gutters into dark-basalt river-pebble splash basins
-  buildCopperRainChain(root, 8.85, mainCeilY + 0.45, F, -11.08, mats);
-  buildCopperRainChain(root, 19.25, mainCeilY + 0.45, F, -12.25, mats);
-  buildCopperRainChain(root, -21.9, G + 2.95, G, -5.88, mats);
+  // Round 36: Permit A005/A009/A010 — Sculpted 16 oz patinated-copper lotus-cup rain chains aligned to true eave gutter corners -> dark-basalt pebble splash basins
+  // (strictly clear of walkability routes, door clearances, motor court & camera sightlines)
+  buildCopperRainChain(root, 19.95, mainCeilY + 0.45, F, -12.28, mats);      // East Ocean Lanai NE eave corner
+  buildCopperRainChain(root, -23.62, G + 2.95, G, -5.88, mats);              // Guest Wing Seaward NW eave corner
+  buildCopperRainChain(root, 9.52, mainCeilY + 0.45, 0.0, 10.58, mats);      // Arrival Garden / Entry Porch SE eave corner
+  buildCopperRainChain(root, -23.62, G + 2.95, 0.0, 8.08, mats);             // Guest Wing West Garden SW eave corner
 
   scene.add(root);
 
